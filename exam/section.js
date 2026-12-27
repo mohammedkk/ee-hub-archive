@@ -3,7 +3,8 @@
    examResults/{uid}/r (classId = cid), reports/{uid}; and from the site project the lab time of each student
    (labtime/{email} and its labs). Writes: lab groups and the roster in classes/{cid}/meta/roster (labGroups {uid: board},
    roster [{u, n, g, lv}], names only; read by the section's approved members, who see their classmates on My page), attendance corrections in
-   lectures/{lid}/in/{uid}, and report grades in reports/{uid} {exps: {"fund:3": {s, m, w}}}.
+   lectures/{lid}/in/{uid}, and report grades in reports/{uid} {exps: {"fund:3": {s, m, w}}}; test marks (exam/secmarks.js), the lecture
+   timetable (classes/{cid}.sched), and the section's work group (classes/{cid}.gid).
    Link: /exam/section.html#c=<class id>. Students and other teachers get a notice instead. */
 (() => {
 "use strict";
@@ -37,6 +38,7 @@ EXA.auth().onAuthStateChanged(async u => {
   let C; try { const d = await db.collection("classes").doc(cid).get(); if (!d.exists) throw {code: "not-found"}; C = {id: d.id, ...d.data()}; }
   catch (e) { root.innerHTML = card(`<p class="msg err">${bi("لم أجد هذه الشعبة.", "Section not found.")}</p>`); return; }
   if (!owner && low(C.ownerEmail) !== em) { root.innerHTML = deny(["أستاذ (لشعبة غير هذه)", "a teacher of another section"]); return; }
+  if (distDue()) { root.innerHTML = card(`<p>${bi("جارٍ مطابقة الطلبة مع شعبهم…", "Matching students with their sections…")}</p>`); await distribute(em, owner).then(d => { PLACED = d.done; }).catch(() => {}); }
   board(C, u, owner);
 });
 
@@ -45,7 +47,36 @@ async function pickClass(em, owner) {
   root.innerHTML = card(`<p>${bi("جارٍ تحميل الشعب…", "Loading sections…")}</p>`);
   const q = owner ? await db.collection("classes").get() : await db.collection("classes").where("ownerEmail", "==", em).get();
   const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => String(a.subjectName || a.name).localeCompare(String(b.subjectName || b.name)));
-  root.innerHTML = card(`<h2 style="margin-top:0">${bi("اختر الشعبة", "Choose a section")}</h2>${L.length ? L.map(c => `<p style="margin:6px 0"><a class="btn ghost" href="#c=${esc(c.id)}">📊 ${esc(label(c))}${owner ? ` <small class="muted">· ${esc(tname(c))}</small>` : ""}</a></p>`).join("") : `<p class="muted">${bi("لا توجد شعب بعد. أنشئها من «المقررات الدراسية والشُّعب» في لوحة الأستاذ.", "No sections yet. Create them from Courses and sections in the teacher dashboard.")}</p>`}`);
+  root.innerHTML = card(`<h2 style="margin-top:0">${bi("اختر الشعبة", "Choose a section")}</h2>${L.length ? L.map(c => `<p style="margin:6px 0"><a class="btn ghost" href="#c=${esc(c.id)}">📊 ${esc(label(c))}${owner ? ` <small class="muted">· ${esc(tname(c))}</small>` : ""}</a></p>`).join("") : `<p class="muted">${bi("لا توجد شعب بعد. أنشئها من «المقررات الدراسية والشُّعب» في لوحة الأستاذ.", "No sections yet. Create them from Courses and sections in the teacher dashboard.")}</p>`}`) + (L.length ? `<section class="card" id="sd-box"></section>` : "");
+  if (L.length) drawDist(em, owner);
+}
+
+/* ---------- each student in the section their own profile names (exam/secdist.js) ----------
+   Runs by itself once a day when the teacher opens a section, and by the button. A student is added only when the profile states the same
+   year, section and study; what is missing, different or refused before is listed for the teacher and never changed here. */
+let PLACED = [];
+const DIST = "mhk-secdist", distDue = () => { try { return Date.now() - +(localStorage.getItem(DIST) || 0) > 864e5; } catch (e) { return false; } };
+async function distribute(em, owner, only) {
+  const [cq, pq] = await Promise.all([(owner ? db.collection("classes") : db.collection("classes").where("ownerEmail", "==", em)).get(), db.collection("profiles").where("role", "==", "stu").get()]);
+  const K = cq.docs.map(d => ({id: d.id, ...d.data(), members: {}})), P = pq.docs.map(d => ({id: d.id, ...d.data()})), by = Object.fromEntries(K.map(c => [c.id, c])), done = [], unv = new Set();
+  await Promise.all(K.map(c => db.collection("classes").doc(c.id).collection("members").get().then(q => q.docs.forEach(d => { c.members[d.id] = d.data().status; }))));
+  if (!only && !window.MHKV) { const jobs = SECDIST.audit(P, K).filter(o => o.k === "ready").flatMap(o => o.to.filter(id => !by[id].members[o.p.id]).map(id => [o, by[id]])); let i = 0;
+    await Promise.all(Array.from({length: 5}, async () => { while (i < jobs.length) { const [o, c] = jobs[i++]; try { await db.collection("classes").doc(c.id).collection("members").doc(o.p.id).set({uid: o.p.id, email: low(o.p.email), name: String(o.p.name || "").slice(0, 80), status: "approved", at: FV.serverTimestamp()}); c.members[o.p.id] = "approved"; done.push({name: o.p.name, cid: c.id, uid: o.p.id}); } catch (e) { if (e.code === "permission-denied") unv.add(o.p.id); else throw e; } } }));
+    try { localStorage.setItem(DIST, String(Date.now())); localStorage.setItem(DIST + "-unv", JSON.stringify([...unv])); } catch (e) {} }
+  else try { JSON.parse(localStorage.getItem(DIST + "-unv") || "[]").forEach(x => unv.add(x)); } catch (e) {}
+  return {A: SECDIST.audit(P, K), by, done, unv};
+}
+const DK = {in: ["✅ في شعبته", "✅ In the right section"], ready: ["➡️ جاهز للإضافة", "➡️ Ready to add"], unv: ["🪪 حسابه غير موثّق بعد", "🪪 Account not verified yet"], pend: ["⏳ طلب انضمام ينتظر قرارك", "⏳ Asked to join, waits for you"], wrong: ["⚠️ مسجّل في شعبة غير المذكورة في ملفه", "⚠️ In another section than the profile's"], miss: ["✏️ بيانات ناقصة في ملفه", "✏️ Profile incomplete"], none: ["❔ لا توجد لديك هذه الشعبة", "❔ You have no such section"], rej: ["🚫 سبق أن رفضته", "🚫 You refused them before"]};
+async function drawDist(em, owner, run) {
+  const el = $("sd-box"); el.innerHTML = `<h2 style="margin-top:0">🧭 ${bi("توزيع الطلبة على شعبهم", "Students and their sections")}</h2><p>⏳ ${bi("جارٍ مطابقة ملفات الطلبة مع الشُّعب…", "Matching profiles with sections…")}</p>`;
+  let D; try { D = await distribute(em, owner, !run && !distDue()); } catch (e) { el.innerHTML = `<p class="msg err">${esc(e.code || e)}</p>`; return; }
+  const NE = {stage: ["المرحلة", "Year"], section: ["الشعبة", "Section"], shift: ["الدراسة (صباحي/مسائي)", "Study"]}, st = o => o.k === "ready" && D.unv.has(o.p.id) ? "unv" : o.k, sh = id => { const c = D.by[id]; return [c.stage && tx("المرحلة ", "Year ") + c.stage, c.section && tx("شعبة ", "Section ") + c.section, c.shift].filter(Boolean).join(" · "); }, n = k => D.A.filter(o => st(o) === k).length, ord = Object.keys(DK), A = D.A.slice().sort((a, b) => (st(a) === "in") - (st(b) === "in") || ord.indexOf(st(a)) - ord.indexOf(st(b)) || String(a.p.name).localeCompare(String(b.p.name), "ar"));
+  el.innerHTML = `<h2 style="margin-top:0">🧭 ${bi("توزيع الطلبة على شعبهم", "Students and their sections")}</h2><p class="muted">${bi("يُضاف الطالب تلقائياً إلى الشعبة التي كتبها في ملفه إذا طابقت المرحلة والشعبة والدراسة. من نقصت بياناته أو اختلفت يظهر هنا لتراجعه.", "A student joins the section named in their profile when the year, section and study all agree. Anyone with missing or different details is listed here.")}</p>
+    ${D.done.length ? `<p class="sec-w">✅ ${bi(`أُضيف الآن ${D.done.length} طالباً إلى شعبهم.`, `${D.done.length} students added to their sections now.`)}</p>` : ""}<div class="kpis">${ord.filter(n).map(k => `<div class="kpi"><b>${n(k)}</b>${bi(...DK[k])}</div>`).join("")}</div>
+    <div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("الحالة", "State")}</th><th>${bi("المرحلة في ملفه", "Year in profile")}</th><th>${bi("الشعبة في ملفه", "Section in profile")}</th><th>${bi("الدراسة", "Study")}</th><th>${bi("الناقص", "Missing")}</th><th>${bi("شعبته الآن", "Section now")}</th><th></th></tr></thead><tbody>${A.map((o, i) => `<tr><td>${i + 1}</td><td>${esc(o.p.name || o.p.email)}</td><td>${bi(...DK[st(o)])}</td><td>${esc(o.r.stage || o.p.stage || "—")}</td><td>${esc(o.r.section || "—")}</td><td>${esc(o.r.shift || "—")}</td><td>${o.need.map(k => bi(...NE[k])).join("، ") || "—"}</td><td>${o.at.map(id => esc(sh(id))).join("<br>") || "—"}</td><td><a class="btn ghost" style="min-height:30px;padding:2px 10px" href="/exam/me.html#u=${esc(o.p.id)}">${bi("الملف", "Profile")}</a></td></tr>`).join("")}</tbody></table></div>
+    <p><button class="btn" type="button" id="sd-go">🔄 ${bi("مطابقة وتوزيع الآن", "Match and add now")}</button> <button class="btn ghost" type="button" id="sd-csv">⬇️ ${bi("تصدير (Excel)", "Export (Excel)")}</button></p>`;
+  $("sd-go").onclick = () => drawDist(em, owner, true);
+  $("sd-csv").onclick = () => X.csv([["#", tx("الطالب", "Student"), tx("البريد", "Email"), tx("الحالة", "State"), tx("المرحلة", "Year"), tx("الشعبة", "Section"), tx("الدراسة", "Study"), tx("الناقص", "Missing")], ...A.map((o, i) => [i + 1, o.p.name, o.p.email, tx(...DK[st(o)]), o.r.stage || o.p.stage, o.r.section, o.r.shift, o.need.map(k => tx(...NE[k])).join("، ")])], "students-sections.csv");
 }
 const tname = c => String(c.teacher || c.ownerEmail || "").replace(/^\s*(ال)?[اأ]ستاذ\s*:?\s*/, "");
 const label = c => [c.subjectName || c.name, c.stage && tx("المرحلة ", "Year ") + c.stage, c.section && tx("شعبة ", "Section ") + c.section, c.shift].filter(Boolean).join(" · ");
@@ -88,8 +119,8 @@ const stOf = (l, uid, m) => { const r = l.in && l.in[uid]; if (r) return r.st ||
 const attOf = (S, m) => { const v = S.L.map(l => stOf(l, m.id, m)).filter(x => x && x !== "-"); const pres = v.filter(x => x === "p" || x === "l" || x === "x").length, abs = v.filter(x => x === "a").length;
   return {n: v.length, pres, abs, pct: v.length ? Math.round(pres / v.length * 100) : null}; };
 const expsOf = S => { const m = new Map(); S.L.forEach(l => (l.exps || []).forEach(e => { if (!m.has(expKey(e))) m.set(expKey(e), {...e, on: []}); m.get(expKey(e)).on.push(l); })); return [...m.values()]; };
-const marksOf = (S, m) => { const ex = S.MK[m.id].map(r => ({id: "x:" + r.sid, t: r.title || [r.subject, r.type].filter(Boolean).join(" · ") || tx("امتحان", "Exam"), mark: r.mark, w: r.weight, at: ms(r.at)}));
-  const rp = Object.entries(S.R[m.id] || {}).filter(([, v]) => v && v.s === "g" && v.m != null).map(([k, v]) => { const [lab, i] = k.split(":"); return {id: "r:" + k, t: tx("تقرير: ", "Report: ") + expName({lab, i: +i}), mark: v.m, w: v.w || 10, at: 9e15}; });
+const marksOf = (S, m) => { const ex = S.MK[m.id].map(r => ({id: "x:" + r.sid, t: (r.title && typeof r.title === "object" ? tx(r.title.ar || r.title.en, r.title.en || r.title.ar) : r.title) || [r.subject, r.type].filter(Boolean).join(" · ") || tx("امتحان", "Exam"), mark: r.mark, w: r.weight, at: ms(r.at), d: ms(r.at) ? new Date(ms(r.at)).toLocaleDateString("en-CA", {timeZone: "Asia/Baghdad"}) : ""}));
+  const rp = Object.entries(S.R[m.id] || {}).filter(([, v]) => v && v.s === "g" && v.m != null).map(([k, v]) => { const [lab, i] = k.split(":"); if (lab === "t") return {id: k, t: v.t, k: v.k, d: v.d, mark: v.m, w: v.w || 10, at: Date.parse(v.d) || 0}; const on = S.L.find(l => (l.exps || []).some(e => expKey(e) === k)); return {id: "r:" + k, t: tx("تقرير: ", "Report: ") + expName({lab, i: +i}), d: on ? on.date : "", mark: v.m, w: v.w || 10, at: 9e15}; });
   const all = ex.concat(rp), avg = all.length ? Math.round(all.reduce((a, r) => a + (r.w ? r.mark / r.w : 0), 0) / all.length * 100) : null; return {all, avg}; };
 const labMin = (S, m) => { const c = S.LT[m.id].card; return c ? (c.lab || 0) : Math.round(Object.values(S.LT[m.id].labs).reduce((a, x) => a + (x.total || 0), 0) / 60); };
 const expTime = (S, m, e) => { const k = SIMKEY[e.lab], L = k && S.LT[m.id].labs[k], x = L && L.exps && L.exps["e" + e.i]; return x ? Math.round((x.t || 0) / 60) : 0; };
@@ -109,26 +140,29 @@ function draw(S) {
   root.innerHTML = card(`
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
       <div style="flex:1;min-width:240px"><h2 style="margin:0">${esc(label(C))}</h2>
-        <p class="muted" style="margin:4px 0">${bi("الأستاذ", "Teacher")}: ${esc(tname(C))} · ${bi("الطلبة", "Students")}: <b>${S.ok.length}</b> · ${bi("المحاضرات", "Lectures")}: <b>${S.L.length}</b></p>
+        <p class="muted" style="margin:4px 0">${bi("الأستاذ", "Teacher")}: ${esc(tname(C))} · ${bi("الطلبة", "Students")}: <b>${S.ok.length}</b> · ${bi("المحاضرات المسجّلة في سجل الحضور", "Lectures in the register")}: <b>${S.L.length}</b> · ${bi("المحاضرات في الجدول", "Lectures in the timetable")}: <b>${dated(C).length}</b></p>${nextLec(C)}
         ${C.code ? `<p style="margin:6px 0">${bi("رمز الانضمام", "Join code")}: <b dir="ltr" style="font-size:18px;letter-spacing:2px">${esc(C.code)}</b> <button class="btn ghost" type="button" id="sc-qr" style="min-height:32px;padding:2px 10px">📷 ${bi("باركود الانضمام", "Join QR")}</button></p><div id="sc-qrbox" hidden style="width:220px;background:#fff;border-radius:10px;padding:6px">${X.qr(joinUrl, 4)}</div>` : ""}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="/exam/attendance.html#class=${esc(cid)}">🗓️ ${bi("سجل الحضور", "Attendance register")}</a><a class="btn ghost" href="/exam/teacher.html">${bi("لوحة الأستاذ", "Teacher dashboard")}</a></div>
     </div>
-    ${S.pend.length ? `<div class="warn" style="margin-top:10px"><b>⏳ ${bi(`طلبات انضمام تنتظر قرارك (${S.pend.length})`, `Join requests waiting (${S.pend.length})`)}</b>${S.pend.map(m => `<div style="margin:4px 0">${esc(m.name || m.email)} <span dir="ltr" class="muted">${esc(m.email || "")}</span> <button class="btn" type="button" data-acc="${esc(m.id)}" style="min-height:30px;padding:2px 10px">${bi("قبول", "Accept")}</button> <button class="btn ghost" type="button" data-rej="${esc(m.id)}" style="min-height:30px;padding:2px 10px">${bi("رفض", "Refuse")}</button></div>`).join("")}</div>` : ""}
+    ${S.pend.length ? `<div class="sec-w" style="margin-top:10px"><b>⏳ ${bi(`طلبات انضمام تنتظر قرارك (${S.pend.length})`, `Join requests waiting (${S.pend.length})`)}</b>${S.pend.map(m => `<div style="margin:4px 0">${esc(m.name || m.email)} <span dir="ltr" class="muted">${esc(m.email || "")}</span> <button class="btn" type="button" data-acc="${esc(m.id)}" style="min-height:30px;padding:2px 10px">${bi("قبول", "Accept")}</button> <button class="btn ghost" type="button" data-rej="${esc(m.id)}" style="min-height:30px;padding:2px 10px">${bi("رفض", "Refuse")}</button></div>`).join("")}</div>` : ""}
     <div class="kpis">
       <div class="kpi"><b>${attPct == null ? "—" : attPct + "%"}</b>${bi("نسبة الحضور", "Attendance")}</div>
       <div class="kpi"><b>${mAvg == null ? "—" : mAvg + "%"}</b>${bi("معدل الدرجات", "Average mark")}</div>
       <div class="kpi"><b>${lateRep}</b>${bi("طلبة متأخرون بالتقارير", "Students behind on reports")}</div>
       <div class="kpi"><b>${hrs}</b>${bi("متوسط ساعات المختبرات الافتراضية", "Avg. virtual-lab hours")}</div>
     </div>
-    ${many.length ? `<p class="warn">⚠️ ${bi("غياب 3 مرات أو أكثر", "Absent 3 times or more")}: ${many.map(m => esc(S.nm(m)) + ` (${attOf(S, m).abs})`).join("، ")}</p>` : ""}
-    <div class="tabs" role="tablist">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
+    ${(() => { const d = PLACED.filter(x => x.cid === cid); return d.length ? `<p class="sec-w">✅ ${bi(`أُضيف إلى الشعبة تلقائياً حسب ملفاتهم: ${esc(d.map(x => x.name).join("، "))}`, `Added from their profiles: ${esc(d.map(x => x.name).join(", "))}`)}</p>` : ""; })()}
+    ${(() => { const o = off(S); return o.length ? `<p class="sec-w">⚠️ ${bi(`في ملفاتهم شعبة أو دراسة مختلفة أو ناقصة (${o.length})`, `Profile differs or is incomplete (${o.length})`)}: ${o.map(m => `<a href="/exam/me.html#u=${esc(m.id)}">${esc(S.nm(m))}</a>`).join("، ")} · <a href="/exam/section.html">${bi("كشف توزيع الطلبة", "Students and their sections")}</a></p>` : ""; })()}
+    ${many.length ? `<p class="sec-w">⚠️ ${bi("غياب 3 مرات أو أكثر", "Absent 3 times or more")}: ${many.map(m => esc(S.nm(m)) + ` (${attOf(S, m).abs})`).join("، ")}</p>` : ""}
+    <div class="tabs" role="tablist">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
     <div id="sc-body"></div><p id="sc-msg" class="muted" role="status"></p>`);
   const qb = $("sc-qr"); if (qb) qb.onclick = () => { $("sc-qrbox").hidden = !$("sc-qrbox").hidden; };
-  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(S); });
+  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return; S.tab = b.dataset.tab; draw(S); });
+  if (S.sched) { S.sched.off(); S.sched = null; }
   root.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => accept(S, b.dataset.acc, true));
   root.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => accept(S, b.dataset.rej, false));
-  ({stu: tabStudents, grp: tabGroups, att: tabAtt, exp: tabExp, mk: tabMarks})[S.tab](S, $("sc-body"));
+  ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, cht: tabChat})[S.tab](S, $("sc-body"));
 }
 const say = (a, e, bad) => { const m = $("sc-msg"); if (m) { m.textContent = tx(a, e); m.style.color = bad ? "#d9692e" : ""; } };
 const fail = e => say("لم يُحفظ: " + (e.code || e), "Not saved: " + (e.code || e), true);
@@ -190,9 +224,10 @@ async function saveMeta(S, part) {
 
 // 4 · attendance: every lecture a column; the teacher corrects a student's state in a closed lecture
 function tabAtt(S, el) {
-  if (!S.L.length) { el.innerHTML = `<p class="muted">${bi("لا توجد محاضرات مسجّلة بعد. أنشئها من «سجل الحضور».", "No lectures yet. Create them in the attendance register.")} <a href="/exam/attendance.html#class=${esc(cid)}">${bi("فتح سجل الحضور", "Open the register")}</a></p>`; return; }
+  const D = dated(S.C), plan = D.length ? `<details${S.L.length ? "" : " open"}><summary style="cursor:pointer;font-weight:700">🗓️ ${bi(`تواريخ المحاضرات في الجدول (${D.length})`, `Lecture dates in the timetable (${D.length})`)}</summary><div class="tw"><table><thead><tr><th>#</th><th>${bi("المحاضرة", "Lecture")}</th><th>${bi("التاريخ", "Date")}</th><th>${bi("القاعة", "Hall")}</th><th>${bi("سجل الحضور", "Register")}</th></tr></thead><tbody>${D.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.t || tx("محاضرة ", "Lecture ") + r.n)}</td><td>${esc(r.d)}</td><td>${esc(r.room || "—")}</td><td>${S.L.some(l => l.date === r.d) ? bi("مسجّلة", "Recorded") : bi("لم تُسجَّل", "Not yet")}</td></tr>`).join("")}</tbody></table></div></details>` : `<p class="sec-w">🗓️ ${bi("لم تُحدَّد تواريخ المحاضرات بعد. أدخلها من «جدول المحاضرات».", "No lecture dates yet. Enter them under Lecture timetable.")}</p>`;
+  if (!S.L.length) { el.innerHTML = plan + `<p class="muted">${bi("لا توجد محاضرات مسجّلة بعد. أنشئها من «سجل الحضور».", "No lectures yet. Create them in the attendance register.")} <a href="/exam/attendance.html#class=${esc(cid)}">${bi("فتح سجل الحضور", "Open the register")}</a></p>`; return; }
   const opt = (v, cur) => `<option value="${v}"${cur === v ? " selected" : ""}>${ST[v][2]} ${tx(ST[v][0], ST[v][1])}</option>`;
-  el.innerHTML = `<div class="tw"><table><thead><tr><th>${bi("الطالب", "Student")}</th>${S.L.map(l => `<th title="${esc((l.exps || []).map(expName).join("، "))}">${esc(l.date)}<br><small class="muted">${l.status === "open" ? bi("مفتوحة", "open") : l.status === "plan" ? bi("قادمة", "coming") : ""}</small></th>`).join("")}<th>%</th></tr></thead><tbody>
+  el.innerHTML = plan + `<div class="tw"><table><thead><tr><th>${bi("الطالب", "Student")}</th>${S.L.map(l => `<th title="${esc((l.exps || []).map(expName).join("، "))}">${esc(l.date)}<br><small class="muted">${l.status === "open" ? bi("مفتوحة", "open") : l.status === "plan" ? bi("قادمة", "coming") : ""}</small></th>`).join("")}<th>%</th></tr></thead><tbody>
     ${S.ok.map(m => { const a = attOf(S, m); return `<tr><td>${lvName(S, m)}</td>${S.L.map(l => { const s = stOf(l, m.id, m);
       return `<td>${l.status === "plan" ? "—" : s === "-" ? `<small class="muted">${bi("انضم بعدها", "joined later")}</small>` : `<select data-at="${esc(l.id)}|${esc(m.id)}">${s === "" ? `<option value="" selected>○</option>` : ""}${["p", "l", "x", "a"].map(v => opt(v, s)).join("")}</select>`}</td>`; }).join("")}<td>${a.pct == null ? "—" : a.pct + "%"}${a.abs >= 3 ? " ⚠️" : ""}</td></tr>`; }).join("")}
     </tbody></table></div>
@@ -233,23 +268,48 @@ function tabExp(S, el) {
 async function finalMarks(S, el) {
   if (!window.CRD || low(S.C.ownerEmail) !== low(S.u.email)) return; const {did} = await CRD.mine(db, S.u); if (!did || S.tab !== "mk") return;
   const ref = db.collection("depts").doc(did).collection("marks").doc(cid), old = await ref.get().then(d => d.data()).catch(() => null), lock = old && old.st === "lock", R = (old && old.rows) || {}, box = document.createElement("div"); if (S.tab !== "mk") return;
-  box.innerHTML = card(`<h3 style="margin-top:0">🎓 ${bi("الدرجة النهائية وإرسالها إلى مقرر القسم", "Final marks for the department's coordinator")}</h3><p class="muted">${lock ? "🔒 " + bi("اعتمد المقرر هذه الدرجات وأُعلنت النتائج، فلا تُعدَّل. للتصحيح راجع المقرر.", "The results are released, so these are closed. See the coordinator for a correction.") : bi("اكتب درجة كل طالب من 100. تستطيع التعديل وإعادة الإرسال حتى تُعلن النتائج. لا يراها الطلبة قبل الإعلان.", "Out of 100. You can change and send again until the results are released; students do not see them before.")}${old && old.at ? ` · ${bi("آخر إرسال:", "Last sent:")} ${new Date(ms(old.at)).toLocaleString(ar() ? "ar-IQ" : "en-GB", {dateStyle: "short", timeStyle: "short"})}` : ""}</p>
-    <div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("المعدل في البوابة", "Average here")}</th><th>${bi("الدرجة النهائية /100", "Final mark /100")}</th></tr></thead><tbody>${S.ok.map((m, i) => { const a = marksOf(S, m).avg; return `<tr><td>${i + 1}</td><td>${lvName(S, m)}</td><td>${a == null ? "—" : a + "%"}</td><td><input type="number" min="0" max="100" step="0.5" data-fm="${esc(m.id)}" value="${(R[m.id] || {}).m ?? ""}" style="width:90px"${lock ? " disabled" : ""}></td></tr>`; }).join("")}</tbody></table></div>
-    ${lock ? "" : `<p><button class="btn" type="button" id="fm-ok">📤 ${bi("إرسال إلى المقرر", "Send to the coordinator")}</button></p>`}`); el.appendChild(box);
+  box.innerHTML = card(`<details><summary style="cursor:pointer;font-weight:700">🎓 ${bi("نهاية الفصل فقط: إرسال الدرجة النهائية للمقرر الدراسي إلى مقرر القسم", "End of term only: send the course's final marks to the department's coordinator")}</summary><p class="muted">${lock ? "🔒 " + bi("اعتمد المقرر هذه الدرجات وأُعلنت النتائج، فلا تُعدَّل. للتصحيح راجع المقرر.", "The results are released, so these are closed. See the coordinator for a correction.") : bi("اكتب درجة كل طالب من 100. تستطيع التعديل وإعادة الإرسال حتى تُعلن النتائج. لا يراها الطلبة قبل الإعلان.", "Out of 100. You can change and send again until the results are released; students do not see them before.")}${old && old.at ? ` · ${bi("آخر إرسال:", "Last sent:")} ${new Date(ms(old.at)).toLocaleString(ar() ? "ar-IQ" : "en-GB", {dateStyle: "short", timeStyle: "short"})}` : ""}</p>
+    <div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("معدل الاختبارات أعلاه", "Average of the tests above")}</th><th>${bi("درجة المقرر النهائية من 100", "Course mark out of 100")}</th></tr></thead><tbody>${S.ok.map((m, i) => { const a = marksOf(S, m).avg; return `<tr><td>${i + 1}</td><td>${lvName(S, m)}</td><td>${a == null ? "—" : a + "%"}</td><td><input type="number" min="0" max="100" step="0.5" data-fm="${esc(m.id)}" value="${(R[m.id] || {}).m ?? ""}" style="width:90px"${lock ? " disabled" : ""}></td></tr>`; }).join("")}</tbody></table></div>
+    ${lock ? "" : `<p><button class="btn ghost" type="button" id="fm-av">🧮 ${bi("تعبئة الخانات الفارغة من المعدل", "Fill empty cells from the average")}</button> <button class="btn" type="button" id="fm-ok">📤 ${bi("إرسال إلى مقرر القسم", "Send to the coordinator")}</button></p>`}</details>`); el.appendChild(box);
+  const av = box.querySelector("#fm-av"); if (av) av.onclick = () => S.ok.forEach(m => { const i = box.querySelector(`[data-fm="${CSS.escape(m.id)}"]`), a = marksOf(S, m).avg; if (i.value === "" && a != null) i.value = a; });
   const b = box.querySelector("#fm-ok"); if (b) b.onclick = async () => { const rows = {}; let none = 0, bad = 0; S.ok.forEach(m => { const v = box.querySelector(`[data-fm="${CSS.escape(m.id)}"]`).value, n = v === "" ? null : +v; if (n === null) none++; else if (!(n >= 0 && n <= 100)) bad++; rows[m.id] = {n: String(S.nm(m)).slice(0, 80), e: low(m.email || (S.P[m.id] || {}).email), m: n}; });
     if (bad) return say("الدرجة بين 0 و100.", "Marks go from 0 to 100.", true); if (none && !confirm(tx(`${none} طالباً بلا درجة. الإرسال مع ذلك؟`, `${none} without a mark. Send anyway?`))) return; b.disabled = true;
     try { await ref.set({subject: S.C.subjectName || S.C.name || "", teacher: tname(S.C), te: low(S.u.email), stage: S.C.stage || "", section: S.C.section || "", shift: S.C.shift || "", ay: X.acadYear(), rows, st: "sent", at: FV.serverTimestamp()}); say("أُرسلت الدرجات إلى مقرر القسم.", "Sent to the coordinator."); } catch (e) { fail(e); } b.disabled = false; };
 }
-// 6 · marks: exams of this section and graded reports in one sheet
+// 6 · marks: every test a column with its kind, title and date (exam/secmarks.js), then the course's final mark for the coordinator
 function tabMarks(S, el) {
-  setTimeout(() => finalMarks(S, el).catch(() => {}));
-  const rows = S.ok.map(m => ({m, k: marksOf(S, m)})), cols = new Map(); rows.forEach(r => r.k.all.forEach(x => { if (!cols.has(x.id)) cols.set(x.id, x); }));
-  const keys = [...cols.values()].sort((a, b) => a.at - b.at).map(x => x.id), titles = keys.map(id => cols.get(id).t);
-  el.innerHTML = titles.length ? `<div class="tw"><table><thead><tr><th>${bi("الطالب", "Student")}</th>${titles.map(t => `<th>${esc(t)}</th>`).join("")}<th>${bi("المعدل", "Average")}</th></tr></thead><tbody>
-    ${rows.map(({m, k}) => `<tr><td>${lvName(S, m)}</td>${keys.map(id => { const x = k.all.find(y => y.id === id); return `<td>${x ? `${x.mark}/${x.w}` : "—"}</td>`; }).join("")}<td><b>${k.avg == null ? "—" : k.avg + "%"}</b></td></tr>`).join("")}
-    </tbody></table></div><p><button class="btn" type="button" id="sc-csv3">⬇️ ${bi("تصدير كشف الدرجات (Excel)", "Export the mark sheet (Excel)")}</button></p>`
-    : `<p class="muted">${bi("لا توجد درجات لهذه الشعبة بعد: تظهر هنا امتحانات الشعبة والتقارير المُقيَّمة.", "No marks yet: this section's exams and graded reports appear here.")}</p>`;
-  const b = $("sc-csv3"); if (b) b.onclick = () => X.csv([[tx("الطالب", "Student"), tx("البريد", "Email"), ...titles, tx("المعدل %", "Average %")],
-    ...rows.map(({m, k}) => [S.nm(m), m.email || "", ...keys.map(id => { const x = k.all.find(y => y.id === id); return x ? `${x.mark}/${x.w}` : ""; }), k.avg ?? ""])], `section-${S.C.code || cid}-marks.csv`);
+  const sheet = document.createElement("div"), fin = document.createElement("div"); el.append(sheet, fin);
+  SECMARKS.mount(S, sheet, {db, FV, cid, say, fail, marksOf, name: S.nm, nameHTML: lvName, redraw: () => draw(S)}).then(() => S.tab === "mk" && fin.isConnected && finalMarks(S, fin)).catch(e => fail(e));
+}
+
+// 7 · the lecture timetable: the same one the work groups have (assets/schedule.js), kept on the class document (sched: {c1, c2})
+const rowsIn = C => ["c1", "c2"].flatMap(k => (((C.sched || {})[k] || {}).rows || []).map((r, i) => ({...r, n: i + 1, k}))), dated = C => rowsIn(C).filter(r => r.d).sort((a, b) => (a.d + a.s < b.d + b.s ? -1 : 1));
+const off = S => S.ok.filter(m => { const p = S.P[m.id]; if (!p || !p.role || p.role !== "stu") return false; const r = SECDIST.read(p), c = S.C, d = (k, v) => SECDIST[k](v) && SECDIST[k](v) !== r[k]; return d("stage", c.stage) || d("section", c.section) || d("shift", c.shift); });
+const dayName = d => new Date(d + "T12:00:00Z").toLocaleDateString(ar() ? "ar-IQ" : "en-GB", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+function nextLec(C) { const now = new Date(Date.now() + 108e5).toISOString().slice(0, 10), r = dated(C).find(x => x.d >= now); return r ? `<p style="margin:4px 0">🔔 ${bi("المحاضرة القادمة", "Next lecture")}: <b>${esc(r.t || tx("محاضرة ", "Lecture ") + r.n)}</b> · ${esc(dayName(r.d))}${r.s ? ` · <bdi dir="ltr">${esc(r.s)}${r.e ? "–" + esc(r.e) : ""}</bdi>` : ""}${r.room ? " · 🏛️ " + esc(r.room) : ""}</p>` : ""; }
+async function tabSched(S, el) {
+  el.innerHTML = `<div class="tg"></div>`; const su = await X.siteUser.catch(() => null); if (S.tab !== "sch" || !el.isConnected) return;
+  if (!su) { el.innerHTML = `<p class="msg err">${bi("سجّل الدخول في البوابة بالحساب نفسه لفتح الجدول.", "Sign in to the portal with the same account to open the timetable.")} <a href="/login.html">${bi("دخول", "Sign in")}</a></p>`; return; }
+  const subs = {}, cref = db.collection("classes").doc(cid), docOf = k => ({exists: !!(S.C.sched || {})[k], data: () => (S.C.sched || {})[k]});
+  const store = {collection: n => n === "halls" ? site().collection("halls") : n === "schedPub" ? {doc: () => ({onSnapshot: f => { setTimeout(() => f({exists: false})); return () => {}; }})}
+    : {doc: () => ({collection: () => ({doc: k => ({onSnapshot: f => { subs[k] = f; setTimeout(() => f(docOf(k))); return () => { delete subs[k]; }; }, set: async w => { const v = {rows: w.rows, at: FV.serverTimestamp()}; await cref.update({["sched." + k]: v}); S.C.sched = {...(S.C.sched || {}), [k]: {rows: w.rows}}; if (subs[k]) subs[k](docOf(k)); }})})})}};
+  S.sched = MHKSched.mount(el.firstChild, {db: store, FV, gid: cid, uid: su.uid, name: tname(S.C), title: label(S.C), teacher: tname(S.C), dev: S.owner, edit: true, noqr: true});
+}
+
+// 8 · the section's own work group: chat, files, who is online, simulators and group exams. Opened once; every student of the section is
+// added to it, and those who join the section later are added when the teacher opens this tab
+async function tabChat(S, el) {
+  const su = await X.siteUser.catch(() => null); if (S.tab !== "cht") return; const sd = site(), C = S.C, mails = S.ok.map(m => low(m.email || (S.P[m.id] || {}).email)).filter(Boolean);
+  const invite = async (g, code) => { const been = new Set(C.ginv || []), L = S.ok.filter(m => !been.has(m.id) && low(m.email || (S.P[m.id] || {}).email)); for (const m of L) { await sd.collection("invites").doc(low(m.email || S.P[m.id].email)).collection("g").doc(g).set({name: glabel, code, byName: tname(C).slice(0, 60), at: FV.serverTimestamp(), add: true}); } if (L.length) { const ids = L.map(m => m.id); await db.collection("classes").doc(cid).update({ginv: FV.arrayUnion(...ids)}); C.ginv = [...been, ...ids]; } return L.length; };
+  const glabel = [C.stage && "المرحلة " + C.stage, C.section && "شعبة " + C.section, C.shift, C.subjectName || C.name].filter(Boolean).join(" · ").slice(0, 60), mine = low(C.ownerEmail) === low(S.u.email);
+  if (!su) { el.innerHTML = `<p class="msg err">${bi("سجّل الدخول في البوابة بالحساب نفسه.", "Sign in to the portal with the same account.")}</p>`; return; }
+  const got = C.gid ? await sd.collection("groups").doc(C.gid).get().then(d => (d.exists ? d.data() : null)).catch(() => undefined) : null; if (S.tab !== "cht") return;
+  if (C.gid && got) { let n = 0; if (got.by === su.uid) try { n = await invite(C.gid, got.code); } catch (e) { fail(e); }
+    el.innerHTML = `<p>${bi("لهذه الشعبة كل مزايا مجاميع العمل: محادثة وملفات وصور، ومن هو متصل الآن، والمحاكيات، وامتحانات المجموعة.", "This section has everything the work groups have: chat, files and pictures, who is online, simulators and group exams.")}</p>${n ? `<p class="sec-w">✅ ${bi(`أُضيف ${n} من طلبة الشعبة إلى المحادثة.`, `${n} students of the section added.`)}</p>` : ""}<p><a class="btn" href="/team/?open=${encodeURIComponent(C.gid)}">💬 ${bi("فتح محادثة الشعبة ومزاياها", "Open the section's chat and tools")}</a></p>`; return; }
+  if (!mine) { el.innerHTML = `<p class="muted">${bi("يفتح أستاذ الشعبة محادثتها.", "The section's teacher opens its chat.")}</p>`; return; }
+  el.innerHTML = `<p>${bi("افتح للشعبة محادثة بكل مزايا مجاميع العمل: ملفات وصور، ومن هو متصل الآن، والمحاكيات، وامتحانات المجموعة. يُضاف إليها طلبة الشعبة تلقائياً.", "Open a chat for the section with everything the work groups have. The section's students are added by themselves.")}</p><p><button class="btn" type="button" id="sg-mk">💬 ${bi(`فتح محادثة الشعبة وإضافة ${mails.length} طالباً`, `Open the chat and add ${mails.length} students`)}</button></p>`;
+  $("sg-mk").onclick = async e => { const b = e.currentTarget; b.disabled = true; const r = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => "abcdefghjkmnpqrstuvwxyz23456789"[v % 31]).join(""), id = r(16), code = r(10), nm = tname(C).slice(0, 60);
+    try { const w = sd.batch(), G = sd.collection("groups").doc(id); w.set(G, {name: glabel, by: su.uid, byName: nm, code, at: FV.serverTimestamp()}); w.set(G.collection("members").doc(su.uid), {name: nm, email: su.email || "", code, lastSeen: FV.serverTimestamp(), at: FV.serverTimestamp()}); await w.commit();
+      await sd.collection("users").doc(su.uid).set({groups: FV.arrayUnion(id)}, {merge: true}); await db.collection("classes").doc(cid).update({gid: id, ginv: []}); C.gid = id; C.ginv = []; draw(S); } catch (er) { b.disabled = false; fail(er); } };
 }
 })();
