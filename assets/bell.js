@@ -563,7 +563,12 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
             const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? "Department · " : "القسم · ") + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
             (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
-          ls.set(K, c); } per.a = c.L; put(); };
+          // a teacher's coming invigilation turns, from the published exam timetables
+          if (role === "tch" && a && b) { const q = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("exams").where("pub", "==", true).get().catch(() => ({docs: []})), d0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10);
+            c.V = q.docs.flatMap(d => (d.data().rows || []).filter(r => r.date >= d0 && (r.inv || []).some(v => low(v.e) === em)).map(r => ({date: r.date, from: r.from, to: r.to, c: r.c, h: (r.halls || []).join("، ")}))); }
+          ls.set(K, c); }
+        const dn = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10);   // reminded the day before, and again on the day
+        per.a = c.L.concat((c.V || []).filter(r => r.date === dn(0) || r.date === dn(1)).map(r => { const td = r.date === dn(0); return {key: "iv:" + r.date + r.from + (td ? ":0" : ":1"), at: Date.parse(dn(0) + "T00:00:00+03:00"), em: "🧑‍🏫", title: en() ? `Invigilation ${td ? "today" : "tomorrow"} at ${r.from}` : `مراقبة امتحانية ${td ? "اليوم" : "غداً"} الساعة ${r.from}`, body: [r.c, r.h && (en() ? "Hall " : "قاعة ") + r.h, r.from + "–" + r.to].filter(Boolean).join(" · "), url: "/exam/dept.html#inv"}; })); put(); };
       pull().catch(() => {}); const iv = setInterval(() => { if (!document.hidden) pull().catch(() => {}); }, 31 * 60e3); un.push(() => clearInterval(iv));
     } catch (e) {} })();
     // lab equipment faults: new reports on my devices (all of them for the developer), and news of the ones I sent
