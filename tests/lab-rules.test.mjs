@@ -147,7 +147,8 @@ test('Section dashboard: report grades by the class teacher, the student reads o
   await yes(setDoc(doc(db('tch'),r('ali')),v)); await no(setDoc(doc(db('tch2'),r('ali')),v)); await no(setDoc(doc(db('ali'),r('ali')),v));
   await no(setDoc(doc(db('tch'),r('sara')),{...v,extra:1}));
   await yes(getDoc(doc(db('ali'),r('ali')))); await no(getDoc(doc(db('sara'),r('ali')))); await no(getDoc(doc(db('tch2'),r('ali'))));
-  await setDocs(C,{subjectId:'s1'}); await yes(updateDoc(doc(db('tch'),C),{labGroups:{ali:1,sara:1},boards:4,roster:[{u:'ali',n:'ali',g:1,lv:0},{u:'sara',n:'sara',g:1,lv:0}],rosterAt:now()}));
-  await no(updateDoc(doc(db('ali'),C),{roster:[]}));
-  await yes(getDoc(doc(db('sara'),C)));
+  const M=C+'/meta/roster', mv={roster:[{u:'ali',n:'ali',g:1,lv:0},{u:'sara',n:'sara',g:1,lv:0}],labGroups:{ali:1,sara:1},boards:4,at:now()};
+  await yes(setDoc(doc(db('tch'),M),mv)); await no(setDoc(doc(db('tch2'),M),mv)); await no(setDoc(doc(db('ali'),M),mv));
+  await no(setDoc(doc(db('tch'),M),{...mv,email:'x'}));
+  await yes(getDoc(doc(db('sara'),M))); await no(getDoc(doc(db('zed'),M))); await no(getDoc(doc(db('tch2'),M)));
 });

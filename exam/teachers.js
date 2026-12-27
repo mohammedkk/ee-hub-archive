@@ -13,8 +13,10 @@
   async function loadProfiles(list) {
     const need = list.map(t => t.em).filter(e => !(e in profs)), jobs = [];
     for (let i = 0; i < need.length; i += 8) { const part = need.slice(i, i + 8);
-      jobs.push(db.collection("profiles").where("email", "in", part).limit(8).get().then(q => { part.forEach(e => { if (!(e in profs)) profs[e] = null; });
-        q.forEach(d => { const x = d.data(), e = low(x.email); if (!profs[e] || x.role === "tch") profs[e] = Object.assign({}, x, {uid: d.id}); }); })); }
+      // by role as well: an account that is not yet approved may read teachers' profiles only (firestore.exam.rules)
+      const by = role => db.collection("profiles").where("role", "==", role).where("email", "in", part).limit(8).get()
+        .then(q => q.forEach(d => { const x = d.data(), e = low(x.email); if (!profs[e] || x.role === "tch") profs[e] = Object.assign({}, x, {uid: d.id}); })).catch(() => {});
+      jobs.push(by("tch").then(() => part.some(e => !profs[e]) ? by("own") : 0).then(() => part.forEach(e => { if (!(e in profs)) profs[e] = null; }))); }
     await Promise.all(jobs);
   }
   const uniq = k => [...new Set(ALL.map(t => t[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));

@@ -1,8 +1,8 @@
 /* The class section dashboard (لوحة الشعبة الدراسية): one screen per section for its teacher and the developer.
    Reads what the portal already keeps (exam project): classes/{cid} and its members, lectures (+ in/{uid}, prep/{uid}),
    examResults/{uid}/r (classId = cid), reports/{uid}; and from the site project the lab time of each student
-   (labtime/{email} and its labs). Writes: lab groups and the public roster on the class doc (labGroups {uid: board},
-   roster [{u, n, g}], names only, so students see their classmates on My page), attendance corrections in
+   (labtime/{email} and its labs). Writes: lab groups and the roster in classes/{cid}/meta/roster (labGroups {uid: board},
+   roster [{u, n, g, lv}], names only; read by the section's approved members, who see their classmates on My page), attendance corrections in
    lectures/{lid}/in/{uid}, and report grades in reports/{uid} {exps: {"fund:3": {s, m, w}}}.
    Link: /exam/section.html#c=<class id>. Students and other teachers get a notice instead. */
 (() => {
@@ -75,7 +75,9 @@ async function board(C, u, owner) {
     if (e2) { const [cardD, labs] = await Promise.all([site().collection("labtime").doc(e2).get().then(d => d.data() || null).catch(() => null), site().collection("labtime").doc(e2).collection("labs").get().then(q => Object.fromEntries(q.docs.map(d => [d.id, d.data()]))).catch(() => ({}))]);
       LT[m.id] = {card: cardD, labs}; } else LT[m.id] = {card: null, labs: {}};
   }));
-  const S = {C, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: "stu"};
+  const meta = await cref.collection("meta").doc("roster").get().then(d => d.data() || null).catch(() => null);
+  const Mr = meta || {labGroups: C.labGroups || {}, boards: C.boards || 10, roster: C.roster || []};   // earlier copies lived on the class doc
+  const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: "stu", oldOnClass: "roster" in C || "labGroups" in C};
   // keep the roster students see on My page in step (names and lab groups only)
   syncRoster(S).catch(() => {});
   draw(S);
@@ -93,7 +95,7 @@ const labMin = (S, m) => { const c = S.LT[m.id].card; return c ? (c.lab || 0) : 
 const expTime = (S, m, e) => { const k = SIMKEY[e.lab], L = k && S.LT[m.id].labs[k], x = L && L.exps && L.exps["e" + e.i]; return x ? Math.round((x.t || 0) / 60) : 0; };
 const prepDone = (S, m, e) => e.on.some(l => { const d = l.prep[m.id]; return d && d.done && d.done[e.lab + "_" + e.i]; });
 const lvName = (S, m) => { const p = S.P[m.id] || {}, n = esc(S.nm(m)); return SN() && SN().nameHTML && p.lv >= 2 ? SN().nameHTML(S.nm(m), "stu", Math.min(+p.lv, 5), n) : n; };
-const groups = S => S.C.labGroups || {};
+const groups = S => S.Mr.labGroups || {};
 
 /* ---------- drawing ---------- */
 function draw(S) {
@@ -154,7 +156,7 @@ function tabStudents(S, el) {
 
 // 3 · lab groups: students spread over the boards (by hand or at once), saved on the class with the names-only roster
 function tabGroups(S, el) {
-  const G = {...groups(S)}, nb = S.C.boards || 10;
+  const G = {...groups(S)}, nb = S.Mr.boards || 10;
   const draw2 = () => {
     const by = {}; S.ok.forEach(m => { const g = G[m.id] || 0; (by[g] = by[g] || []).push(m); });
     el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
@@ -168,15 +170,22 @@ function tabGroups(S, el) {
     $("sg-auto").onclick = () => { const n = Math.max(1, +$("sg-nb").value || nb), L = S.ok.slice(); if ($("sg-how").value === "rnd") L.sort(() => Math.random() - .5);
       L.forEach((m, i) => { G[m.id] = (i % n) + 1; }); draw2(); };
     $("sg-save").onclick = async () => { const n = Math.max(1, Math.min(30, +$("sg-nb").value || nb));
-      try { await db.collection("classes").doc(cid).update({labGroups: G, boards: n, roster: rosterOf(S, G), rosterAt: FV.serverTimestamp()}); S.C.labGroups = G; S.C.boards = n; say("حُفظت المجاميع، ويراها الطلبة في صفحاتهم.", "Groups saved; students see them on their pages."); }
+      try { await saveMeta(S, {labGroups: G, boards: n, roster: rosterOf(S, G)}); say("حُفظت المجاميع، ويراها الطلبة في صفحاتهم.", "Groups saved; students see them on their pages."); }
       catch (e) { fail(e); } };
   };
   draw2();
 }
 const rosterOf = (S, G) => S.ok.map(m => ({u: m.id, n: String(S.nm(m)).slice(0, 80), g: (G || groups(S))[m.id] || 0, lv: Math.min(+((S.P[m.id] || {}).lv || 0), 5)}));
 async function syncRoster(S) {
-  const r = rosterOf(S), old = JSON.stringify(S.C.roster || []);
-  if (JSON.stringify(r) !== old) await db.collection("classes").doc(cid).update({roster: r, rosterAt: FV.serverTimestamp()});
+  const r = rosterOf(S);
+  if (JSON.stringify(r) !== JSON.stringify(S.Mr.roster || []) || S.oldOnClass) await saveMeta(S, {roster: r});
+}
+// the roster document; copies an earlier page kept on the class doc (open to every approved student) are removed
+async function saveMeta(S, part) {
+  const next = {roster: S.Mr.roster || [], labGroups: S.Mr.labGroups || {}, boards: +S.Mr.boards || 10, ...part};
+  await db.collection("classes").doc(cid).collection("meta").doc("roster").set({...next, at: FV.serverTimestamp()});
+  S.Mr = next;
+  if (S.oldOnClass) { await db.collection("classes").doc(cid).update({roster: FV.delete(), labGroups: FV.delete(), rosterAt: FV.delete()}).catch(() => {}); S.oldOnClass = false; }
 }
 
 // 4 · attendance: every lecture a column; the teacher corrects a student's state in a closed lecture

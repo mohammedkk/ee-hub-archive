@@ -49,7 +49,8 @@
   async function person(db, hit) {
     let uid = hit.uid;
     if (!uid) { const h = await db.collection("handles").doc(hit.handle).get(); if (!h.exists) return null; uid = h.data().uid; }
-    const d = await db.collection("profiles").doc(uid).get(); return d.exists ? Object.assign({}, d.data(), {uid}) : null;
+    // an account not yet approved reads teachers' profiles only: someone else's card is then simply not found
+    const d = await db.collection("profiles").doc(uid).get().catch(() => null); return d && d.exists ? Object.assign({}, d.data(), {uid}) : null;
   }
 
   // ---------- work groups ----------

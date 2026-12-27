@@ -276,12 +276,26 @@ test('Automatic student verification respects settings; teachers must be manuall
 
 test('Exam: ordinary directory searches capped; teacher/admin can list; guests denied',async()=>{
   await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'profiles/directory-test'),profile('directory@example.test')));
+  await exam.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+    await setDoc(doc(d,'profiles/teacher-card'),{...profile('tcard@example.test'),role:'tch'});
+    await setDoc(doc(d,'approved/directory-reader@example.test'),{name:'r'});
+    await setDoc(doc(d,'profiles/chat-mate'),profile('mate@example.test'));
+    await setDoc(doc(d,'chats/chat-mate_outsider'),{members:['chat-mate','outsider']});});
+  // an approved student searches the directory, eight at a time
   const db=dbFor(exam,'directory-reader');
   await assertFails(getDocs(collection(db,'profiles')));
   await assertFails(getDocs(query(collection(db,'profiles'),limit(9))));
   await assertSucceeds(getDocs(query(collection(db,'profiles'),limit(8))));
   await assertSucceeds(getDoc(doc(db,'profiles/directory-test')));
   await assertSucceeds(getDocs(collection(dbFor(exam,'developer',ownerEmail),'profiles')));
+  // an outside Google account (not approved): teachers and its own chat partners only, never the student directory
+  const out=dbFor(exam,'outsider');
+  await assertFails(getDocs(query(collection(out,'profiles'),limit(8))));
+  await assertFails(getDoc(doc(out,'profiles/directory-test')));
+  await assertSucceeds(getDoc(doc(out,'profiles/teacher-card')));
+  await assertSucceeds(getDoc(doc(out,'profiles/chat-mate')));
+  await assertSucceeds(getDocs(query(collection(out,'profiles'),where('role','==','tch'),where('email','in',['tcard@example.test']),limit(8))));
+  await assertFails(getDocs(query(collection(out,'classFeed'),limit(5))));
 });
 test('Site: alert writes require atomic quota and cannot flood or impersonate; webhook config private',async()=>{
   const db=dbFor(site,'alert-user'), payload={kind:'deny',detail:'Synthetic test',page:'/',name:'Test',email:'alert-user@example.test',uid:'alert-user',ua:'test',seen:false,at:serverTimestamp()};

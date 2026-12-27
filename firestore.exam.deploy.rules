@@ -488,6 +488,17 @@ service cloud.firestore {
       }
       // Report grades of one student in this section (the section dashboard): {exps: {"fund:3": {s, m, w}}, at}.
       // The class teacher and the developer write; the student reads their own.
+      // The section's roster as its own members see it (names, lab board and level only), and the lab groups. Kept apart from
+      // the class document, which any approved student may open, so only the section's approved members and its teacher read it.
+      match /meta/roster {
+        allow read: if owner() || (teacher() && cl().ownerEmail == email())
+          || (verified() && get(/databases/$(database)/documents/classes/$(cid)/members/$(request.auth.uid)).data.status == 'approved');
+        allow create, update: if (owner() || (teacher() && cl().ownerEmail == email()))
+          && request.resource.data.keys().hasOnly(['roster', 'labGroups', 'boards', 'at'])
+          && request.resource.data.roster is list && request.resource.data.roster.size() <= 300
+          && request.resource.data.labGroups is map && request.resource.data.boards is int;
+        allow delete: if owner() || (teacher() && cl().ownerEmail == email());
+      }
       match /reports/{uid} {
         allow read: if owner() || (teacher() && cl().ownerEmail == email()) || (verified() && request.auth.uid == uid);
         allow create, update: if (owner() || (teacher() && cl().ownerEmail == email()))
@@ -623,7 +634,8 @@ service cloud.firestore {
     // A teacher's new class announced to every verified student (name, subject, teacher, join code); students ask to
     // join with the code as usual and the teacher accepts each request.
     match /classFeed/{cid} {
-      allow read: if verified();
+      // approved students and staff only: an outside account does not see the sections or their join codes
+      allow read: if student() || staff();
       allow create, update: if (owner() || teacher()) && request.resource.data.ownerEmail == email() && ownsClass(cid)
         && request.resource.data.keys().hasOnly(['name', 'subjectName', 'teacher', 'ownerEmail', 'code', 'at']);
       allow delete: if owner() || (teacher() && resource.data.ownerEmail == email());
@@ -863,9 +875,15 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/profilePrivate/$(uid)).data.sno == resource.data.sno));
     }
     match /profiles/{uid} {
-      // Ordinary directory searches are limited; direct lookups remain compatible with chat and QR invitations.
-      allow get: if verified();
-      allow list: if staff() || (verified() && request.query.limit != null && request.query.limit <= 8);
+      // Who may read a profile: its owner, staff and approved students (the department's own people); any other signed-in
+      // account (an unapproved user) reads teachers' profiles and the people it already has a private chat with, nothing more,
+      // so an outside Google account cannot page through the directory and collect names and emails.
+      function chatWith(uid) {
+        return exists(/databases/$(database)/documents/chats/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid));
+      }
+      allow get: if verified() && (request.auth.uid == uid || staff() || student() || chatWith(uid) || resource.data.role in ['tch', 'own']);
+      allow list: if staff() || (student() && request.query.limit != null && request.query.limit <= 8)
+        || (verified() && request.query.limit != null && request.query.limit <= 8 && resource.data.role in ['tch', 'own']);
       allow create, update: if verified() && request.auth.uid == uid
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',

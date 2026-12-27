@@ -166,7 +166,8 @@
     // My part of the section dashboard: my lab board and its members, my classmates (names only, from the roster the
     // teacher keeps on the section), my attendance and my graded reports. Nothing about a classmate but the name.
     const sectionMine = async (ref, x) => {
-      const R = Array.isArray(x.roster) ? x.roster : [], me = R.find(r => r.u === u.uid), g = me ? me.g : 0, SNv = window.SiteNav;
+      const M0 = await ref.collection("meta").doc("roster").get().then(d => d.data() || {}).catch(() => ({}));
+      const R = Array.isArray(M0.roster) ? M0.roster : [], me = R.find(r => r.u === u.uid), g = me ? me.g : 0, SNv = window.SiteNav;
       const nm = r => SNv && SNv.nameHTML && r.lv >= 2 ? SNv.nameHTML(r.n, "stu", Math.min(+r.lv, 5), esc(r.n)) : esc(r.n);
       const mates = g ? R.filter(r => r.g === g && r.u !== u.uid) : [];
       const [L, rep] = await Promise.all([ref.collection("lectures").get().then(q => q.docs.map(d => ({id: d.id, ...d.data()}))).catch(() => []), ref.collection("reports").doc(u.uid).get().then(d => (d.data() || {}).exps || {}).catch(() => ({}))]);
