@@ -334,8 +334,10 @@ test('Teacher academic page: only the verified teacher writes it; every verified
 test('Teachers list: a student reads the directory and looks profiles up by email, eight at most',async()=>{
   const S=dbFor(exam,'reader');
   await assertSucceeds(getDocs(collection(S,'teacherDir')));
-  await assertSucceeds(getDocs(query(collection(S,'profiles'),where('email','in',['prof@example.test','x@example.test']),limit(8))));
-  await assertFails(getDocs(query(collection(S,'profiles'),where('email','in',['prof@example.test']))));
+  // an account not yet approved reads teachers' profiles only, so the teachers page asks by role (exam/teachers.js)
+  await assertSucceeds(getDocs(query(collection(S,'profiles'),where('role','==','tch'),where('email','in',['prof@example.test','x@example.test']),limit(8))));
+  await assertFails(getDocs(query(collection(S,'profiles'),where('email','in',['prof@example.test','x@example.test']),limit(8))));
+  await assertFails(getDocs(query(collection(S,'profiles'),where('role','==','tch'),where('email','in',['prof@example.test']))));
 });
 test('the assistant\'s notes: a signed-in person files one about themself; only the developer reads it', async()=>{
   for (const kind of ['help','helpask','helpok']) {
