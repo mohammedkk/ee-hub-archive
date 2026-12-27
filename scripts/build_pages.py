@@ -1202,6 +1202,20 @@ def main():
     n_off = write_sw(teach)
     print(f"offline: {n_off} files")
     print(f"{len(teach)} lab pages, {len(SIMS)} simulators, {len(urls)} sitemap URLs")
+    home_data()
+
+
+def home_data():
+    """The lists the hub shows from the home page (news, discoveries, department news, mobility, projects), as one small file:
+    the hub used to download the whole home page (≈360 KB, uncached) just to read them (hub/official-data.js)."""
+    html = (ROOT / "index.html").read_text(encoding="utf-8"); out = {}
+    for name, pat in [("news", r"const news\s*=\s*(\[.*?\]);"), ("discoveries", r"const discoveries\s*=\s*(\[.*?\]);"),
+                      ("deptnews", r"const deptnews\s*=\s*(\[.*?\]);"), ("mobility", r"const mobility\s*=\s*(\[.*?\]);"), ("P", r"const P=(\[.*?\]);")]:
+        m = re.search(pat, html, re.S)
+        if m: out[name] = json.loads(m.group(1))
+    t = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    f = ROOT / "hub" / "home-data.json"
+    if not f.exists() or f.read_text(encoding="utf-8") != t: f.write_text(t, encoding="utf-8")
 
 
 if __name__ == "__main__":
