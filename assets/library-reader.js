@@ -48,7 +48,9 @@ async function startReader(){
     lib.GlobalWorkerOptions.workerSrc="/assets/pdfjs/pdf.worker.min.mjs";
     const saved=book.hosted?await LIBSTORE.bookGet(book.pdf):null;if(t!==token)return;if(book.hosted&&!saved&&!navigator.onLine)throw Error("offline");
     let bytes=saved;if(book.hosted&&book.aad){if(!bytes){const r=await fetch(book.pdf,{cache:"no-cache"});if(!r.ok)throw Error("fetch");bytes=await r.arrayBuffer()}if(t!==token)return;
-      const key=await libKey();if(t!==token)return;const b=new Uint8Array(bytes);bytes=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12),additionalData:new TextEncoder().encode(book.aad)},key,b.slice(12));if(t!==token)return}
+      const b=new Uint8Array(bytes),dec=k=>crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12),additionalData:new TextEncoder().encode(book.aad)},k,b.slice(12));let key=await libKey();if(t!==token)return;
+       // a key kept from before the owner changed it cannot open the book: forget it and read the current key once
+       try{bytes=await dec(key)}catch(_){await kPut(null);libKeyP=null;key=await libKey();if(t!==token)return;bytes=await dec(key)}if(t!==token)return}
     loading=lib.getDocument({...(bytes?{data:bytes}:{url:book.pdf}),standardFontDataUrl:"/assets/pdfjs/standard_fonts/",withCredentials:false,isEvalSupported:false,enableXfa:false,stopAtErrors:true});
     const doc=await loading.promise;if(t!==token)return;pdf=doc;page=Math.min(page,doc.numPages);readerState="ready";await drawPage();readToc(doc,t);
     document.querySelectorAll('[data-book-status="'+book.id+'"]').forEach(e=>{e.dataset.ready="yes";e.textContent=L("تم فتح PDF","PDF opened")});
@@ -264,12 +266,16 @@ const kdb=()=>new Promise((ok,no)=>{const r=indexedDB.open("eelib-key",1);r.onup
 async function kGet(){try{const d=await kdb();return await new Promise(ok=>{const q=d.transaction("k").objectStore("k").get("library");q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(_){return null}}
 async function kPut(v){try{const d=await kdb();d.transaction("k","readwrite").objectStore("k").put(v,"library")}catch(_){}}
 function libKey(){return libKeyP=libKeyP||(async()=>{
-  const ea=window.EXA,u=ea?.auth().currentUser,su=firebase.auth().currentUser,c=await kGet();
-  if(c&&(!navigator.onLine||(u&&c.uid===u.uid)))return c.key;
+  // a key kept on the device is trusted offline, and online for 3 days at most: after that it is read again, so a student
+  // whose approval was withdrawn loses the books on the next visit with internet instead of keeping them for good
+  const ea=window.EXA,u=ea?.auth().currentUser,su=firebase.auth().currentUser,c=await kGet(),fresh=c&&Date.now()-(c.t||0)<3*864e5;
+  if(c&&(!navigator.onLine||(u&&c.uid===u.uid&&fresh)))return c.key;
   if(!u||!su||!eligible(su)||u.email.toLowerCase()!==su.email.toLowerCase()){const e=Error("signin");e.code="lib-signin";throw e}
-  const d=await ea.firestore().collection("manualKeys").doc("library").get({source:"server"}).catch(()=>null),k=d&&d.data();
-  if(!k||!k.k){const e=Error("denied");e.code="lib-denied";throw e}
-  const key=await crypto.subtle.importKey("raw",ub64(k.k),"AES-GCM",false,["decrypt"]);kPut({key,uid:u.uid,v:k.v});return key})().catch(e=>{libKeyP=null;throw e})}
+  let d=null;try{d=await ea.firestore().collection("manualKeys").doc("library").get({source:"server"})}
+  catch(x){if(x&&x.code==="permission-denied"){kPut(null);const e=Error("denied");e.code="lib-denied";throw e}if(c&&c.uid===u.uid)return c.key;throw x}
+  const k=d&&d.data();
+  if(!k||!k.k){kPut(null);const e=Error("denied");e.code="lib-denied";throw e}
+  const key=await crypto.subtle.importKey("raw",ub64(k.k),"AES-GCM",false,["decrypt"]);kPut({key,uid:u.uid,v:k.v,t:Date.now()});return key})().catch(e=>{libKeyP=null;throw e})}
 if(window.EXA)window.EXA.auth().onAuthStateChanged(u=>{libKeyP=null;if(!u)kPut(null)});
 async function loadProtected(t){
  const mid=book.manual, ea=window.EXA, u=ea?.auth().currentUser, su=firebase.auth().currentUser;
