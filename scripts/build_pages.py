@@ -164,6 +164,20 @@ def stamp_viewas():
         if t2 != t: p.write_text(t2, encoding="utf-8")
 
 
+CSP = "object-src 'none'; base-uri 'self'; form-action 'self'"
+def stamp_csp():
+    """A narrow Content-Security-Policy on every page: no plugins (object/embed), no <base> that would re-point the page's
+    relative links and scripts, and forms post only to this site. It does not limit scripts or frames, so nothing working breaks."""
+    tag = f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
+    for p in ROOT.rglob("*.html"):
+        if any(x in p.parts for x in ("node_modules", ".git")): continue
+        t = p.read_text(encoding="utf-8")
+        t2 = re.sub(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">', tag, t)
+        if t2 == t and tag not in t:
+            t2 = re.sub(r'(<meta charset="?[\w-]+"?\s*/?>)', lambda m: m.group(1) + tag, t, count=1, flags=re.I)
+        if t2 != t: p.write_text(t2, encoding="utf-8")
+
+
 def sync_sitenav():
     """One main menu everywhere: stamp assets/sitenav.js's version where it is loaded, and copy its links into index.html."""
     v = ver("assets/sitenav.js")
@@ -1195,6 +1209,7 @@ def main():
     xlab_pages()
     net_page()
     stamp_viewas()
+    stamp_csp()
     n_off = write_sw(teach)
     print(f"offline: {n_off} files")
     print(f"{len(teach)} lab pages, {len(SIMS)} simulators, {len(urls)} sitemap URLs")
