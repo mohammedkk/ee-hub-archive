@@ -4,7 +4,7 @@
 const books=[{"id":"b001","title":"Lessons in Electric Circuits, Vol. IV – Digital","pdf":"https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI.pdf","status":"verified"},{"id":"b002","title":"Digital Electronics 1 – Laboratory Manual","pdf":"https://www2.mvcc.edu/users/faculty/jfiore/Resources/DigitalElectronics1LaboratoryManual.pdf","status":"verified"},{"id":"b003","title":"Lessons in Electric Circuits, Vol. I – DC","pdf":"https://www.ibiblio.org/kuphaldt/electricCircuits/DC/DC.pdf","status":"verified"},{"id":"b004","title":"Lessons in Electric Circuits, Vol. II – AC","pdf":"https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC.pdf","status":"verified"},{"id":"b005","title":"DC Electrical Circuit Analysis: A Practical Approach","pdf":"https://www2.mvcc.edu/users/faculty/jfiore/books/DCElectricalCircuitAnalysis.pdf","status":"verified"},{"id":"b006","title":"AC Electrical Circuit Analysis: A Practical Approach","pdf":"https://www.jimfiore.org/books/ACElectricalCircuitAnalysis.pdf","status":"verified"},{"id":"b007","title":"Laboratory Manual for DC Electrical Circuit Analysis","pdf":"https://www2.mvcc.edu/users/faculty/jfiore/books/LaboratoryManualForDCElectricalCircuits.pdf","status":"verified"},{"id":"b008","title":"Laboratory Manual for AC Electrical Circuit Analysis","pdf":"https://www2.mvcc.edu/users/faculty/jfiore/books/LaboratoryManualForACElectricalCircuits.pdf","status":"verified"},{"id":"b009","title":"University Physics, Volume 2 (electricity and magnetism)","pdf":"https://assets.openstax.org/oscms-prodcms/media/documents/university-physics-volume-2_-_WEB.pdf","status":"candidate"},{"id":"b010","title":"University Physics, Volume 3 (modern physics, solids and semiconductors)","pdf":"","status":"pending"},{"id":"b011","title":"Lessons in Electric Circuits, Vol. III – Semiconductors","pdf":"https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI.pdf","status":"verified"},{"id":"b012","title":"Think Python (2nd ed.)","pdf":"https://greenteapress.com/thinkpython2/thinkpython2.pdf","status":"verified"},{"id":"b013","title":"Laboratory Manual for Computer Programming with Python, Multisim & TINA","pdf":"https://www.jimfiore.org/books/LaboratoryManualForComputerProgramming.pdf","status":"verified"},{"id":"b014","title":"Calculus, Volume 1","pdf":"https://assets.openstax.org/oscms-prodcms/media/documents/CalculusVolume1-OP.pdf","status":"candidate"},{"id":"b015","title":"Calculus, Volume 2","pdf":"https://assets.openstax.org/oscms-prodcms/media/documents/Calculus_Volume_2_-_WEB.pdf","status":"candidate"},{"id":"b016","title":"Calculus, Volume 3 (multivariable and vector calculus)","pdf":"","status":"pending"},{"id":"b017","title":"Notes on Diffy Qs: Differential Equations for Engineers","pdf":"https://www.jirka.org/diffyqs/diffyqs.pdf","status":"verified"},{"id":"b018","title":"Linear Algebra","pdf":"","status":"pending"},{"id":"b019","title":"Electromagnetics, Vol. 1","pdf":"https://vtechworks.lib.vt.edu/server/api/core/bitstreams/d275ff31-6bf9-48a8-8145-14cd9197f853/content","status":"verified"},{"id":"b020","title":"Electromagnetics, Vol. 2","pdf":"https://vtechworks.lib.vt.edu/server/api/core/bitstreams/0a2690e9-be2c-4b50-802d-c74d6e77560f/content","status":"verified"},{"id":"b021","title":"Circuits and Electronics (MIT 6.002, lecture notes and problems)","pdf":"","status":"pending"},{"id":"b022","title":"Semiconductor Devices: Theory and Application","pdf":"https://www2.mvcc.edu/users/faculty/jfiore/books/SemiconductorDevices.pdf","status":"verified"},{"id":"b023","title":"Operational Amplifiers & Linear Integrated Circuits (3rd ed.)","pdf":"","status":"pending"},{"id":"b024","title":"Introduction to Electric Power Systems (power systems and electric machines)","pdf":"https://ocw.mit.edu/courses/6-061-introduction-to-electric-power-systems-spring-2011/6_061_s11_textbook.pdf","status":"verified"},{"id":"b025","title":"Computer Organization with MIPS","pdf":"","status":"pending"},{"id":"b026","title":"Dive into Systems","pdf":"","status":"pending"},{"id":"b027","title":"Embedded Controllers Using C and Arduino (2nd ed.)","pdf":"https://www2.mvcc.edu/users/faculty/jfiore/books/EmbeddedControllers.pdf","status":"verified"},{"id":"b028","title":"Lessons in Industrial Instrumentation (includes PLC programming)","pdf":"https://www.ibiblio.org/kuphaldt/socratic/sinst/book/liii_2v26.pdf","status":"candidate"},{"id":"b029","title":"Introduction to Communication Systems","pdf":"","status":"pending"},{"id":"b030","title":"Electromagnetic Waves and Antennas","pdf":"https://eceweb1.rutgers.edu/~orfanidi/ewa/ewa-2up.pdf","status":"candidate"},{"id":"b031","title":"Power Electronics: Devices, Drivers, Applications, and Passive Components","pdf":"","status":"pending"},{"id":"b032","title":"Computer Networks: A Systems Approach","pdf":"","status":"pending"},{"id":"b033","title":"Feedback Systems: An Introduction for Scientists and Engineers (2nd ed.)","pdf":"https://www.cds.caltech.edu/~murray/books/AM08/pdf/fbs-public_24Jul2020.pdf","status":"candidate"}];
 
 // Books kept on this site (window.LIB_HOSTED, written by scripts/build_pages.py): same id when the title is already listed
-for(const h of window.LIB_HOSTED||[]){const b=books.find(x=>x.title===h.title);if(b)Object.assign(b,{pdf:h.pdf,bytes:h.bytes,hosted:true});else books.push({id:h.id,title:h.title,pdf:h.pdf,bytes:h.bytes,hosted:true})}
+for(const h of window.LIB_HOSTED||[]){const b=books.find(x=>x.title===h.title);if(b)Object.assign(b,{pdf:h.pdf,aad:h.aad,bytes:h.bytes,hosted:true});else books.push({id:h.id,title:h.title,pdf:h.pdf,aad:h.aad,bytes:h.bytes,hosted:true})}
 books.unshift({id:"general",title:document.documentElement.dataset.lang==="en"?"General notebook (no book)":"دفتر عام (بلا مرجع)",pdf:""});
 const TYPES={note:["📝 ملاحظة","📝 Note"],summary:["📋 ملخص","📋 Summary"],formula:["∑ قانون","∑ Formula"],question:["❓ سؤال للمراجعة","❓ Question to review"],todo:["✅ واجب","✅ To do"]};
 const byId=new Map(books.map(b=>[b.id,b]));for(const h of window.LIB_HOSTED||[]){const b=books.find(x=>x.pdf===h.pdf);if(b&&!byId.has(h.id))byId.set(h.id,b)}const root=document.documentElement, L=(ar,en)=>root.dataset.lang==="en"?en:ar;
@@ -39,6 +39,17 @@ function resetForm(b=book?.id||$("ln-book").value,p=1){editing=null;dirty=false;
 function readerControls(){let ok=!!pdf;$("lr-prev").disabled=!ok||page<=1;$("lr-next").disabled=!ok||page>=pdf.numPages;$("lr-page").disabled=!ok;$("lr-minus").disabled=!ok||zoom<=.65;$("lr-plus").disabled=!ok||zoom>=3.5;$("lr-page").value=page;set("lr-count",ok?"/ "+pdf.numPages:"");$("lr-retry").hidden=readerState!=="error"}
 function clearPdf(){inkReset();token++;renderSerial++;if(renderTask){try{renderTask.cancel()}catch(_){}renderTask=null}if(loading){try{Promise.resolve(loading.destroy()).catch(()=>{})}catch(_){}loading=null}pdf=null;$("lr-toc").hidden=true;$("lr-toc").replaceChildren();let c=$("lr-canvas");c.hidden=true;c.width=c.height=1;readerControls()}
 let pdfLib=null;
+// A library book's PDF bytes: the copy on this device first, else the site's file, which is then kept for reading with no internet.
+async function hostedBytes(b){
+  const open=async raw=>{const k=await libKey(),u=new Uint8Array(raw);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12),additionalData:new TextEncoder().encode(b.aad)},k,u.slice(12))};
+  const saved=await LIBSTORE.bookGet(b.pdf);
+  if(saved)try{return await open(saved)}catch(e){if(e?.code||!navigator.onLine)throw e;await LIBSTORE.bookDrop(b.pdf);libKeyP=null;await kPut(null)}   // damaged copy or a changed key: fetch both again
+  if(!navigator.onLine)throw Error("offline");
+  const r=await fetch(b.pdf,{cache:"no-cache"});if(!r.ok)throw Error("fetch");
+  const raw=await r.arrayBuffer(),out=await open(raw);
+  LIBSTORE.bookPut(b,raw).then(()=>{if(b.paint)b.paint();saveView();allView()}).catch(()=>{});
+  return out;
+}
 async function startReader(){
   if(inkPending||(!book?.pdf&&!book?.protected))return;clearPdf();let t=token;page=Math.max(1,page);readerState="loading";book.hosted||book.protected?ui("lr-state","جارٍ فتح الكتاب…","Opening the book…"):ui("lr-state","جارٍ فتح PDF من المصدر الرسمي…","Opening PDF from the official source…");readerControls();
   try{
@@ -46,9 +57,7 @@ async function startReader(){
     pdfLib=pdfLib||import("/assets/pdfjs/pdf.min.mjs").catch(e=>{pdfLib=null;throw e});
     const lib=await pdfLib;if(t!==token)return;
     lib.GlobalWorkerOptions.workerSrc="/assets/pdfjs/pdf.worker.min.mjs";
-    const saved=book.hosted?await LIBSTORE.bookGet(book.pdf):null;if(t!==token)return;if(book.hosted&&!saved&&!navigator.onLine)throw Error("offline");
-    let bytes=saved;if(book.hosted&&book.aad){if(!bytes){const r=await fetch(book.pdf,{cache:"no-cache"});if(!r.ok)throw Error("fetch");bytes=await r.arrayBuffer()}if(t!==token)return;
-      const key=await libKey();if(t!==token)return;const b=new Uint8Array(bytes);bytes=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12),additionalData:new TextEncoder().encode(book.aad)},key,b.slice(12));if(t!==token)return}
+    let bytes=null;if(book.hosted){bytes=await hostedBytes(book);if(t!==token)return}
     loading=lib.getDocument({...(bytes?{data:bytes}:{url:book.pdf}),standardFontDataUrl:"/assets/pdfjs/standard_fonts/",withCredentials:false,isEvalSupported:false,enableXfa:false,stopAtErrors:true});
     const doc=await loading.promise;if(t!==token)return;pdf=doc;page=Math.min(page,doc.numPages);readerState="ready";await drawPage();readToc(doc,t);
     document.querySelectorAll('[data-book-status="'+book.id+'"]').forEach(e=>{e.dataset.ready="yes";e.textContent=L("تم فتح PDF","PDF opened")});
@@ -95,9 +104,26 @@ async function hostedRow(b,status){
 }
 async function saveView(){const b=$("lr-save");if(!book?.hosted||!LIBSTORE.canSave()){b.hidden=true;return}const id=book.id,has=await LIBSTORE.bookHas(book.pdf);if(book?.id!==id||b.dataset.busy)return;b.hidden=false;b.dataset.has=has?"1":"";b.textContent=has?L("🗑 احذفه من الجهاز","🗑 Remove from device"):L("💾 احفظ على الجهاز","💾 Save on device")+" ("+mb(book.bytes)+")"}
 $("lr-save").onclick=async()=>{const b=$("lr-save"),k=book;if(!k?.hosted||b.dataset.busy)return;b.dataset.busy="1";b.disabled=true;
-  try{if(b.dataset.has)await LIBSTORE.bookDrop(k.pdf);else await LIBSTORE.bookSave(k.pdf,p=>{b.textContent="💾 "+(p==null?"…":p+"%")})}
+  try{if(b.dataset.has){allFlag(false);await LIBSTORE.bookDrop(k.pdf)}else {await libKey();await LIBSTORE.bookSave(k,p=>{b.textContent="💾 "+(p==null?"…":p+"%")})}}
   catch(_){ui("lr-state","لم يكتمل الحفظ على الجهاز. تحقق من الإنترنت ومساحة الجهاز.","Not saved on the device. Check the connection and free space.")}
-  finally{delete b.dataset.busy;b.disabled=false;saveView();if(k.paint)k.paint()}};
+  finally{delete b.dataset.busy;b.disabled=false;saveView();allView();if(k.paint)k.paint()}};
+// The whole library on this device, one book after another. It goes on where it stopped, and takes in books added later.
+const allBtn=document.createElement("button"),allMsg=document.createElement("span");allBtn.type="button";allBtn.className="lib-read";allBtn.id="lib-all";allMsg.className="lib-status";allMsg.setAttribute("role","status");
+const hostedAll=()=>books.filter(b=>b.hosted&&b.aad);let allRun=false,allText=null;
+const allFlag=v=>{try{if(v===undefined)return localStorage.getItem("eelib-all")==="1";v?localStorage.setItem("eelib-all","1"):localStorage.removeItem("eelib-all")}catch(_){return false}};
+async function allView(){const l=hostedAll();let n=0,left=0;for(const b of l)(await LIBSTORE.bookHas(b.pdf))?n++:left+=b.bytes;
+  allBtn.hidden=!l.length||!LIBSTORE.canSave()||(!left&&!allRun);
+  allBtn.textContent=allRun?L("⏸ إيقاف حفظ المكتبة","⏸ Stop saving the library"):L("📚 احفظ المكتبة كاملة على الجهاز","📚 Save the whole library on this device")+" ("+mb(left)+")";
+  allMsg.textContent=(left?"":"✅ ")+L("المحفوظ على جهازك: ","On your device: ")+n+L(" من "," of ")+l.length+(allText?" · "+L(...allText):"")}
+async function saveAll(){if(allRun)return;allRun=true;allText=null;allFlag(true);allView();
+  try{await libKey();
+    for(const b of hostedAll()){if(!allRun)break;if(await LIBSTORE.bookHas(b.pdf))continue;await LIBSTORE.bookSave(b);if(b.paint)b.paint();await allView()}}
+  catch(e){allText=e?.code==="lib-signin"?["سجّل الدخول بحسابك المعتمد أولاً.","Sign in with your approved account first."]:e?.code==="lib-denied"?["متاحة للطلاب والأساتذة المعتمدين فقط.","For approved students and teachers only."]:e?.name==="QuotaExceededError"?["مساحة الجهاز لا تكفي.","Not enough space on this device."]:["توقف الحفظ، ويُستأنف عند عودة الإنترنت.","Saving stopped; it goes on when the internet returns."];if(e?.code||e?.name==="QuotaExceededError")allFlag(false)}
+  allRun=false;allView()}
+const resumeAll=()=>{const c=navigator.connection;if(allFlag()&&navigator.onLine&&!c?.saveData&&c?.type!=="cellular")saveAll()};
+allBtn.onclick=()=>{if(allRun){allRun=false;allFlag(false);allView()}else saveAll()};
+$("lib-notes").after(allBtn,allMsg);allView();addEventListener("online",resumeAll);
+new MutationObserver(allView).observe(root,{attributes:true,attributeFilter:["data-lang"]});
 // contents list from the PDF's own outline (two levels)
 async function readToc(doc,t){
   try{const o=await doc.getOutline();if(t!==token||!o?.length)return;const sel=$("lr-toc");sel.replaceChildren(new Option(L("📑 الفهرس","📑 Contents"),""));
@@ -267,10 +293,10 @@ function libKey(){return libKeyP=libKeyP||(async()=>{
   const ea=window.EXA,u=ea?.auth().currentUser,su=firebase.auth().currentUser,c=await kGet();
   if(c&&(!navigator.onLine||(u&&c.uid===u.uid)))return c.key;
   if(!u||!su||!eligible(su)||u.email.toLowerCase()!==su.email.toLowerCase()){const e=Error("signin");e.code="lib-signin";throw e}
-  const d=await ea.firestore().collection("manualKeys").doc("library").get({source:"server"}).catch(()=>null),k=d&&d.data();
+  const d=await ea.firestore().collection("manualKeys").doc("library").get({source:"server"}).catch(e=>{if(e?.code==="permission-denied")return null;throw e}),k=d&&d.data();
   if(!k||!k.k){const e=Error("denied");e.code="lib-denied";throw e}
   const key=await crypto.subtle.importKey("raw",ub64(k.k),"AES-GCM",false,["decrypt"]);kPut({key,uid:u.uid,v:k.v});return key})().catch(e=>{libKeyP=null;throw e})}
-if(window.EXA)window.EXA.auth().onAuthStateChanged(u=>{libKeyP=null;if(!u)kPut(null)});
+if(window.EXA)window.EXA.auth().onAuthStateChanged(u=>{libKeyP=null;if(!u)kPut(null);else setTimeout(resumeAll,4000)});
 async function loadProtected(t){
  const mid=book.manual, ea=window.EXA, u=ea?.auth().currentUser, su=firebase.auth().currentUser;
  if(!u||!su||!eligible(su)||u.email.toLowerCase()!==su.email.toLowerCase()||window.MHKV)throw Error("Sign in to the approved account");
