@@ -2910,11 +2910,17 @@ function loadExp(id, build) {
   const se = $('#nlExp', UI.root); if (se) se.value = id;
 }
 function seriesView(show) {
-  const o = $('#nlSer', UI.root); if (!show) { o.hidden = true; return; }
+  const o = $('#nlSer', UI.root);
+  if (!show) { o.hidden = true; if (o._esc) { document.removeEventListener('keydown', o._esc); o._esc = null; } return; }
   o.innerHTML = `<div class="nl-sbox"><div class="nl-sh"><h3>📚 ${L('سلسلة تجارب مختبر شبكات الحاسوب', 'Computer networks lab experiments')}</h3><button class="nl-wx" id="nlSerX">✕</button></div>
   <p class="nl-note">${L('اختر التجربة. «ابنِ بنفسك» تبدأ بمساحة عمل فارغة تضع فيها الأجهزة وتوصل الكابلات، و«شبكة جاهزة» تفتح الطوبولوجيا مبنية.', 'Pick an experiment. “Build it” starts with an empty workspace where you place devices and cables; “Ready topology” opens it pre-built.')}</p>
   <div class="nl-sgrid">${EXPS.map(e => `<div class="nl-sc" data-id="${e.id}"><span class="nl-en">${e.id === 'P' ? L('المشروع', 'Project') : e.id}</span><b>${L(e.ar, e.en)}</b><small>${L(e.goalAr, e.goalEn || e.goalAr)}</small><div class="nl-sca"><button class="nl-go" data-b="1">🧱 ${L('ابنِ بنفسك', 'Build it')}</button><button class="nl-b" data-b="0">⚡ ${L('شبكة جاهزة', 'Ready topology')}</button></div></div>`).join('')}</div></div>`;
   o.hidden = false;
+  // a dialog for keyboards and screen readers too: Esc closes it, the focus starts on its close button
+  o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', L('سلسلة تجارب مختبر شبكات الحاسوب', 'Computer networks lab experiments'));
+  $('#nlSerX', o).setAttribute('aria-label', L('إغلاق', 'Close'));
+  if (!o._esc) { o._esc = ev => { if (ev.key === 'Escape' && !o.hidden) { ev.stopPropagation(); seriesView(false); } }; document.addEventListener('keydown', o._esc, true); }
+  try { $('#nlSerX', o).focus({preventScroll: true}); } catch (x) {}
   $('#nlSerX', o).onclick = () => seriesView(false);
   o.onclick = ev => { if (ev.target === o) { seriesView(false); return; } const b = ev.target.closest('button[data-b]'); if (!b) return; const id = b.closest('.nl-sc').dataset.id; seriesView(false); loadExp(id, b.dataset.b === '1'); };
 }

@@ -360,6 +360,7 @@ window.mhkRedeemErr = redeemErr;
 
 // a page with free and paid panels asks before opening a paid one: await window.mhkSimGate("vlab/machines:nv7012")
 window.mhkSimGate = async key => {
+  if (!window.firebase || !firebase.auth) return false;   // no sign-in service on this page: the panel stays closed
   const u = await new Promise(res => { const off = auth.onAuthStateChanged(x => { off(); res(x); }); });
   if (!u) return true;                                   // the page's own sign-in gate handles visitors
   const a = await simAccess(u, key).catch(() => ({ok: false, need: "offline"}));
