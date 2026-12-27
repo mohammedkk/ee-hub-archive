@@ -25,8 +25,8 @@ const MENU = [
     ["/exam/devices.html", "سجل أجهزة المختبر", "Lab equipment"],
     ["/exam/safety.html", "اختبار السلامة المختبرية", "Lab safety test"],
     ["/exam/booking.html", "حجز لوحات المختبر", "Lab board booking"],
-    ["/hub/#calculators", "الحاسبات", "Calculators"]]},
-  {ar: "المكونات والأجهزة", en: "Components & devices", href: "/hub/#components"},
+    ["/hub/#calculators", "الحاسبات", "Calculators"],
+    ["/hub/#components", "المكونات والأجهزة", "Components & devices"]]},
   {ar: "البحث العلمي", en: "Research", items: [
     ["/hub/#research", "مركز البحث العلمي", "Research centre"],
     ["/#papers", "أحدث البحوث", "Latest research"],
@@ -38,14 +38,15 @@ const MENU = [
     ["/hub/#references", "المراجع العلمية", "Scientific references"],
     ["/library.html", "المكتبة", "Library"],
     ["/articles/", "المقالات", "Articles"],
-    ["/#videos", "الفيديوهات", "Videos"]]},
+    ["/#videos", "الفيديوهات", "Videos"],
+    ["/hub/#projects", "المشاريع الهندسية", "Engineering projects"]]},
   {ar: "المساعد الهندسي", en: "Engineering assistant", items: [
     ["/hub/#assistant", "اسأل المساعد الهندسي", "Ask the assistant"],
     ["/hub/#assistant?mode=support", "الدعم التقني", "Technical support"],
     ["/writing/#title", "🎯 كيف تختار عنوان بحثك", "🎯 Choosing a research title"],
     ["/writing/#paper", "📝 كيف تكتب بحثك", "📝 Writing a paper"],
-    ["/writing/#report", "🧪 كيف تكتب تقرير التجربة", "🧪 Writing a lab report"]]},
-  {ar: "المشاريع", en: "Projects", href: "/hub/#projects"},
+    ["/writing/#report", "🧪 كيف تكتب تقرير التجربة", "🧪 Writing a lab report"],
+    ["/#laws", "⚡ قوانين الكهرباء", "⚡ Electrical laws"]]},
   {ar: "التدريسي", en: "Instructor", href: "/hub/#classroom"},
   {ar: "الأخبار", en: "News", items: [
     ["/hub/#news", "أخبار الكهرباء والطاقة", "Electrical & power news"],
@@ -53,7 +54,6 @@ const MENU = [
     ["/#deptdir", "دليل الأقسام", "Department guide"],
     ["/#mobility", "السيارات الكهربائية والمسيّرات", "EVs and drones"],
     ["/#grants", "المنح الدراسية", "Scholarships"]]},
-  {ar: "قوانين الكهرباء", en: "Laws", href: "/#laws", laws: true},
   {ar: "ℹ️ حول التطبيق", en: "ℹ️ About", about: true, items: [
     ["/credit/#pay", "💳 آلية الدفع وشحن الرصيد", "💳 Payment and top-up"],
     ["/credit/#balance", "🔋 رصيدي المتبقي", "🔋 My remaining credit"],
@@ -65,7 +65,9 @@ const isCur = h => { if (h === "#about-app") return false; const u = new URL(h, 
   if (p !== cur) return false; if (!u.hash) return !location.hash || p !== "/"; if(u.hash==="#assistant" && /^#assistant\?/.test(location.hash) && new URLSearchParams(location.hash.split("?")[1]).get("mode")==="support")return false; return location.hash === u.hash || location.hash.startsWith(u.hash + "?"); };
 // html for the items; home: true leaves out the Home and Laws menus (the home page keeps its own richer ones)
 function html(home) {
-  return MENU.filter(m => !(home && (m.ar === "الرئيسية" || m.laws || m.about))).map(m => m.items ? dd(m) : `<a href="${m.href}">${bi(m.ar, m.en)}</a>`).join("");
+  // on the home page the laws have their own richer menu, so the laws line under the assistant is left out there
+  return MENU.filter(m => !(home && (m.ar === "الرئيسية" || m.laws || m.about))).map(m => home && m.items ? {...m, items: m.items.filter(x => x[0] !== "/#laws")} : m)
+    .map(m => m.items ? dd(m) : `<a href="${m.href}">${bi(m.ar, m.en)}</a>`).join("");
 }
 // the person's remaining units beside «my credit», as last read on this device (0 until the first top-up)
 const creditTag = () => { try { if (localStorage.getItem("mhk-signed") !== "1") return ""; const c = JSON.parse(localStorage.getItem("mhk-cleft") || "null"), n = c ? c.n : 0; return ` <b data-cleft>${bi(`(${n} وحدة)`, `(${n} units)`)}</b>`; } catch (e) { return ""; } };
