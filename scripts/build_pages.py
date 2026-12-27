@@ -191,10 +191,12 @@ def sync_sitenav():
         t2 = re.sub(r"/assets/alerts\.js\?v=\w+", "/assets/alerts.js?v=" + ver("assets/alerts.js"), t2)
         t2 = re.sub(r"/assets/bell\.js\?v=\w+", "/assets/bell.js?v=" + ver("assets/bell.js"), t2)
         t2 = re.sub(r'"/assets/combo\.js(?:\?v=\w+)?"', '"/assets/combo.js?v=' + ver("assets/combo.js") + '"', t2)
+        t2 = re.sub(r"/assets/calendar\.js\?v=\w+", "/assets/calendar.js?v=" + ver("assets/calendar.js"), t2)
         if f == "exam/sim.html": t2 = re.sub(r'src="/assets/([\w-]+\.js)(?:\?v=\w+)?"', lambda m: 'src="/assets/' + m.group(1) + "?v=" + ver("assets/" + m.group(1)) + '"', t2)
         if t2 != t: p.write_text(t2, encoding="utf-8")
     ix0 = ROOT / "index.html"; t = ix0.read_text(encoding="utf-8")
     t2 = re.sub(r"/assets/challenges\.js\?v=\w+", "/assets/challenges.js?v=" + ver("assets/challenges.js"), t)
+    t2 = re.sub(r"/assets/calendar\.js\?v=\w+", "/assets/calendar.js?v=" + ver("assets/calendar.js"), t2)
     if t2 != t: ix0.write_text(t2, encoding="utf-8")
     js = "global.window={};require(process.argv[1]);process.stdout.write(window.SiteNav.html(true))"
     items = subprocess.run(["node", "-e", js, str(ROOT / "assets" / "sitenav.js")], capture_output=True, text=True, check=True).stdout
@@ -1062,7 +1064,7 @@ def write_sw(teach):
     imgs += [u for u in ("/icons/favicon-48.png",) if (ROOT / u.lstrip("/")).exists()]
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
-    assets += ["/assets/tables.js", "/assets/combo.js", "/exam/role-request.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")

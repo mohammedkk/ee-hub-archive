@@ -74,9 +74,9 @@ const stats = () => ({days: S.me && S.me.at ? Math.floor((Date.now() - ms(S.me.a
 
 /* ---------- frame ---------- */
 const TABS = [["home", "📊", "الرئيسية", "Overview"], ["req", "📥", "الطلبة الجدد", "New students"], ["cases", "📨", "الطلبات والإجازات", "Requests and leave"], ["abs", "📉", "غيابات الطلبة", "Absences"], ["rolls", "📋", "قوائم الطلبة", "Student lists"],
-  ["tt", "🗓️", "الجدول الأسبوعي", "Weekly timetable"], ["halls", "🏛️", "القاعات والأوقات", "Halls and times"], ["exams", "📝", "الجداول الامتحانية", "Exam timetables"], ["seats", "💺", "المقاعد الامتحانية", "Exam seating"],
+  ["tt", "🗓️", "الجدول الأسبوعي", "Weekly timetable"], ["halls", "🏛️", "القاعات والأوقات", "Halls and times"], ["pay", "💵", "أجور المسائي", "Evening pay"], ["exams", "📝", "الجداول الامتحانية", "Exam timetables"], ["seats", "💺", "المقاعد الامتحانية", "Exam seating"],
   ["tch", "👨‍🏫", "الأساتذة", "Teachers"], ["res", "🎓", "النتائج", "Results"], ["ann", "📢", "التبليغات", "Announcements"], ["mins", "🗒️", "المحاضر والمتابعة", "Minutes"], ["dep", "🤝", "وكيل المقرر", "Deputy"], ["rep", "📈", "التقرير الدوري", "Report"], ["log", "🧾", "سجل العمليات", "Register of operations"]];
-const tabs = () => TABS.filter(([k]) => (S.head ? /^(rep|abs)$/.test(k) : S.dep ? !/^(dep|log|exams|seats|res)$/.test(k) : k !== "log" || S.owner));
+const tabs = () => TABS.filter(([k]) => (S.head ? /^(rep|abs|pay)$/.test(k) : S.dep ? !/^(dep|log|exams|seats|res|pay)$/.test(k) : k !== "log" || S.owner));
 function draw() {
   const wait = S.cases.filter(c => c.status === "new").length; if (!tabs().some(t => t[0] === S.tab)) S.tab = S.head ? "rep" : "home";
   root.innerHTML = `<div class="crd-top"><div><b>${esc(S.info.dept || "")}</b> · ${esc(S.info.univ || "")}<br>${S.owner ? bi("المطور: كل الصلاحيات", "Developer: every permission") : `${esc([S.me.title, S.me.name].filter(Boolean).join(" "))} ${S.head ? `<b>${bi("رئيس القسم: اطلاع على التقارير", "Head of department: reports only")}</b>` : S.dep ? `<b>${bi(`وكيل المقرر حتى ${day(S.me.until)}`, `Deputy until ${day(S.me.until)}`)}</b>` : C.badge(S.lv)}`}</div>
@@ -503,6 +503,9 @@ VIEW.abs = el => {
   $("b-ms").onclick = e => busy(e.currentTarget, async () => { const n = Math.max(1, Math.min(30, +$("b-m").value || 3)), o = {univ: S.info.univ || "", college: S.info.college || "", dept: S.info.dept || "", halls: S.dept.halls, days: S.dept.days, slots: S.dept.slots, absMax: n}, b = B("hall", `حد إنذار الغياب: ${n}`); b.set(D(), stamp(o)); await b.commit(); S.dept.absMax = n; draw(); });
   el.querySelectorAll("[data-aw]").forEach(b => b.onclick = () => { const [rid, sid, i] = b.dataset.aw.split("|"), w = L[+i].c.filter(c => c.a >= max); S.roll = rid; S.tab = "rolls"; draw(); $("crd-body").querySelector(`[data-w="${sid}"]`).click(); if (w.length) $("w-t").value = `إنذار غياب: ${w.map(c => `${c.s} (${c.a})`).join("، ")}`; });
 };
+
+/* ---------- evening lecture pay: the teachers' forms, checked here, then signed by the head (exam/evepay.js) ---------- */
+VIEW.pay = el => EVEPAY.office(el, {D: D(), em: S.em, me: S.owner && !S.me ? tx("المطور", "Developer") : tname(S.me), role: S.head ? "head" : "crd", tts: Object.values(S.tt), tch: S.tch.filter(t => C.did(t.inst, t.dept) === S.did), dept: S.dept, info: {univ: S.info.univ, college: S.info.college || S.dept.college || "", dept: S.info.dept}, now, B, stampL, note: (b, e, n, t) => note(b, e, null, {n}, t), say, busy});
 
 /* ---------- the deputy ---------- */
 VIEW.dep = async el => {

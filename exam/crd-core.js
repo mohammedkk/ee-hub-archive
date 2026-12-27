@@ -15,6 +15,7 @@ C.LEVELS = [
     ["منح الإجازات الزمنية (ضمن يوم واحد)", "Grant hourly leave (within one day)"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
     ["كشف غيابات الطلبة في كل المقررات من سجلات الأساتذة", "See every student's absences, from the teachers' registers"],
+    ["تدقيق استمارات أجور محاضرات الدراسة المسائية وإحالتها إلى رئيس القسم", "Check the evening lecture pay forms and pass them to the head"],
     ["إدارة القاعات وسعتها وأوقات المحاضرات", "Manage halls, their capacity and lecture times"],
     ["تسجيل محاضر اجتماعات القسم وطباعة التقرير الدوري", "Keep the minutes and print the periodic report"],
     ["تكليف وكيل ينوب عنه حتى 31 يوماً", "Name a deputy for up to 31 days"],
