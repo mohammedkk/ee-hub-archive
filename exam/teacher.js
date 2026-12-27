@@ -457,15 +457,15 @@ function basicCard(em) {
 function usersUI() {
   const say = (h, ok) => { const m = $("us-msg"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
   let rows = [];
-  const ROLE = {sub: ["مستخدم", "User"], stu: ["طالب", "Student"], tch: ["أستاذ", "Teacher"], crd: ["مقرر القسم", "Coordinator"], head: ["رئيس القسم", "Head of department"], ban: ["محظور", "Banned"]};
+  const ROLE = {sub: ["مستخدم", "User"], stu: ["طالب", "Student"], tch: ["أستاذ", "Teacher"], crd: ["مقرر القسم", "Coordinator"], head: ["رئيس القسم", "Head of department"], exc: ["عضو اللجنة الامتحانية", "Exam committee member"], ban: ["محظور", "Banned"]};
   const load = async () => {
     const su = await X.siteUser;
     if (!su || !X.isAdmin(su)) { $("us-rows").innerHTML = `<tr><td colspan="4">${bi("سجّل الدخول في التطبيق بحساب المطور ليظهر المستخدمون.", "Sign in to the app with the developer account to list subscribers.")}</td></tr>`; return; }
     try {
       const subs = {}; try { (await firebase.firestore().collection("credits").get()).forEach(d => { const x = d.data(); subs[d.id] = {left: Math.max(0, (x.bought || 0) - (x.used || 0)), bought: x.bought || 0}; }); } catch (e) {}
       T.subs = subs;
-      const [us, ap, tc, bl, sbl, co, hd] = await Promise.all([firebase.firestore().collection("users").get(), T.db.collection("approved").get(), T.db.collection("teachers").get(), T.db.collection("blocked").get(), firebase.firestore().collection("blocked").get().catch(() => ({docs: []})), T.db.collection("coordinators").get().catch(() => ({docs: []})), T.db.collection("heads").get().catch(() => ({docs: []}))]);
-      const Co = new Set(co.docs.map(d => d.id)), Hd = new Set(hd.docs.map(d => d.id));   // the coordinators (exam/roles-admin.js)
+      const [us, ap, tc, bl, sbl, co, hd, ec] = await Promise.all([firebase.firestore().collection("users").get(), T.db.collection("approved").get(), T.db.collection("teachers").get(), T.db.collection("blocked").get(), firebase.firestore().collection("blocked").get().catch(() => ({docs: []})), T.db.collection("coordinators").get().catch(() => ({docs: []})), T.db.collection("heads").get().catch(() => ({docs: []})), T.db.collection("examCom").get().catch(() => ({docs: []}))]);
+      const Co = new Set(co.docs.map(d => d.id)), Hd = new Set(hd.docs.map(d => d.id)), Ec = new Set(ec.docs.map(d => d.id));   // the coordinators (exam/roles-admin.js)
       // teachers may open work groups on the site from the start: keep the site's staff/{email} list in step
       try { const sf = firebase.firestore().collection("staff"), cur = new Set((await sf.get()).docs.map(d => d.id)), want = new Set(tc.docs.map(d => d.id));
         want.forEach(em => { if (!cur.has(em)) sf.doc(em).set({at: firebase.firestore.FieldValue.serverTimestamp()}).catch(() => {}); });
@@ -480,7 +480,7 @@ function usersUI() {
       // the total the person sees on their page: the score card, with the app time brought up to this minute
       const tot = (c, use) => c ? Math.max(c.points || 0, (c.points || 0) - (c.app || 0) + use) : use;
       rows = us.docs.map(d => { const x = d.data(), em = lowE(x.email); return {em, name: PN.em[em] || x.name || "", uid: (PN.uid || {})[em] || "", seen: x.lastSeen ? x.lastSeen.toMillis() : 0, use: x.usageMin || 0, score: tot(SC[em], x.usageMin || 0), card: SC[em] || null,
-        role: X.ADMINS.includes(em) ? "own" : Bl.has(em) ? "ban" : Co.has(em) ? "crd" : Hd.has(em) ? "head" : Tc.has(em) ? "tch" : A.has(em) ? "stu" : "sub"}; }).filter(r => r.em).sort((a, b) => b.seen - a.seen); T.urows = rows; window.MHKUsers = rows; dispatchEvent(new Event("mhk-users"));
+        role: X.ADMINS.includes(em) ? "own" : Bl.has(em) ? "ban" : Co.has(em) ? "crd" : Hd.has(em) ? "head" : Ec.has(em) ? "exc" : Tc.has(em) ? "tch" : A.has(em) ? "stu" : "sub"}; }).filter(r => r.em).sort((a, b) => b.seen - a.seen); T.urows = rows; window.MHKUsers = rows; dispatchEvent(new Event("mhk-users"));
       $("us-n").textContent = rows.length; const on = rows.filter(r => Date.now() - r.seen < ONLINE_MS).length;
       $("us-on").innerHTML = `🟢 ${bi("متصل الآن", "online now")}: <b>${on}</b>`; draw();
     } catch (e) { $("us-rows").innerHTML = `<tr><td colspan="4">${esc(e.code || String(e))}</td></tr>`; }
@@ -524,11 +524,11 @@ function usersUI() {
   };
   const setRole = async (em, role, sel) => {
     const r = rows.find(x => x.em === em), prev = r.role;
-    if (role === "crd" || role === "head") { sel.value = prev; if (window.MHKCrd) window.MHKCrd.open(em, role); return; }   // needs the department and the level: the Coordinators tab
+    if (role === "crd" || role === "head" || role === "exc") { sel.value = prev; if (window.MHKCrd) window.MHKCrd.open(em, role); return; }   // needs the department and the level: the Coordinators tab
     if (role === "ban" && !confirm((ar() ? "حظر الحساب " : "Ban ") + em + (ar() ? "؟ لن يستطيع الكتابة في التطبيق ولا دخول الامتحانات." : "?"))) { sel.value = prev; return; }
     const db = T.db, TSv = firebase.firestore.FieldValue.serverTimestamp(), by = lowE(T.user.email);
     try {
-      if ((prev === "crd" || prev === "head") && window.MHKCrd) await window.MHKCrd.revoke(em);
+      if ((prev === "crd" || prev === "head" || prev === "exc") && window.MHKCrd) await window.MHKCrd.revoke(em);
       if (role !== "ban") { await db.collection("blocked").doc(em).delete().catch(() => {}); await firebase.firestore().collection("blocked").doc(em).delete().catch(() => {}); }
       if (role === "stu") { const old = await db.collection("approved").doc(em).get(); if (!old.exists) await db.collection("approved").doc(em).set({name: r.name, ay: X.acadYear(), by, at: TSv}); }
       if (role === "tch") { const old = await db.collection("teachers").doc(em).get(); const t = old.exists ? old.data() : {name: r.name, banks: [], by, at: TSv};
@@ -696,7 +696,7 @@ function mineUI() {
       $("sj-rows").innerHTML = subjects.length ? `<ul>${subjects.map(s => `<li><b>${esc(s.name)}</b> ${esc([s.stage, s.dept].filter(Boolean).join(" · "))} <button class="btn ghost" type="button" data-sjd="${esc(s.id)}" style="min-height:28px;padding:2px 8px">🗑️</button></li>`).join("")}</ul>` : `<p style="opacity:.7">${bi("لم تسجّل مادة بعد.", "No subjects yet.")}</p>`;
       $("sj-rows").querySelectorAll("[data-sjd]").forEach(b => b.onclick = async () => { if (!confirm(ar() ? "حذف هذا المقرر؟" : "Delete this subject?")) return; await T.db.collection("subjects").doc(b.dataset.sjd).delete(); drawSubjects(); });
       const opts = subjects.filter(s => s.ownerEmail === em).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
-      $("cl-subj").innerHTML = opts; $("be-subj").innerHTML = opts; groupFields(subjects.filter(s => s.ownerEmail === em));
+      $("cl-subj").innerHTML = opts; $("be-subj").innerHTML = opts; groupFields(subjects.filter(s => s.ownerEmail === em)); if (window.AUTOLISTS) AUTOLISTS.show($("sj-lists"), T.db, em, subjects.filter(s => s.ownerEmail === em), X).catch(() => {});
     } catch (e) { $("sj-rows").innerHTML = esc(e.code || String(e)); }
   };
   $("sj-add").onclick = async () => {

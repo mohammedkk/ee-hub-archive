@@ -75,7 +75,7 @@
   const REC = {
     approved: () => role === "stu" ? {name: NAME.stu, univ: "جامعة واسط", college: "كلية الهندسة", dept: "الهندسة الكهربائية", spec: "كهرباء", stage: "الأولى", by: OWN[0]} : null,
     coordinators: () => role === "crd" ? {name: "مقرر (معاينة)", title: "", univ: "جامعة واسط", college: "كلية الهندسة", dept: "قسم الهندسة الكهربائية", did: "واسط~الهندسه-الكهربائيه", level: 1, at: null} : null,
-    heads: () => role === "head" ? {name: "رئيس قسم (معاينة)", title: "", univ: "جامعة واسط", dept: "قسم الهندسة الكهربائية", did: "واسط~الهندسه-الكهربائيه"} : null, deputies: () => null,
+    heads: () => role === "head" ? {name: "رئيس قسم (معاينة)", title: "", univ: "جامعة واسط", dept: "قسم الهندسة الكهربائية", did: "واسط~الهندسه-الكهربائيه"} : null, deputies: () => null, examCom: () => null,
     teachers: () => T ? {name: NAME.tch, title: "", inst: "جامعة واسط", college: "كلية الهندسة", dept: "الهندسة الكهربائية", gen: "هندسة كهربائية", spec: "", examSubj: "مختبر الأسس", banks: ["fund-v1", "dig-v1"]} : null,
     staff: () => T ? {} : null, blocked: () => null, subs: () => null, studentRequests: () => null, teacherRequests: () => null
   };

@@ -148,7 +148,7 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
     if (detT && detR === role) return; clearInterval(detT); detR = role; const go = () => detCheck(db, eu, em, role).catch(() => {}); detT = setInterval(go, 5 * 60e3); go();
   }
   async function detCheck(db, eu, em, role) {
-    const tch = role === "tch", K = "mhk-det2:" + (tch ? "t:" : "") + em, KN = "mhk-detn:" + em, was = ls.get(K, 0), wn = ls.get(KN, 0), now = Date.now();
+    const tch = role === "tch", K = "mhk-det3:" + (tch ? "t:" : "") + em, KN = "mhk-detn:" + em, was = ls.get(K, 0), wn = ls.get(KN, 0), now = Date.now();
     if (detOn || was === "ok" || document.hidden || !navigator.onLine || (now - was < H3 && now - wn < H24) || !SU || low(SU.email) !== em) return;
     if (/^\/(exam\/(index\.html)?$|login|vlab\/|sim\/|quiz)/.test(location.pathname) || document.fullscreenElement || document.querySelector(".mhk-ov")) return;
     if (tch && /^\/(exam|hub|labs)\//.test(location.pathname)) return;
@@ -163,6 +163,9 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
       const letter = sc.replace(/صباحي|مسائي|الشعبة|^شعبة|section|[\s.()\-_–·]/gi, "").toUpperCase();
       const V = tch ? {title: raw("title")} : {stage: raw("stage"), section: sc === "بدون شعبة" ? sc : ({A: "أ", B: "ب", C: "ج", D: "د", E: "هـ", F: "و", "ا": "أ", "ه": "هـ"})[letter] || letter, shift: raw("shift") || (sc.match(/صباحي|مسائي/) || [""])[0]};
       if (!tch) Object.keys(F).forEach(k => { if (!F[k][1].some(x => x[0] === V[k])) V[k] = ""; });
+      // a student of a study year with no section or study, or a school leaver who named a section: asked once more, since teachers and
+      // the sections (exam/secdist.js) go by them; what they choose then stays
+      if (!tch && !ls.get("mhk-secq:" + em, 0)) { if (/^(الأولى|الثانية|الثالثة|الرابعة|الخامسة)$/.test(V.stage)) { if (V.section === "بدون شعبة") V.section = ""; if (/^(متخرج|بلا)$/.test(V.shift)) V.shift = ""; } else if (V.stage === "خريج إعدادية" && /^[أبجدهـو]+$/.test(V.section)) V.stage = ""; }
       const nm = String(old.name || rec.name || eu.displayName || "").trim(), full = () => Object.keys(F).every(k => V[k]);
       const save = () => p.exists ? ref.update(V) : ref.get().then(d => d.exists ? ref.update(V) : ref.set({email: em, name: (nm || em.split("@")[0]).slice(0, 80), handle: "", bio: "", role, joined: new Date(), lastSeen: firebase.firestore.FieldValue.serverTimestamp(), ...V}));
       const kept = Object.keys(F).every(k => old[k] === V[k]); let three = !full();
@@ -208,7 +211,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
               ${"Notification" in window && Notification.permission === "default" ? `<button type="button" data-n>🔔 ${bi("تفعيل الإشعارات", "Turn on notifications")}</button>` : ""}
               <button type="button" data-later>${saved && !rest.length ? bi("إغلاق", "Close") : bi("لاحقاً", "Later")}</button></div><p class="e" role="alert"></p></form>`;
           box.firstElementChild.onsubmit = async e => { e.preventDefault(); if (!full()) return; const ok = box.querySelector("[type=submit]"); ok.disabled = true;
-            try { await save(); three = false; if (!rest.length) { ls.set(K, "ok"); SRC.det = []; merge("det"); close(); if (ON_ME) location.reload(); return; } paint(true); box.querySelector("a,button").focus(); }
+            try { await save(); ls.set("mhk-secq:" + em, 1); three = false; if (!rest.length) { ls.set(K, "ok"); SRC.det = []; merge("det"); close(); if (ON_ME) location.reload(); return; } paint(true); box.querySelector("a,button").focus(); }
             catch (x) { ok.disabled = false; box.querySelector(".e").textContent = (en() ? "Not saved: " : "لم تُحفظ البيانات: ") + (x.code || x); } };
         };
         box.onclick = e => { const b = e.target.closest("button,a"); if (!b) return; if ("later" in b.dataset) return close();
@@ -525,7 +528,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           body: [r.univ, r.college, r.dept, r.stage, r.section, d.id].filter(Boolean).join(" · "), url: "/exam/teacher.html#requests",
           acts: [["sok", d.id, en() ? "Accept" : "قبول"], ["sno", d.id, en() ? "Refuse" : "رفض"]]}; }); put(); }, () => {}));
       if (own) un.push(db.collection("teacherRequests").where("status", "==", "pending").live(q => {
-        raw.t = q.docs.map(d => [d.id, d.data()]); per.t = q.docs.map(d => { const r = d.data(), W = {crd: ["مقرراً للقسم", "the department's coordinator", "🗂️"], head: ["رئيساً للقسم", "head of department", "🏛️"]}[r.want];
+        raw.t = q.docs.map(d => [d.id, d.data()]); per.t = q.docs.map(d => { const r = d.data(), W = {crd: ["مقرراً للقسم", "the department's coordinator", "🗂️"], head: ["رئيساً للقسم", "head of department", "🏛️"], exc: ["عضواً في اللجنة الامتحانية", "an exam committee member", "🧾"]}[r.want];
           // a coordinator or head is appointed from the requests panel, where the department and level are set
           if (W) return {key: "tr:" + d.id, nw: true, at: t0(r.at), em: W[2], title: `${[r.title, r.name].filter(Boolean).join(" ") || d.id} ${en() ? "asks to become " + W[1] : "يطلب تعيينه " + W[0]}`, body: [r.inst, r.dept, d.id].filter(Boolean).join(" · "), url: "/exam/teacher.html?admin#tab=req", acts: [["tno", d.id, en() ? "Refuse" : "رفض"]]};
           return {key: "tr:" + d.id, nw: true, at: t0(r.at), em: "👨‍🏫",
@@ -540,14 +543,21 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         un.push(db.collection("coordinators").doc(em).live(d => { const c = d.exists ? d.data() : null, was = +ls.get(CK, 0) || 0; if (stop) { stop(); stop = null; } per.p = []; per.c = [];
           if (!c) { try { localStorage.removeItem(CK); } catch (e) {} return put(); } ls.set(CK, c.level);
           if (c.level !== was) per.p = [{key: "cl:" + c.level + ":" + t0(c.levelAt), nw: true, at: t0(c.levelAt) || Date.now(), em: "🗂️", title: was ? (en() ? `Coordinator: you are now at level ${c.level}` : `المقرر: صرت في المستوى ${c.level}`) : (en() ? "You are now the department's coordinator" : "تم تعيينك مقرراً للقسم"), body: en() ? "Open your dashboard to see your permissions" : "افتح لوحة المقرر لترى صلاحياتك", url: "/exam/coordinator.html"}]; put();
+          // teachers who registered a course get the lists of its year by themselves (exam/autolists.js), at most every 30 minutes
+          (async () => { const K = "mhk-al:" + em; if (/coordinator\.html/.test(location.pathname) || Date.now() - ls.get(K, 0) < 30 * 60e3) return; ls.set(K, Date.now()); if (!window.AUTOLISTS) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/autolists.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+            const y = new Date(), a = y.getFullYear() - (y.getMonth() >= 8 ? 0 : 1); await AUTOLISTS.run(db, {did: c.did, em, name: c.name, key: MHKRoster.did, ay: `${a}-${a + 1}`}); })().catch(e => console.warn("autolists", e.code || e));
           stop = db.collection("depts").doc(c.did).collection("cases").where("status", "==", "new").limit(30).live(q => { per.c = q.docs.map(x => { const r = x.data(); return {key: "dc:" + x.id, keep: 1, nw: true, at: t0(r.at), em: "📨", title: en() ? `${r.n} sent the coordinator a request` : `طلب إلى المقرر من ${r.n}`, body: r.text || "", url: "/exam/coordinator.html#tab=cases"}; }); put(); }, () => {}); }, () => {}));
         un.push(() => stop && stop()); }
       // the head of the department and the coordinator's deputy: looked up at most every 30 minutes
       if (role === "tch" && !window.MHKV) (async () => { await 0; const PK = "mhk-post:" + em; let c = ls.get(PK, null);
         if (!c || Date.now() - c.t > 30 * 60e3) { const g = k => db.collection(k).doc(em).get().then(d => d.exists ? d.data() : null), [h, p] = await Promise.all([g("heads"), g("deputies")]), on = p && t0(p.until) > Date.now(); c = {t: Date.now(), k: h ? "head" : on ? "dep" : "", at: t0((h || p || {}).at), u: on ? t0(p.until) : 0}; ls.set(PK, c); }
         if (c.k) { per.o = [{key: "po:" + c.k + ":" + c.at, at: c.at || Date.now(), em: c.k === "head" ? "🏛️" : "🤝", title: c.k === "head" ? (en() ? "You are the head of the department on the portal" : "مُنحت صفة رئيس القسم في البوابة") : (en() ? "You are the coordinator's deputy" : "كُلّفت وكيلاً لمقرر القسم"), body: c.u ? (en() ? "Until " : "حتى ") + new Date(c.u).toLocaleDateString(en() ? "en-GB" : "ar-IQ") : "", url: "/exam/coordinator.html"}]; put(); } })().catch(() => {});
+      // a member of the exam committee: the sheets waiting to be received; and a teacher's sheet that came back. At most every 30 minutes
+      if (role === "tch" && !window.MHKV) (async () => { await 0; const PK = "mhk-exc:" + em; let c = ls.get(PK, null);
+        if (!c || Date.now() - c.t > 30 * 60e3) { const m = await db.collection("examCom").doc(em).get().then(d => d.exists ? d.data() : null); c = {t: Date.now(), at: m ? t0(m.at) || 1 : 0, n: 0, L: []}; if (m) c.n = (await db.collection("depts").doc(m.did).collection("saai").where("st", "==", "sent").get()).size; ls.set(PK, c); }
+        if (!c.at) return; per.e = [{key: "ex:" + c.at, at: c.at, em: "🧾", title: en() ? "You are a member of the exam committee" : "عُيّنت عضواً في اللجنة الامتحانية", body: "", url: "/exam/committee.html"}]; if (c.n) per.e.push({key: "ew", keep: 1, nw: true, at: c.t, em: "🧾", title: en() ? `${c.n} coursework sheet(s) waiting` : `${c.n} من كشوف السعي بانتظار الاستلام`, body: "", url: "/exam/committee.html"}); put(); })().catch(() => {});
       // announcements to the department, and notes for this person alone: read at most every 30 minutes, to spare the daily limit
-      const per = {p: [], c: [], a: [], o: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
+      const per = {p: [], c: [], a: [], o: [], e: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o, per.e).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
       if (role !== "stu" && role !== "tch") return; const K = "mhk-dep:" + eu.uid, norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
       const pull = async () => { let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const p = await db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}), a = norm(p.univ).replace(/^(ال)?جامعه /, ""), b = norm(p.dept).replace(/^قسم /, ""); c = {t: Date.now(), L: []};   // the same key as CRD.did (exam/crd-core.js)
           if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
@@ -582,6 +592,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           const b = await c.collection("rounds").doc(x.id).collection("by").doc(eu.uid).get(), v = b.exists ? b.data() : null, at = v && r.slots[v.k] ? t0(r.slots[v.k].s) : 0; if (v && (at < n0 || at > n0 + 864e5)) continue;
           const key = (v ? "bd:" : "bk:") + x.id, w = at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(at)) : "";
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: v ? n0 : t0(r.at), em: v ? "⏰" : "🗓️", title: v ? (en() ? `Your lab booking: board ${v.b}` : `موعد حجزك في المختبر: اللوحة ${v.b}`) : (en() ? "Lab board booking is open" : "فُتح حجز لوحات المختبر"), body: [r.title, w].filter(Boolean).join(" · "), url: "/exam/booking.html"}); } } catch (e) {} }));
+      // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
+      await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
+        for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
       ls.set(PQ, {t: Date.now(), sig, L: out}); show(out); };
     un.push(db.collectionGroup("members").where("uid", "==", eu.uid).live(async q => {
       prepOf(q.docs); MINE.clear(); q.docs.forEach(d => MINE.add(d.ref.parent.parent.id)); if (feedDraw) feedDraw();

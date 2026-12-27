@@ -172,9 +172,9 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <h2 style="margin-top:0">👥 <span lang="ar">كل المستخدمين</span><span lang="en">All users</span> (<span id="us-n">…</span>) <small id="us-on" style="font-size:.6em;font-weight:600;margin-inline-start:8px"></small></h2>
 <p class="lead"><span lang="ar">كل من سجّل في التطبيق. غيّر صفة أي حساب: مستخدم، أو طالب، أو أستاذ، أو محظور (لا يستطيع الكتابة في التطبيق ولا دخول الامتحانات، ويُخرَج عند فتحه).</span><span lang="en">Everyone registered in the app. Change any account: user, student, teacher or banned.</span></p>
 <div class="row" style="flex-wrap:wrap"><label><span lang="ar">بحث</span><span lang="en">Search</span><input type="search" id="us-q" placeholder="بحث عام: اسم أو بريد"></label>
-<label><span lang="ar">الصفة</span><span lang="en">Role</span><select id="us-f"><option value="">الكل</option><option value="on">🟢 المتصلون الآن</option><option value="sub">مستخدم</option><option value="lv">⚡ طلاب المستوى 2 فأعلى</option><option value="stu">طالب</option><option value="tch">أستاذ</option><option value="crd">مقرر القسم</option><option value="head">رئيس القسم</option><option value="ban">محظور</option></select></label>
+<label><span lang="ar">الصفة</span><span lang="en">Role</span><select id="us-f"><option value="">الكل</option><option value="on">🟢 المتصلون الآن</option><option value="sub">مستخدم</option><option value="lv">⚡ طلاب المستوى 2 فأعلى</option><option value="stu">طالب</option><option value="tch">أستاذ</option><option value="crd">مقرر القسم</option><option value="head">رئيس القسم</option><option value="exc">اللجنة الامتحانية</option><option value="ban">محظور</option></select></label>
 <button class="btn ghost" id="us-load" type="button" style="align-self:end"><span lang="ar">تحديث</span><span lang="en">Refresh</span></button> <button class="btn ghost" id="us-clr" type="button" style="align-self:end"><span lang="ar">مسح الفلاتر</span><span lang="en">Clear filters</span></button> <span id="us-shown" style="align-self:end;opacity:.8"></span></div>
-<style>#c-users .tbl{table-layout:fixed;width:100%;min-width:900px;font-size:14px}#c-users .tbl td,#c-users .tbl th{padding:6px 8px;vertical-align:middle}#c-users .tbl th[data-sort]{cursor:pointer;white-space:nowrap}#c-users .tbl thead tr.flt th{position:sticky;top:34px;z-index:2}#c-users .tbl thead tr:first-child th{position:sticky;top:0;z-index:2}#c-users .usf{width:100%;min-height:30px;padding:2px 6px;font-size:13px}#c-users .em{direction:ltr;text-align:start;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#c-users .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#c-users td select[data-em]{width:100%}#c-users td.qr{padding:3px 4px;text-align:center}#c-users td.qr button{display:inline-block;width:58px;height:58px;padding:2px;border:1px solid rgba(127,127,127,.35);border-radius:6px;background:#fff;cursor:zoom-in;line-height:0}#c-users td.qr svg{width:100%;height:100%}</style><div class="tblw" style="margin-top:8px;max-height:560px;overflow:auto"><table class="tbl own-f"><colgroup><col style="width:18%"><col style="width:72px"><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:14%"><col style="width:21%"></colgroup><thead><tr><th data-sort="name" title="فرز"><span lang="ar">الاسم</span><span lang="en">Name</span> <span class="srt"></span></th><th title="باركود الملف الشخصي"><span lang="ar">باركود</span><span lang="en">QR</span></th><th data-sort="em" title="فرز"><span lang="ar">البريد</span><span lang="en">Email</span> <span class="srt"></span></th><th data-sort="seen" title="فرز"><span lang="ar">الاتصال</span><span lang="en">Online</span> <span class="srt"></span></th><th data-sort="role" title="فرز"><span lang="ar">الصفة</span><span lang="en">Role</span> <span class="srt"></span></th><th data-sort="use" title="فرز"><span lang="ar">وقت الاستخدام والمستوى</span><span lang="en">Time and level</span> <span class="srt"></span></th><th data-sort="sub" title="فرز"><span lang="ar">الرصيد</span><span lang="en">Credit</span> <span class="srt"></span></th></tr><tr class="flt"><th><input id="uf-name" class="usf" type="search" placeholder="🔍 الاسم"></th><th></th><th><input id="uf-em" class="usf" type="search" placeholder="🔍 البريد" dir="ltr"></th><th><select id="uf-seen" class="usf"><option value="">الكل</option><option value="on">🟢 متصل الآن</option><option value="day">اليوم</option><option value="week">هذا الأسبوع</option><option value="old">أقدم</option><option value="never">لم يتصل</option></select></th><th><select id="uf-role" class="usf"><option value="">الكل</option><option value="sub">مستخدم</option><option value="stu">طالب</option><option value="tch">أستاذ</option><option value="crd">مقرر القسم</option><option value="head">رئيس القسم</option><option value="ban">محظور</option><option value="own">المطور</option></select></th><th><select id="uf-use" class="usf"><option value="">الكل</option><option value="most">🔥 الأكثر استخداماً</option><option value="1">🌱 المستوى 1</option><option value="2">⚡ المستوى 2</option><option value="3">🚀 المستوى 3</option><option value="4">🎯 المستوى 4</option><option value="5">🏆 المستوى 5</option><option value="h1">ساعة فأكثر</option><option value="zero">بلا استخدام</option></select></th><th><select id="uf-sub" class="usf"><option value="">الكل</option><option value="act">🔋 عنده رصيد</option><option value="end">🪫 انتهى رصيده</option><option value="none">بلا رصيد</option></select></th></tr></thead><tbody id="us-rows"></tbody></table></div>
+<style>#c-users .tbl{table-layout:fixed;width:100%;min-width:900px;font-size:14px}#c-users .tbl td,#c-users .tbl th{padding:6px 8px;vertical-align:middle}#c-users .tbl th[data-sort]{cursor:pointer;white-space:nowrap}#c-users .tbl thead tr.flt th{position:sticky;top:34px;z-index:2}#c-users .tbl thead tr:first-child th{position:sticky;top:0;z-index:2}#c-users .usf{width:100%;min-height:30px;padding:2px 6px;font-size:13px}#c-users .em{direction:ltr;text-align:start;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#c-users .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#c-users td select[data-em]{width:100%}#c-users td.qr{padding:3px 4px;text-align:center}#c-users td.qr button{display:inline-block;width:58px;height:58px;padding:2px;border:1px solid rgba(127,127,127,.35);border-radius:6px;background:#fff;cursor:zoom-in;line-height:0}#c-users td.qr svg{width:100%;height:100%}</style><div class="tblw" style="margin-top:8px;max-height:560px;overflow:auto"><table class="tbl own-f"><colgroup><col style="width:18%"><col style="width:72px"><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:14%"><col style="width:21%"></colgroup><thead><tr><th data-sort="name" title="فرز"><span lang="ar">الاسم</span><span lang="en">Name</span> <span class="srt"></span></th><th title="باركود الملف الشخصي"><span lang="ar">باركود</span><span lang="en">QR</span></th><th data-sort="em" title="فرز"><span lang="ar">البريد</span><span lang="en">Email</span> <span class="srt"></span></th><th data-sort="seen" title="فرز"><span lang="ar">الاتصال</span><span lang="en">Online</span> <span class="srt"></span></th><th data-sort="role" title="فرز"><span lang="ar">الصفة</span><span lang="en">Role</span> <span class="srt"></span></th><th data-sort="use" title="فرز"><span lang="ar">وقت الاستخدام والمستوى</span><span lang="en">Time and level</span> <span class="srt"></span></th><th data-sort="sub" title="فرز"><span lang="ar">الرصيد</span><span lang="en">Credit</span> <span class="srt"></span></th></tr><tr class="flt"><th><input id="uf-name" class="usf" type="search" placeholder="🔍 الاسم"></th><th></th><th><input id="uf-em" class="usf" type="search" placeholder="🔍 البريد" dir="ltr"></th><th><select id="uf-seen" class="usf"><option value="">الكل</option><option value="on">🟢 متصل الآن</option><option value="day">اليوم</option><option value="week">هذا الأسبوع</option><option value="old">أقدم</option><option value="never">لم يتصل</option></select></th><th><select id="uf-role" class="usf"><option value="">الكل</option><option value="sub">مستخدم</option><option value="stu">طالب</option><option value="tch">أستاذ</option><option value="crd">مقرر القسم</option><option value="head">رئيس القسم</option><option value="exc">اللجنة الامتحانية</option><option value="ban">محظور</option><option value="own">المطور</option></select></th><th><select id="uf-use" class="usf"><option value="">الكل</option><option value="most">🔥 الأكثر استخداماً</option><option value="1">🌱 المستوى 1</option><option value="2">⚡ المستوى 2</option><option value="3">🚀 المستوى 3</option><option value="4">🎯 المستوى 4</option><option value="5">🏆 المستوى 5</option><option value="h1">ساعة فأكثر</option><option value="zero">بلا استخدام</option></select></th><th><select id="uf-sub" class="usf"><option value="">الكل</option><option value="act">🔋 عنده رصيد</option><option value="end">🪫 انتهى رصيده</option><option value="none">بلا رصيد</option></select></th></tr></thead><tbody id="us-rows"></tbody></table></div>
 <p class="msg" id="us-msg" hidden></p>
 </div>
 <div class="card" id="c-credit" hidden>
@@ -201,10 +201,12 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <div id="vc-rows" style="margin-top:8px"></div>
 </div>
 <div class="card" id="c-paper" hidden></div>
+<div class="card" id="c-saai" hidden></div>
 <div class="card" id="c-mine" hidden>
 <h2 style="margin-top:0">📚 <span lang="ar">المقررات الدراسية والشُّعب</span><span lang="en">Courses and class sections</span></h2>
 <h3><span lang="ar">المقررات الدراسية</span><span lang="en">Courses</span></h3>
 <div id="sj-rows"></div>
+<div id="sj-lists"></div>
 <div class="row" style="flex-wrap:wrap"><label><span lang="ar">اسم المقرر الدراسي</span><span lang="en">Course name</span><input type="text" id="sj-name"></label><label><span lang="ar">المرحلة</span><span lang="en">Year</span><input type="text" id="sj-stage"></label><label><span lang="ar">القسم</span><span lang="en">Department</span><input type="text" id="sj-dept"></label></div>
 <button class="btn" id="sj-add" type="button" style="margin-top:8px"><span lang="ar">تسجيل المقرر</span><span lang="en">Register course</span></button>
 <h3><span lang="ar">الشُّعب الدراسية</span><span lang="en">Class sections</span></h3>
@@ -272,6 +274,11 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <p class="lead"><span lang="ar">رئيس القسم يطّلع على التقارير والنتائج المُعلنة والغيابات، ولا يعدّل شيئاً.</span><span lang="en">A head reads the reports, released results and absences, and changes nothing.</span></p>
 <p class="msg" id="hd-msg" role="status" hidden></p><div id="hd-rows"></div><div id="hd-form"></div>
 </div>
+<div class="card" id="c-exc" hidden>
+<h2 style="margin-top:0">🧾 <span lang="ar">تعيين أعضاء اللجنة الامتحانية</span><span lang="en">Appoint the exam committee</span></h2>
+<p class="lead"><span lang="ar">تستلم اللجنة كشوف السعي من أساتذة القسم، وتعيد ما يحتاج تصحيحاً، ولا تغيّر درجة أستاذ. يجوز تعيين أكثر من عضو، ويبقى العضو أستاذاً.</span><span lang="en">The committee receives the coursework sheets and may return one; it never changes a teacher's mark. More than one member may be named.</span></p>
+<p class="msg" id="ec-msg" role="status" hidden></p><div id="ec-rows"></div><div id="ec-form"></div>
+</div>
 <div class="card" id="c-roles" hidden>
 <h2 style="margin-top:0" id="rl-h"></h2>
 <div class="rl-two" id="rl-tabs"></div>
@@ -325,25 +332,27 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=1dac0f4a"></script><script src="/assets/db.js?v=5c39dbae"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=cb1841e9"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
 <script src="/assets/alerts.js?v=a114a750"></script>
 <script src="/exam/exam-fb.js?v=78aac24c"></script>
-<script src="/assets/bell.js?v=d37bd9c9"></script>
+<script src="/assets/bell.js?v=2a7ee2b8"></script>
 <script src="/exam/courses.js?v=f1a02080"></script>
 <script src="/exam/profile-lists.js?v=a6136d3a"></script>
 <script src="/assets/combo.js?v=69f0fb30"></script>
-<script src="/exam/crd-core.js?v=896da8ab"></script>
+<script src="/exam/crd-core.js?v=ffc8fd4a"></script>
 <script src="/assets/merit.js"></script>
-<script src="/exam/teacher.js?v=07aef6d4"></script>
-<script src="/exam/match-admin.js?v=61b2cf7d"></script>
-<script src="/exam/role-perms.js?v=552b5851"></script>
-<script src="/exam/roles-admin.js?v=f8e02a44"></script>
+<script src="/exam/autolists.js?v=a8f90d9a"></script>
+<script src="/exam/teacher.js?v=d7bb502e"></script>
+<script src="/exam/match-admin.js?v=0e5879af"></script>
+<script src="/exam/role-perms.js?v=a72e5c0a"></script>
+<script src="/exam/roles-admin.js?v=4e033102"></script>
 <script src="/exam/owner-live.js?v=d8cee597"></script>
 <script src="/exam/papers.js?v=451fac31"></script>
-<script src="/exam/teacher-ui.js?v=c434130c"></script>
+<script src="/exam/saai.js?v=cf8d5aa5"></script>
+<script src="/exam/teacher-ui.js?v=db0982fd"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))})()</script>
-<script src="/assets/sitenav.js?v=2f18fd1c"></script>
+<script src="/assets/sitenav.js?v=52758659"></script>
 </body>
 </html>

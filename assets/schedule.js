@@ -117,10 +117,11 @@
       b.innerHTML = (nx ? `<div class="sd-next">🔔 ${bi("المحاضرة القادمة", "Next lecture")}<br><b>${nx.i + 1}. ${esc(nx.r.t) || bi("بلا عنوان", "Untitled")}</b><br>🗓️ ${esc(dayT(nx.r.d))} ${nx.r.s ? "· 🕘 " + time(nx.r) : ""}<br>${place(nx.r) || `<span class="sd-miss">${bi("لم تُحدَّد القاعة بعد", "Hall not set yet")}</span>`}
           ${located(hall(nx.r)) ? `<div style="margin-top:8px"><button class="tbtn ghost" type="button" data-far="${esc(nx.r.hid)}">📏 ${bi("كم أبعد عن القاعة؟", "How far am I from the hall?")}</button> <span class="sd-far" role="status"></span></div>` : ""}</div>` : "")
         + (o.edit ? `<div class="tg-row" style="margin-bottom:10px"><button class="tbtn" type="button" data-ed>✏️ ${bi(any ? "تعديل الجدول" : "إعداد الجدول", any ? "Edit the timetable" : "Set up the timetable")}</button><button class="tbtn ghost" type="button" data-hl>🏛️ ${bi("القاعات ومواقعها", "Halls and positions")}</button></div><div class="sd-hl" hidden></div>` : "")
+        + (o.edit && !any ? `<div class="sd-of"></div>` : "") + (rows.some(r => r.src) ? `<p class="note">🔗 ${bi("مرتبط بجدول مقرر القسم، ويتحدّث تلقائياً.", "Linked to the coordinator's timetable; it updates by itself.")}</p>` : "")
         + `<div class="tg-row" style="margin-bottom:10px">${(o.edit || pub) && !o.noqr ? `<button class="tbtn ghost" type="button" data-qr>📷 ${bi("باركود الجدول", "Timetable QR")}</button>` : ""}${any ? `<button class="tbtn ghost" type="button" data-dl>⬇️ ${bi("تنزيل الجدول", "Download")}</button>` : ""}</div><div class="sd-x"></div>`
         + (any ? `<ol class="sd-l">${rows.map((r, i) => !has(r) && !o.edit ? "" : `<li class="${nx && nx.k === sem && nx.i === i ? "next" : r.d && at(r, "e") < Date.now() ? "past" : ""}"><span class="sd-n">${i + 1}</span><div><span class="t">${esc(r.t) || `<span class="sd-miss">${bi("بلا عنوان", "Untitled")}</span>`}</span><br><small>${place(r) || `<span class="sd-miss">${bi("لم تُحدَّد القاعة", "No hall yet")}</span>`}</small></div><div class="w">${r.d ? esc(dayT(r.d)) : "—"}${r.s ? "<br>" + time(r) : ""}</div></li>`).join("")}</ol>`
           : `<p class="note">${o.edit ? bi(`لا يوجد جدول لهذا الفصل بعد. اضغط «إعداد الجدول» لكتابة عناوين المحاضرات الـ${N} ومواعيدها وقاعاتها.`, `No timetable for this semester yet. Set it up to enter the ${N} lectures, their dates and halls.`) : bi("لم ينشر الأستاذ جدول هذا الفصل بعد.", "The teacher has not published this semester's timetable yet.")}</p>`);
-      const xb = $(".sd-x"), tog = (b, k, fn) => { if (b) b.onclick = () => { if (xb.dataset.k === k) { xb.dataset.k = ""; xb.innerHTML = ""; return; } xb.dataset.k = k; fn(xb); }; };
+      if (!any) offer($(".sd-of")); const xb = $(".sd-x"), tog = (b, k, fn) => { if (b) b.onclick = () => { if (xb.dataset.k === k) { xb.dataset.k = ""; xb.innerHTML = ""; return; } xb.dataset.k = k; fn(xb); }; };
       tog($("[data-qr]"), "qr", drawQR); tog($("[data-dl]"), "dl", x => downloads(x, {name: o.title, teacher: o.teacher, sem, rows: flat(rows)}));
       const f = $("[data-far]"); if (f) f.onclick = () => far(f.dataset.far, $(".sd-far"), f);
       if (o.edit) { $("[data-ed]").onclick = () => { editing = true; draft = null; draw(); };
@@ -156,7 +157,7 @@
         <details class="tg-step"><summary><b>⚡ ${bi("تعبئة سريعة: محاضرة كل أسبوع في اليوم نفسه", "Quick fill: one lecture a week on the same day")}</b></summary><div class="sd-f" style="margin-top:10px"><label>${bi("تاريخ المحاضرة الأولى", "First lecture's date")}<input type="date" data-q="d"></label><label>${bi("من الساعة", "From")}<input type="time" data-q="s"></label><label>${bi("إلى الساعة", "To")}<input type="time" data-q="e"></label><label>${bi("القاعة", "Hall")}<select data-q="hid" data-h>${opts({})}</select></label><button class="tbtn" type="button" data-qgo>${bi("تعبئة", "Fill")}</button></div><p class="note" style="margin:8px 0 0">${bi(`تُطبَّق الحقول التي تملؤها فقط على المحاضرات الـ${N}، ولا تتغير العناوين. تستطيع تعديل أي محاضرة بعدها.`, `Only the fields you fill in are applied to all ${N} lectures; titles do not change. You can edit any lecture afterwards.`)}</p></details>
         <div class="sd-left" role="status" hidden></div>
         ${draft.map((r, i) => `<div class="sd-e" data-i="${i}"><span class="sd-n">${i + 1}</span><label class="a">${bi("عنوان المحاضرة", "Lecture title")}<input data-k="t" maxlength="160" value="${esc(r.t)}"></label><label class="b d">${bi("التاريخ", "Date")}<input type="date" data-k="d" value="${esc(r.d)}"></label><label class="b">${bi("من", "From")}<input type="time" data-k="s" value="${esc(r.s)}"></label><label class="b">${bi("إلى", "To")}<input type="time" data-k="e" value="${esc(r.e)}"></label><label class="b h">${bi("القاعة", "Hall")}<select data-k="hid" data-h>${opts(r)}</select></label></div>`).join("")}
-        <div class="sd-save"><button class="tbtn" type="button" data-ok>💾 ${o.noqr ? bi("حفظ الجدول ونشره للشعبة", "Save and publish to the section") : bi("حفظ الجدول ونشره للمجموعة", "Save and publish to the group")}</button><button class="tbtn ghost" type="button" data-no>${bi("إغلاق", "Close")}</button><span class="sd-st" role="status"></span></div>`;
+        <div class="sd-save"><button class="tbtn" type="button" data-ok>💾 ${o.sec ? bi("حفظ الجدول ونشره للشعبة", "Save and publish to the section") : bi("حفظ الجدول ونشره للمجموعة", "Save and publish to the group")}</button><button class="tbtn ghost" type="button" data-no>${bi("إغلاق", "Close")}</button><span class="sd-st" role="status"></span></div>`;
       drawDept($("[data-dep]")); drawHalls($(".sd-hl")); setDirty(dirty); drawPhoto($(".sd-ph")); mark();
       const put = (i, k, v) => { if (k === "hid" && v === "~") return; draft[i][k] = v; if (k === "hid") draft[i].room = (halls.find(h => h.id === v) || {}).name || ""; };
       b.querySelectorAll(".sd-e [data-k]").forEach(x => x.oninput = () => { put(+x.closest(".sd-e").dataset.i, x.dataset.k, x.value); setDirty(true); mark(); });
@@ -170,26 +171,55 @@
           if (pub) { const b = o.db.batch(); b.set(G.doc(sem), w1); b.set(PB, pubDoc({...data, [sem]: {rows}})); await b.commit(); } else await G.doc(sem).set(w1); } catch (er) { btn.disabled = false; return say(msg(why(er))); }
         data[sem] = {rows}; setDirty(false); editing = need = false; draft = null; draw();
         const L = f => rows.map((r, i) => f(r) ? i + 1 : 0).filter(Boolean).join("، "), a = L(r => !r.t), h = L(r => !r.room), d = L(r => !r.d);
-        say(msg(`✅ ${o.noqr ? bi("حُفظ الجدول ويظهر الآن لطلبة الشعبة.", "Saved. The section's students can see it now.") : bi("حُفظ الجدول ويظهر الآن لأعضاء المجموعة.", "Saved. The group's members can see it now.")}`, true) + (a || h || d ? `<p class="note">⚠️ ${[a && bi(`محاضرات بلا عنوان: ${a}`, `No title: ${a}`), h && bi(`بلا قاعة: ${h}`, `No hall: ${h}`), d && bi(`بلا تاريخ: ${d}`, `No date: ${d}`)].filter(Boolean).join("<br>")}</p>` : "")); };
+        say(msg(`✅ ${o.sec ? bi("حُفظ الجدول ويظهر الآن لطلبة الشعبة.", "Saved. The section's students can see it now.") : bi("حُفظ الجدول ويظهر الآن لأعضاء المجموعة.", "Saved. The group's members can see it now.")}`, true) + (a || h || d ? `<p class="note">⚠️ ${[a && bi(`محاضرات بلا عنوان: ${a}`, `No title: ${a}`), h && bi(`بلا قاعة: ${h}`, `No hall: ${h}`), d && bi(`بلا تاريخ: ${d}`, `No date: ${d}`)].filter(Boolean).join("<br>")}</p>` : "")); };
     }
 
-    // the lectures the department's coordinator put in this teacher's name (exam project, depts/{did}/tt): one press fills the dates,
-    // the time and the hall of all the lectures; titles stay as they are
-    let DEP = null;
-    async function deptCells() {
+    // The department's weekly timetable (exam project, depts/{did}/tt, published by the coordinator) feeds this one. A row filled from it keeps
+    // where it came from: src = did|rid|course|day|from|to|hall. When the coordinator moves the lecture, the coming rows still at the old day
+    // and time move with it, for every member at once; the teacher's device saves the result. A row the teacher changed by hand stays.
+    let DEP = null, EXP = null; const TTC = {};
+    const exam = () => EXP || (EXP = (async () => {
       const EX = {apiKey: "AIzaSyC3b99ygVIeJUlly9amj1MCodZhj5eA4iA", authDomain: "exam-test2026.firebaseapp.com", projectId: "exam-test2026"}; let ea; try { ea = firebase.app("exam"); } catch (e) { ea = firebase.initializeApp(EX, "exam"); }
-      const u = await new Promise(r => { const off = ea.auth().onAuthStateChanged(x => { off(); r(x); }, () => r(null)); }); if (!u) return [];
+      const u = await new Promise(r => { const off = ea.auth().onAuthStateChanged(x => { off(); r(x); }, () => r(null)); }); if (!u) return null;
       if (!window.CRD) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/crd-core.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-      const x = ea.firestore(), {did} = await CRD.mine(x, u); if (!did) return []; const D = x.collection("depts").doc(did), [d, q] = await Promise.all([D.get(), D.collection("tt").where("pub", "==", true).get()]), slots = (d.data() || {}).slots || CRD.dept0.slots, em = String(u.email || "").toLowerCase();
-      return q.docs.flatMap(t => { const T = t.data(); return T.cells.filter(c => c.te === em).map(c => ({...c, g: CRD.rname(T, !ar()), tm: CRD.times((slots[T.shift] || [])[c.s] || "")})); });
+      return {x: ea.firestore(), u}; })());
+    const wd = d => (+d + 6) % 7, slotsOf = (d, sh) => (d.slots || CRD.dept0.slots)[sh], srcOf = c => [c.did, c.rid, c.c, c.d, ...c.tm, c.h || ""].join("|");
+    async function deptCells() {
+      const X = await exam(); if (!X) return []; const {did} = await CRD.mine(X.x, X.u); if (!did) return []; const D = X.x.collection("depts").doc(did), em = String(X.u.email || "").toLowerCase();
+      const [d, q, me] = await Promise.all([D.get(), D.collection("tt").where("pub", "==", true).get(), X.x.collection("teachers").doc(em).get().then(t => t.data() || {}).catch(() => ({}))]), dd = d.data() || {}; DEP = null;
+      const L = q.docs.flatMap(t => { const T = t.data(); return CRD.blocks(T.cells.filter(c => CRD.isTch(c, em, me.name)), slotsOf(dd, T.shift)).filter(c => c.tm).map(c => ({...c, did, rid: t.id, T, g: CRD.rname(T, !ar())})); }); L.terms = dd.terms || {}; return L;
     }
+    const firstOn = (c, from) => { let d = from; while (new Date(d + "T12:00:00Z").getUTCDay() !== wd(c.d)) d = addDays(d, 1); return d; };
+    const span = (c, k) => { const t = ((L => (L && L.terms) || {})(DEP)[k] || {})[c.T.stage] || []; return {from: t[0] || "", to: t[1] || ""}; };
+    // fifteen weeks from the first lecture, and none after the semester's last day
+    const rowsOf = (c, d0, old, to) => { const h = halls.find(q => nrm(q.name) === nrm(c.h)); return fill(old).map((r, i) => to && addDays(d0, 7 * i) > to ? {...r, d: "", s: "", e: "", hid: "", room: ""} : ({...r, t: r.t || `${c.c}، المحاضرة ${i + 1}`, d: addDays(d0, 7 * i), s: c.tm[0], e: c.tm[1], ...(c.h ? {hid: h ? h.id : "", room: h ? h.name : c.h} : {}), src: srcOf(c)})); };
+    const keep = async (k, rows) => { const w = {rows, by: o.uid, at: o.FV.serverTimestamp()}; if (pub) { const b = o.db.batch(); b.set(G.doc(k), w); b.set(PB, pubDoc({...data, [k]: {rows}})); await b.commit(); } else await G.doc(k).set(w); };
+    async function follow(k) {
+      const D0 = data[k], rows = fill((D0 || {}).rows), src = (rows.find(r => r.src) || {}).src; if (!src) return; const [did, rid, c, d, s, , ] = src.split("|"), X = await exam(); if (!X) return;
+      const R = X.x.collection("depts").doc(did), [dd, T] = await (TTC[rid] = TTC[rid] || Promise.all([R.get().then(q => q.data() || {}), R.collection("tt").doc(rid).get().then(q => q.data())])); if (!T || !T.pub || dead || data[k] !== D0) return;
+      const B = CRD.blocks(T.cells, slotsOf(dd, T.shift)).filter(b => b.c === c && b.tm), n = B.find(b => b.d === +d && b.tm[0] === s) || (B.length === 1 ? B[0] : B.find(b => b.d === +d)); if (!n) return; const sig = srcOf({...n, did, rid}); if (sig === src) return;
+      const h = halls.find(q => nrm(q.name) === nrm(n.h)); let m = 0;
+      const out = rows.map(r => { if (r.src !== src) return r; if (at(r, "e") < Date.now() || r.s !== s || new Date(r.d + "T12:00:00Z").getUTCDay() !== wd(d)) return {...r, src: sig}; m++; return {...r, d: addDays(r.d, n.d - d), s: n.tm[0], e: n.tm[1], ...(n.h ? {hid: h ? h.id : "", room: h ? h.name : n.h} : {}), src: sig}; });
+      data[k] = {...D0, rows: out}; if (!editing) { draw(); if (m) $(".sd-m").innerHTML = msg(bi("تحدّث الجدول تلقائياً حسب آخر جدول نشره مقرر القسم.", "Updated from the coordinator's latest timetable."), true); if (o.edit) await keep(k, out).catch(() => {}); }
+    }
+    // which of the teacher's lectures this group is for: by the words of the group's name; one lecture alone needs no choice
+    const guess = L => { const N = CRD.norm(o.title), W = N.split(" "), S = L.map(c => ({c, n: CRD.norm(c.c).split(" ").filter(w => w.length > 2 && N.includes(w.replace(/^ال/, ""))).length * 2 + (N.includes(CRD.norm(c.T.shift)) ? 2 : 0) + (W.includes(CRD.norm(c.T.section)) ? 2 : 0) + (N.includes(CRD.norm(c.T.stage).replace(/^ال/, "")) ? 1 : 0)})).sort((a, b) => b.n - a.n); return L.length === 1 ? {c: L[0], sure: true} : {c: S[0].c, sure: S[0].n >= 4 && S[0].n > S[1].n}; };
+    const semNow = () => { const m = new Date(Date.now() + 108e5).getUTCMonth() + 1; return m >= 9 || m === 1 ? "c1" : "c2"; };
+    async function offer(box) {
+      if (!box || !o.edit || o.dev && !o.mine) return; try { DEP = DEP || await deptCells(); } catch (e) { return; } if (!DEP.length || !box.isConnected || editing) return; const g = guess(DEP), k = sem, sp = span(g.c, k), t0 = sp.from;
+      if (t0 && g.sure && k === semNow() && !(data[k] || {}).rows && !offer.done) { offer.done = 1; try { await keep(k, rowsOf(g.c, firstOn(g.c, t0), [], sp.to)); return; } catch (e) {} }
+      box.innerHTML = `<div class="tg-step"><b>🗓️ ${bi("نشر مقرر القسم جدولك الأسبوعي", "The coordinator published your weekly timetable")}</b><p class="note">${bi(`اختر محاضرة هذه ${o.sec ? "الشعبة" : "المجموعة"} وتاريخ أول محاضرة، فتُدرج المحاضرات بأيامها وتواريخها، ويتحدّث الجدول تلقائياً كلما عدّله المقرر.`, "Choose this group's lecture and its first date. The dates are filled in and follow the coordinator's changes.")}</p><div class="sd-f"><label>${bi("المحاضرة", "Lecture")}<select data-oc>${DEP.map((c, i) => `<option value="${i}"${c === g.c ? " selected" : ""}>${esc(lab(c))}</option>`).join("")}</select></label><label>${bi("تاريخ أول محاضرة", "First lecture's date")}<input type="date" data-od></label><button class="tbtn" type="button" data-og>${o.sec ? bi("إدراج الجدول في الشعبة", "Put it in the section") : bi("إدراج الجدول في المجموعة", "Put it in the group")}</button></div></div>`;
+      const s = box.querySelector("[data-oc]"), d = box.querySelector("[data-od]"), set = () => { const c = DEP[+s.value]; d.value = firstOn(c, span(c, k).from || today()); }; set(); s.onchange = set;
+      box.querySelector("[data-og]").onclick = async e => { const c = DEP[+s.value], b = e.currentTarget; if (!d.value) return d.focus(); if (new Date(d.value + "T12:00:00Z").getUTCDay() !== wd(c.d)) d.value = firstOn(c, d.value); b.disabled = true; try { await online(); await keep(k, rowsOf(c, d.value, (data[k] || {}).rows, span(c, k).to)); } catch (er) { b.disabled = false; $(".sd-m").innerHTML = msg(why(er)); } };
+    }
+    const lab = c => `${c.c} · ${c.g} · ${tx(CRD.DAYS[c.d], CRD.DAYS_EN[c.d])} ${c.tm.join("–")}${c.h ? " · " + tx("قاعة ", "Hall ") + c.h : ""}`;
     async function drawDept(box) {
       if (!box) return; try { DEP = DEP || await deptCells(); } catch (e) { return; } if (!DEP.length || !box.isConnected) return; box.hidden = false;
-      const wd = c => (c.d + 6) % 7, near = c => { const n = new Date(Date.now() + 3 * 36e5); n.setUTCDate(n.getUTCDate() + (wd(c) - n.getUTCDay() + 7) % 7); return n.toISOString().slice(0, 10); };
-      box.innerHTML = `<b>🗓️ ${bi("من جدول مقرر القسم", "From the coordinator's timetable")}</b><div class="sd-f" style="margin-top:8px"><label>${bi("محاضرتك", "Your lecture")}<select data-dc>${DEP.map((c, i) => `<option value="${i}">${esc(`${c.c} · ${c.g} · ${tx(CRD.DAYS[c.d], CRD.DAYS_EN[c.d])} ${c.tm ? c.tm.join("–") : ""}${c.h ? " · " + c.h : ""}`)}</option>`).join("")}</select></label><label>${bi("تاريخ المحاضرة الأولى", "First lecture's date")}<input type="date" data-dd></label><button class="tbtn" type="button" data-dg>${bi("تعبئة المواعيد والقاعة", "Fill dates and hall")}</button></div>`;
+      const near = c => firstOn(c, span(c, sem).from || today());
+      box.innerHTML = `<b>🗓️ ${bi("من جدول مقرر القسم", "From the coordinator's timetable")}</b><div class="sd-f" style="margin-top:8px"><label>${bi("محاضرتك", "Your lecture")}<select data-dc>${DEP.map((c, i) => `<option value="${i}">${esc(lab(c))}</option>`).join("")}</select></label><label>${bi("تاريخ المحاضرة الأولى", "First lecture's date")}<input type="date" data-dd></label><button class="tbtn" type="button" data-dg>${bi("تعبئة المواعيد والقاعة", "Fill dates and hall")}</button></div>`;
       const s = box.querySelector("[data-dc]"), dd = box.querySelector("[data-dd]"), set = () => dd.value = near(DEP[+s.value]); set(); s.onchange = set;
-      box.querySelector("[data-dg]").onclick = () => { const c = DEP[+s.value], h = halls.find(q => nrm(q.name) === nrm(c.h)); if (!dd.value) return; if (new Date(dd.value + "T12:00:00Z").getUTCDay() !== wd(c) && !confirm(tx("هذا التاريخ ليس في يوم المحاضرة حسب جدول القسم. المتابعة؟", "That date is not on the lecture's day. Continue?"))) return;
-        draft.forEach((r, i) => { r.d = addDays(dd.value, 7 * i); if (c.tm) [r.s, r.e] = c.tm; if (c.h) { r.hid = h ? h.id : ""; r.room = h ? h.name : c.h; } }); dirty = true; draw(); };
+      box.querySelector("[data-dg]").onclick = () => { const c = DEP[+s.value]; if (!dd.value) return; if (new Date(dd.value + "T12:00:00Z").getUTCDay() !== wd(c.d) && !confirm(tx("هذا التاريخ ليس في يوم المحاضرة حسب جدول القسم. المتابعة؟", "That date is not on the lecture's day. Continue?"))) return;
+        draft = rowsOf(c, dd.value, draft, span(c, sem).to); dirty = true; draw(); };
     }
     // what is still empty after a photo filled the form, marked in red until the teacher completes it
     function mark() {
@@ -257,7 +287,7 @@
     }
 
     const fail = e => { bad = e; draw(); };
-    for (const k in SEM) un.push(G.doc(k).onSnapshot(d => { data[k] = d.exists ? d.data() : {}; got[k] = true; if (!editing || !$(".sd-save")) draw(); }, fail));
+    for (const k in SEM) un.push(G.doc(k).onSnapshot(d => { data[k] = d.exists ? d.data() : {}; got[k] = true; if (!editing || !$(".sd-save")) draw(); follow(k).catch(() => {}); }, fail));
     // the hall list changes under an open form: refresh the lists only, never what is being typed
     un.push(HL.onSnapshot(q => { halls = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => String(a.name).localeCompare(String(b.name), "ar", {numeric: true}));
       const box = $(".sd-hl"); if (!got.c1 || !got.c2) return;

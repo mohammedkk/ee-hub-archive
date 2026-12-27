@@ -47,6 +47,9 @@ service cloud.firestore {
       && exists(/databases/$(database)/documents/coordinators/$(depDoc().by)); }
     // The head of the department (رئيس القسم): heads/{email} = {did, …}, named by the developer: reads the reports, changes nothing.
     function headOf(did) { return verified() && exists(/databases/$(database)/documents/heads/$(email())) && get(/databases/$(database)/documents/heads/$(email())).data.did == did; }
+    // The exam committee (اللجنة الامتحانية): examCom/{email} = {did, …}, named by the developer. Its members receive the coursework marks
+    // (السعي) of their department: nobody else reads them but the teacher who sent each sheet and the coordinator from level 3.
+    function comOf(did) { return owner() || (verified() && exists(/databases/$(database)/documents/examCom/$(email())) && get(/databases/$(database)/documents/examCom/$(email())).data.did == did); }
     function crdAt(did, n) { return owner() || (crd() && crdDoc().did == did && crdDoc().level >= n) || (n <= 1 && dep() && depDoc().did == did); }
     function sees(did) { return crdAt(did, 1) || headOf(did); }
     // the person asking is of the coordinator's own university and department
@@ -67,6 +70,10 @@ service cloud.firestore {
       allow write: if owner();
     }
     match /heads/{em} {
+      allow read: if owner() || (verified() && email() == em);
+      allow write: if owner();
+    }
+    match /examCom/{em} {
       allow read: if owner() || (verified() && email() == em);
       allow write: if owner();
     }
@@ -112,7 +119,7 @@ service cloud.firestore {
       allow get: if verified();
       allow list: if owner();
       allow create, update: if crdAt(did, 1)
-        && request.resource.data.keys().hasOnly(['univ', 'college', 'dept', 'halls', 'slots', 'days', 'absMax', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['univ', 'college', 'dept', 'halls', 'slots', 'days', 'terms', 'absMax', 'by', 'at'])
         && request.resource.data.halls is list && request.resource.data.halls.size() <= 80 && request.resource.data.at == request.time;
       allow delete: if owner();
 
@@ -127,7 +134,7 @@ service cloud.firestore {
         function rollOk() { return request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'st', 'mv', 'lg', 'by', 'at']) && logged()
           && request.resource.data.st is map && request.resource.data.st.size() <= 300
           && request.resource.data.by == email() && request.resource.data.at == request.time; }
-        allow read: if sees(did);
+        allow read: if sees(did) || comOf(did);
         allow create: if crdAt(did, 1) && rollOk()
           && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift;
         allow update: if crdAt(did, 1) && rollOk() && same() && (gone().size() == 0 || crdAt(did, 4)
@@ -147,6 +154,29 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['sid', 'n', 'from', 'to', 'kind', 'why', 'by', 'at'])
           && request.resource.data.by == email() && request.resource.data.at == request.time;
         allow update, delete: if false;
+      }
+      // Coursework marks (السعي) sent to the exam committee: one sheet per course and section. A teacher sends their own, for a section
+      // whose official list reached them, and may send it again until it is received; the committee receives it or returns it with a
+      // reason, and never changes a teacher's mark. A sheet that came on paper is entered by the committee itself (te = '').
+      match /saai/{id} {
+        function sheet() { return request.resource.data.keys().hasOnly(['te', 'teacher', 'rid', 'stage', 'section', 'shift', 'subject', 'term', 'ay', 'weight', 'rows', 'st', 'why', 'by', 'at', 'rec', 'recN', 'recAt'])
+          && request.resource.data.rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
+          && request.resource.data.subject is string && request.resource.data.subject.size() > 1 && request.resource.data.subject.size() <= 100
+          && request.resource.data.teacher is string && request.resource.data.teacher.size() <= 80 && request.resource.data.term in ['c1', 'c2', 'y']
+          && request.resource.data.weight is number && request.resource.data.weight > 0 && request.resource.data.weight <= 100
+          && request.resource.data.rows is map && request.resource.data.rows.size() > 0 && request.resource.data.rows.size() <= 300
+          && request.resource.data.by == email() && request.resource.data.at == request.time; }
+        function mineNow() { return staff() && request.resource.data.te == email() && request.resource.data.st == 'sent' && !('rec' in request.resource.data)
+          && email() in get(/databases/$(database)/documents/depts/$(did)/sent/$(request.resource.data.rid)).data.to; }
+        function paper() { return comOf(did) && request.resource.data.te == '' && request.resource.data.st == 'ok' && request.resource.data.rec == email() && request.resource.data.recAt == request.time; }
+        allow read: if comOf(did) || crdAt(did, 3) || (teacher() && resource.data.te == email());
+        allow create: if sheet() && (mineNow() || paper());
+        allow update: if (sheet() && resource.data.te == email() && resource.data.st in ['sent', 'back'] && mineNow() && request.resource.data.rid == resource.data.rid)
+          || (sheet() && resource.data.te == '' && paper() && request.resource.data.rid == resource.data.rid)
+          || (comOf(did) && resource.data.te != '' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'why', 'rec', 'recN', 'recAt'])
+            && request.resource.data.st in ['ok', 'back'] && request.resource.data.get('why', '').size() <= 300
+            && request.resource.data.rec == email() && request.resource.data.recAt == request.time);
+        allow delete: if (teacher() && resource.data.te == email() && resource.data.st != 'ok') || (comOf(did) && resource.data.te == '');
       }
       // The weekly timetable of each section; students and teachers read it once published.
       match /tt/{rid} {

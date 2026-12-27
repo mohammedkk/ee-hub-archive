@@ -51,7 +51,7 @@
 
   // ---------- 3. small records: [seconds kept when it exists, when it does not] ----------
   const KEEP = {"exam/teachers": [180, 120], "exam/approved": [180, 0], "exam/blocked": [0, 60], "exam/studentRequests": [0, 120], "exam/teacherRequests": [0, 120], "exam/profiles": [180, 0], "exam/classes": [120, 0], "exam/roleOf": [300, 60],
-    "exam/coordinators": [120, 120], "exam/heads": [180, 120], "exam/deputies": [120, 120], "[DEFAULT]/roles": [120, 0], "[DEFAULT]/staff": [180, 0], "[DEFAULT]/config": [120, 60]};
+    "exam/coordinators": [120, 120], "exam/heads": [180, 120], "exam/deputies": [120, 120], "exam/examCom": [180, 120], "[DEFAULT]/roles": [120, 0], "[DEFAULT]/staff": [180, 0], "[DEFAULT]/config": [120, 60]};
   const mem = {}, dget = D.get;
   D.get = function (o) {
     const p = this.path.split("/"), T = p.length === 2 && KEEP[this.firestore.app.name + "/" + p[0]], server = o && o.source;
