@@ -44,8 +44,10 @@ EXA.auth().onAuthStateChanged(async u => {
   if (S.owner && !hash().get("d") && !me) return pickDept();
   if (S.head) document.querySelector("h1").innerHTML = bi("لوحة رئيس القسم", "Head of department's dashboard"); if (S.dep) document.querySelector("h1").innerHTML = bi("لوحة وكيل المقرر", "Deputy coordinator's dashboard");
   S.did = S.owner && hash().get("d") || me.did; S.info = me && me.did === S.did ? me : null;
-  try { await load(); draw(); } catch (e) { root.innerHTML = card(`<p class="msg err">${esc(e.code || String(e))}</p>`); }
+  try { await load(); draw(); auto(); } catch (e) { root.innerHTML = card(`<p class="msg err">${esc(e.code || String(e))}</p>`); }
 });
+// teachers with a course in a year receive that year's lists by themselves (exam/autolists.js)
+async function auto() { if (S.head || !window.AUTOLISTS || window.MHKV) return; try { const o = await AUTOLISTS.run(db, {did: S.did, em: S.em, name: S.me ? S.me.name : "المطور", rolls: S.rolls, sent: S.sent, key: C.did, ay: X.acadYear()}); Object.assign(S.sent, o.sent); if (o.teachers) say(bi(`أُرسلت قوائم الشُّعب تلقائياً إلى ${o.teachers} من الأساتذة حسب مراحل مقرراتهم.`, `Section lists went to ${o.teachers} teacher(s) by the years of their courses.`)); } catch (e) { console.warn("autolists", e.code || e); } }
 addEventListener("hashchange", () => { const h = hash(); if (S.owner && (h.get("d") || "") !== (S.did || "")) return location.reload(); const t = h.get("tab"); if (t && t !== S.tab) { S.tab = t; draw(); } });
 addEventListener("classroom-language", () => S.did && S.rolls && draw());
 
@@ -129,7 +131,7 @@ async function addTo(o, L) {
 }
 const rollDoc = (b, r, st, mv) => (b.set(D().collection("rolls").doc(r.id), stampL(b, {stage: r.stage, section: r.section, shift: r.shift, ay: r.ay || X.acadYear(), st, mv: mv ?? (r.mv || "")})), follow(b, r, st));
 // a list already sent to teachers follows every change, so a newly linked student can receive the marks that were waiting
-const lists4 = st => { const K = Object.entries(st).map(([sid, x]) => ({sid, ...x})).filter(x => (x.s || "on") === "on").sort((a, z) => a.n.localeCompare(z.n, "ar")); return {names: K.map(x => x.n), sids: K.map(x => x.sid), lk: K.map(x => low(x.e)), ems: [...new Set(K.map(x => low(x.e)).filter(Boolean))]}; };
+const lists4 = st => AUTOLISTS.lists(st);
 function follow(b, r, st) { const o = S.sent && S.sent[r.id]; if (!o) return; const v = {stage: r.stage, section: r.section, shift: r.shift, ay: r.ay || X.acadYear(), to: o.to, cls: o.cls || [], ...lists4(st)}; b.set(D().collection("sent").doc(r.id), stampL(b, v)); S.sent[r.id] = {id: r.id, ...v}; }
 async function saveRoll(r, st, t) { const b = B("roll", `${t} · ${C.rname(r)}`); rollDoc(b, r, st); await b.commit(); r.st = st; }
 // a line to one person: their own record keeps the last 20
@@ -146,7 +148,7 @@ VIEW.rolls = el => {
       <div id="r-act"></div><p class="noprint">${all ? "" : btn("📤 إرسال القائمة إلى الأساتذة ودعوة الطلبة", "📤 Send to teachers and invite students", 'id="r-send"')} ${btn("🔗 ربط كل الأسماء المطابقة تماماً", "🔗 Link every exact match", 'id="r-link"', "ghost")} ${btn("⬇️ تصدير (Excel)", "⬇️ Export (Excel)", 'id="r-csv"', "ghost")} ${btn("🖨️ طباعة", "🖨️ Print", 'data-print', "ghost")}</p>`) : "");
   wirePrint(el); if ($("r-pick")) $("r-pick").onchange = e => { S.roll = e.target.value; VIEW.rolls(el); };
   $("n-add").onclick = e => busy(e.currentTarget, async () => { const o = {stage: $("n-stage").value, section: $("n-section").value, shift: $("n-shift").value};
-    const n = await addTo(o, $("n-list").value.split("\n").map(l => { const m = l.split(/[,،;\t]/); return {n: m[0], e: (m.find(y => /@/.test(y)) || "")}; })); S.roll = C.rid(o); draw(); say(bi(`أُضيف ${n} اسماً. المكرّر لا يُضاف.`, `${n} added; duplicates are skipped.`)); });
+    const n = await addTo(o, $("n-list").value.split("\n").map(l => { const m = l.split(/[,،;\t]/); return {n: m[0], e: (m.find(y => /@/.test(y)) || "")}; })); S.roll = C.rid(o); draw(); say(bi(`أُضيف ${n} اسماً. المكرّر لا يُضاف.`, `${n} added; duplicates are skipped.`)); auto(); });
   el.querySelectorAll("[data-how]").forEach(b => b.onclick = () => { const img = b.dataset.how === "img"; el.querySelectorAll("[data-how]").forEach(x => x.classList.toggle("on", x === b)); $("n-txt").hidden = img; $("n-img").hidden = !img; if (img && !$("n-img").innerHTML) photo($("n-img")); });
   if (!K.length) return; const act = $("r-act"); nearest(el, K, act);
   el.querySelectorAll("[data-st]").forEach(s => s.onchange = () => busy(s, async () => { const [r, sid] = of(s.dataset.st), st = {...r.st, [sid]: {...r.st[sid], s: s.value}}; await saveRoll(r, st, `تغيير حالة ${r.st[sid].n} إلى ${C.STATUS[s.value][0]}`); say(bi("حُفظت الحالة.", "Status saved.")); }));
