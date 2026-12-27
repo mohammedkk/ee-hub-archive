@@ -62,6 +62,7 @@ async function startReader(){
     const doc=await loading.promise;if(t!==token)return;pdf=doc;page=Math.min(page,doc.numPages);readerState="ready";await drawPage();readToc(doc,t);
     document.querySelectorAll('[data-book-status="'+book.id+'"]').forEach(e=>{e.dataset.ready="yes";e.textContent=L("تم فتح PDF","PDF opened")});
   }catch(e){if(t!==token)return;pdf=null;readerState="error";if(book?.hosted&&e?.code==="lib-signin"){ui("lr-state","كتب المكتبة تُقرأ داخل البوابة فقط: سجّل الدخول بحسابك المعتمد (طالب أو أستاذ) في البوابة ولوحة الامتحانات بنفس البريد، ثم أعد المحاولة.","Library books are read inside the portal only: sign in with your approved account (student or teacher), then retry.");readerControls();return}
+  if(book?.hosted&&e?.code==="lib-nokey"){ui("lr-state","مفتاح المكتبة غير مفعّل بعد. يفعّله المطوّر، ثم تُفتح الكتب مباشرة.","The library key is not activated yet. The developer activates it, then the books open at once.");readerControls();return}
   if(book?.hosted&&e?.code==="lib-denied"){ui("lr-state","كتب المكتبة متاحة للطلاب والأساتذة المعتمدين فقط. اطلب الانضمام من «صفحتي».","Library books are for approved students and teachers only. Ask to join from My page.");readerControls();return}
   if(book?.hosted){navigator.onLine?ui("lr-state","تعذّر فتح الكتاب. أعد المحاولة.","Could not open the book. Retry."):ui("lr-state","لا يوجد إنترنت، وهذا الكتاب غير محفوظ على جهازك. افتحه مرة مع الإنترنت واضغط «احفظ على الجهاز».","No internet, and this book is not saved on your device. Open it once online and press “Save on device”.");readerControls();return}document.querySelectorAll('[data-book-status="'+book.id+'"]').forEach(e=>{e.dataset.ready="no";e.textContent=L("تعذّر الفتح داخل المكتبة","In-library opening failed")});if(book?.protected){ui("lr-state","المرجع المحمي يحتاج حساباً معتمداً ومفتاحاً مفعّلاً. سجّل الدخول إلى حساب الامتحانات بنفس البريد من صفحتي ثم أعد المحاولة.","Protected reference requires an approved account and activated key. Sign into the exam account from My page with the same email, then retry.");readerControls();return}ui("lr-state","تعذر عرض PDF داخل البوابة الآن. قد يكون الرابط متوقفاً أو يمنع خادم الناشر القراءة داخل الموقع. لم يتم تحويلك إلى موقع آخر.","The PDF could not be displayed in the portal. The publisher may block cross-origin reading, or the link may be unavailable. You were not redirected.");readerControls()}
 }
@@ -118,7 +119,7 @@ async function allView(){const l=hostedAll();let n=0,left=0;for(const b of l)(aw
 async function saveAll(){if(allRun)return;allRun=true;allText=null;allFlag(true);allView();
   try{await libKey();
     for(const b of hostedAll()){if(!allRun)break;if(await LIBSTORE.bookHas(b.pdf))continue;await LIBSTORE.bookSave(b);if(b.paint)b.paint();await allView()}}
-  catch(e){allText=e?.code==="lib-signin"?["سجّل الدخول بحسابك المعتمد أولاً.","Sign in with your approved account first."]:e?.code==="lib-denied"?["متاحة للطلاب والأساتذة المعتمدين فقط.","For approved students and teachers only."]:e?.name==="QuotaExceededError"?["مساحة الجهاز لا تكفي.","Not enough space on this device."]:["توقف الحفظ، ويُستأنف عند عودة الإنترنت.","Saving stopped; it goes on when the internet returns."];if(e?.code||e?.name==="QuotaExceededError")allFlag(false)}
+  catch(e){allText=e?.code==="lib-signin"?["سجّل الدخول بحسابك المعتمد أولاً.","Sign in with your approved account first."]:e?.code==="lib-nokey"?["مفتاح المكتبة غير مفعّل بعد.","The library key is not activated yet."]:e?.code==="lib-denied"?["متاحة للطلاب والأساتذة المعتمدين فقط.","For approved students and teachers only."]:e?.name==="QuotaExceededError"?["مساحة الجهاز لا تكفي.","Not enough space on this device."]:["توقف الحفظ، ويُستأنف عند عودة الإنترنت.","Saving stopped; it goes on when the internet returns."];if(e?.code||e?.name==="QuotaExceededError")allFlag(false)}
   allRun=false;allView()}
 const resumeAll=()=>{const c=navigator.connection;if(allFlag()&&navigator.onLine&&!c?.saveData&&c?.type!=="cellular")saveAll()};
 allBtn.onclick=()=>{if(allRun){allRun=false;allFlag(false);allView()}else saveAll()};
@@ -294,7 +295,7 @@ function libKey(){return libKeyP=libKeyP||(async()=>{
   if(c&&(!navigator.onLine||(u&&c.uid===u.uid)))return c.key;
   if(!u||!su||!eligible(su)||u.email.toLowerCase()!==su.email.toLowerCase()){const e=Error("signin");e.code="lib-signin";throw e}
   const d=await ea.firestore().collection("manualKeys").doc("library").get({source:"server"}).catch(e=>{if(e?.code==="permission-denied")return null;throw e}),k=d&&d.data();
-  if(!k||!k.k){const e=Error("denied");e.code="lib-denied";throw e}
+  if(!k||!k.k){const e=Error("denied");e.code=d?"lib-nokey":"lib-denied";throw e}
   const key=await crypto.subtle.importKey("raw",ub64(k.k),"AES-GCM",false,["decrypt"]);kPut({key,uid:u.uid,v:k.v});return key})().catch(e=>{libKeyP=null;throw e})}
 if(window.EXA)window.EXA.auth().onAuthStateChanged(u=>{libKeyP=null;if(!u)kPut(null);else setTimeout(resumeAll,4000)});
 async function loadProtected(t){
