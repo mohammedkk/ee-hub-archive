@@ -49,7 +49,9 @@ service cloud.firestore {
       allow delete: if (verified() && uid == request.auth.uid) || admin();
     }
     match /staff/{em} {
-      allow read: if active();
+      // one teacher's record by its email (the simulators and panels ask about one person); the full list is the developer's only
+      allow get: if active();
+      allow list: if admin();
       allow write: if admin();
     }
     // A copy of each person's role from the exam project (stu or tch), so the simulators recognise a verified student or teacher

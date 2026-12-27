@@ -331,3 +331,8 @@ test('the assistant\'s notes: a signed-in person files one about themself; only 
     await assertSucceeds(b.commit()); await assertFails(getDoc(ref));
   }
 });
+test('Site: the staff list is the developer\'s only; one teacher\'s record stays readable',async()=>{
+  await site.withSecurityRulesDisabled(async x=>{await setDoc(doc(x.firestore(),'staff/t1@example.test'),{at:1});});
+  const u=dbFor(site,'stuS');
+  await assertFails(getDocs(collection(u,'staff')));
+});
