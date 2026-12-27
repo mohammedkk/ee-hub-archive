@@ -550,9 +550,11 @@ document.addEventListener('DOMContentLoaded', () => {
       // the old chip's supply cords would land on the new chip's inputs: they come off with the chip
       if (was) { const old = [`${tb.dataset.tb}.${was.vcc}`, `${tb.dataset.tb}.${was.gnd}`]; cords = cords.filter(c => !c.some(x => old.includes(x))); } snd('chip'); delete FFST[tb.dataset.tb]; J = jacksFor(S); cords = cords.filter(([a, b]) => jackXY(a) && jackXY(b)); save(); draw(); return; }
     const cd = t.closest('.dcord'); if (cd) { selCord = +cd.dataset.k; pick = null; $('ddel').hidden = false; return; }
-    const j = t.closest('.dj'); if (!j) { pick = null; selCord = -1; $('ddel').hidden = true; return; }
-    if (S.power) return warn();
-    const id = j.dataset.j; if (!pick) { pick = id; snd('pick'); return; }
+    // a finger is wider than a jack on a phone: a touch that misses snaps to the nearest jack within ~22 screen px
+    let j = t.closest('.dj'), id = j && j.dataset.j;
+    if (!j && e.pointerType !== 'mouse') { const sv = $('dpanel'), m = sv.getScreenCTM && sv.getScreenCTM(); if (m) { const P = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), lim = 22 / (m.a || 1); let bd = lim; J.forEach(q => { const dd = Math.hypot(q.x - P.x, q.y - P.y); if (dd < bd) { bd = dd; id = q.id; } }); } }
+    if (!id) { pick = null; selCord = -1; $('ddel').hidden = true; return; }
+    if (S.power) return warn(); if (!pick) { pick = id; snd('pick'); return; }
     if (pick !== id) { const f0 = nets(J, cords), b0 = E.w.filter(([a, c]) => f0(a) === f0(c)).length; cords.push([pick, id]); save();
       const f1 = nets(J, cords), b1 = E.w.filter(([a, c]) => f1(a) === f1(c)).length; snd(XM ? 'plug' : b1 === E.w.length && b1 > b0 ? 'done' : b1 > b0 ? 'ok' : 'plug'); } pick = null;
   });
