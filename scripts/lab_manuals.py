@@ -83,7 +83,8 @@ def esc(s): return html.escape(str(s or ""))
 def build_html(data, lab, lang):
     t = T[lang]; rtl = lang == "ar"
     css = CSS % {"f": FONTS.as_uri()}
-    b = [f'<!doctype html><html lang="{lang}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8"><style>{css}</style></head><body>']
+    b = [f'<!doctype html><html lang="{lang}" dir="{"rtl" if rtl else "ltr"}"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://www.gstatic.com https://www.googletagmanager.com https://cdn.jsdelivr.net https://apis.google.com https://www.google.com https://www.recaptcha.net https://*.firebaseapp.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'; form-action 'self'"><style>{css}</style></head><body>']
     b.append(f'<div class="cover"><div class="top"><p>{t["uni"]}</p><p>{t["col"]}</p><p>{t["dep"]}</p></div>'
              f'<div><h1>{esc(data["lab"])}</h1><span class="kind">{t["kind"]}</span><p class="sub">{esc(data["sub"])}</p>'
              f'<p class="sub">{len(data["exps"])} {"تجربة" if rtl else "experiments"}</p></div>'
