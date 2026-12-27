@@ -150,7 +150,7 @@ nav .links{flex:1 1 100%;min-width:0}
       <div class="ddm lm" id="ddm3" hidden></div></div>
   </div>
 </div></nav>
-<script src="/assets/sitenav.js?v=25274453"></script>
+<script src="/assets/sitenav.js?v=a83d1a32"></script>
 <script>(()=>{const input=document.querySelector('.hub-top-search input');const sync=()=>{input.placeholder=document.documentElement.lang==='en'?'Search laws, labs, projects…':'ابحث في القوانين والمختبرات والمشاريع…'};sync();new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})})();</script>
 
 <style>
@@ -1441,6 +1441,8 @@ window.addEventListener('hashchange',route);route();}
 {const nv=document.querySelector('nav'),mb=document.getElementById('menu');if(mb){mb.addEventListener('click',()=>{const o=nv.classList.toggle('open');mb.setAttribute('aria-expanded',o)});document.getElementById('navlinks').addEventListener('click',e=>{if(e.target.closest('a')){nv.classList.remove('open');mb.setAttribute('aria-expanded','false')}})}}
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 {

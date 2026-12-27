@@ -256,7 +256,8 @@ function presence() {
     if (window.firebase && firebase.firestore) return run();
     if (window.firebase || !LS.get("mhk-signed")) return;
     const V = "https://www.gstatic.com/firebasejs/10.12.2/";
-    load(V + "firebase-app-compat.js").then(() => Promise.all([load(V + "firebase-auth-compat.js"), load(V + "firebase-firestore-compat.js")])).then(run).catch(() => {});
+    load(V + "firebase-app-compat.js").then(() => load(V + "firebase-app-check-compat.js")).then(() => load("/assets/appcheck.js"))
+      .then(() => Promise.all([load(V + "firebase-auth-compat.js"), load(V + "firebase-firestore-compat.js")])).then(run).catch(() => {});
   }, 3000);
 }
 
