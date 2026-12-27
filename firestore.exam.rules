@@ -208,6 +208,20 @@ service cloud.firestore {
         allow delete: if staff() && ownsClass(cid);
       }
       // What concerns one person alone: official section, exam seats, year result (level 4 releases it), warnings and notes.
+      // A section's official list as sent to the teachers (to = their emails): names, the emails of those with an account (ems), and the
+      // class sections whose students the coordinator invited (cls). Read by the coordinator and by the teachers named in it.
+      match /sent/{rid} {
+        allow read: if sees(did) || (teacher() && (resource == null || email() in resource.data.to));
+        allow create, update: if crdAt(did, 1) && logged()
+          && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'names', 'ems', 'to', 'cls', 'lg', 'by', 'at'])
+          && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
+          && request.resource.data.names is list && request.resource.data.names.size() <= 300
+          && request.resource.data.ems is list && request.resource.data.ems.size() <= 300
+          && request.resource.data.to is list && request.resource.data.to.size() <= 100
+          && request.resource.data.cls is list && request.resource.data.cls.size() <= 100
+          && request.resource.data.by == email() && request.resource.data.at == request.time;
+        allow delete: if crdAt(did, 4);
+      }
       match /people/{em} {
         allow read: if crdAt(did, 1) || (verified() && email() == em);
         allow create, update: if crdAt(did, 1)
@@ -619,6 +633,22 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'upd'])
           && request.resource.data.st in ['new', 'fix', 'done'] && request.resource.data.reply is string && request.resource.data.reply.size() <= 300);
       allow delete: if owner();
+    }
+    // An invitation to a class section, one per student and section, in the class teacher's name: only for a verified student whose email
+    // is in the official list the coordinator sent (depts/{did}/sent/{rid}), only to a section of a teacher that list was sent to, of the same
+    // year, section and study. Written by that coordinator or by the class teacher. It opens nothing by itself: joining follows members/{uid}.
+    match /classInv/{em}/c/{cid} {
+      function n() { return request.resource.data; }
+      function sl() { return get(/databases/$(database)/documents/depts/$(n().did)/sent/$(n().rid)).data; }
+      function ic() { return get(/databases/$(database)/documents/classes/$(cid)).data; }
+      allow read, delete: if verified() && email() == em;
+      allow create, update: if verified() && n().keys().hasOnly(['did', 'rid', 'name', 'subjectName', 'teacher', 'by', 'at'])
+        && n().by == email() && n().at == request.time && n().did is string && n().rid is string
+        && (crdAt(n().did, 1) || (teacher() && ic().ownerEmail == email()))
+        && em in sl().ems && ic().ownerEmail in sl().to
+        && ic().stage == sl().stage && ic().get('section', '') in ['', sl().section] && ic().get('shift', '') in ['', sl().shift]
+        && n().name == ic().name && n().subjectName == ic().get('subjectName', '') && n().teacher == ic().get('teacher', '')
+        && exists(/databases/$(database)/documents/approved/$(em));
     }
     // A teacher's new class announced to every verified student (name, subject, teacher, join code); students ask to
     // join with the code as usual and the teacher accepts each request.

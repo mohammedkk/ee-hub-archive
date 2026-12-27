@@ -10,6 +10,7 @@ const C = window.CRD = {};
 C.LEVELS = [
   {n: 1, ar: "مقرر جديد", en: "New coordinator", icon: "◽", color: "#64748b", perks: [
     ["استقبال الطلبة الجدد وتوثيقهم وتسجيلهم في القوائم الرسمية", "Receive, verify and register new students on the official lists"],
+    ["إرسال القائمة الرسمية للشعبة إلى أساتذة المرحلة، ودعوة طلبتها إلى الشُّعب", "Send a section's official list to that year's teachers and invite its students"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
     ["منح الإجازات الزمنية (ضمن يوم واحد)", "Grant hourly leave (within one day)"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
