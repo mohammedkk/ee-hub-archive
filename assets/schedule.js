@@ -190,7 +190,9 @@
       const L = q.docs.flatMap(t => { const T = t.data(); return CRD.blocks(T.cells.filter(c => CRD.isTch(c, em, me.name)), slotsOf(dd, T.shift)).filter(c => c.tm).map(c => ({...c, did, rid: t.id, T, g: CRD.rname(T, !ar())})); }); L.terms = dd.terms || {}; return L;
     }
     const firstOn = (c, from) => { let d = from; while (new Date(d + "T12:00:00Z").getUTCDay() !== wd(c.d)) d = addDays(d, 1); return d; };
-    const rowsOf = (c, d0, old) => { const h = halls.find(q => nrm(q.name) === nrm(c.h)); return fill(old).map((r, i) => ({...r, t: r.t || `${c.c}، المحاضرة ${i + 1}`, d: addDays(d0, 7 * i), s: c.tm[0], e: c.tm[1], ...(c.h ? {hid: h ? h.id : "", room: h ? h.name : c.h} : {}), src: srcOf(c)})); };
+    const span = (c, k) => { const t = ((L => (L && L.terms) || {})(DEP)[k] || {})[c.T.stage] || []; return {from: t[0] || "", to: t[1] || ""}; };
+    // fifteen weeks from the first lecture, and none after the semester's last day
+    const rowsOf = (c, d0, old, to) => { const h = halls.find(q => nrm(q.name) === nrm(c.h)); return fill(old).map((r, i) => to && addDays(d0, 7 * i) > to ? {...r, d: "", s: "", e: "", hid: "", room: ""} : ({...r, t: r.t || `${c.c}، المحاضرة ${i + 1}`, d: addDays(d0, 7 * i), s: c.tm[0], e: c.tm[1], ...(c.h ? {hid: h ? h.id : "", room: h ? h.name : c.h} : {}), src: srcOf(c)})); };
     const keep = async (k, rows) => { const w = {rows, by: o.uid, at: o.FV.serverTimestamp()}; if (pub) { const b = o.db.batch(); b.set(G.doc(k), w); b.set(PB, pubDoc({...data, [k]: {rows}})); await b.commit(); } else await G.doc(k).set(w); };
     async function follow(k) {
       const D0 = data[k], rows = fill((D0 || {}).rows), src = (rows.find(r => r.src) || {}).src; if (!src) return; const [did, rid, c, d, s, , ] = src.split("|"), X = await exam(); if (!X) return;
@@ -204,20 +206,20 @@
     const guess = L => { const N = CRD.norm(o.title), W = N.split(" "), S = L.map(c => ({c, n: CRD.norm(c.c).split(" ").filter(w => w.length > 2 && N.includes(w.replace(/^ال/, ""))).length * 2 + (N.includes(CRD.norm(c.T.shift)) ? 2 : 0) + (W.includes(CRD.norm(c.T.section)) ? 2 : 0) + (N.includes(CRD.norm(c.T.stage).replace(/^ال/, "")) ? 1 : 0)})).sort((a, b) => b.n - a.n); return L.length === 1 ? {c: L[0], sure: true} : {c: S[0].c, sure: S[0].n >= 4 && S[0].n > S[1].n}; };
     const semNow = () => { const m = new Date(Date.now() + 108e5).getUTCMonth() + 1; return m >= 9 || m === 1 ? "c1" : "c2"; };
     async function offer(box) {
-      if (!box || !o.edit || o.dev && !o.mine) return; try { DEP = DEP || await deptCells(); } catch (e) { return; } if (!DEP.length || !box.isConnected || editing) return; const g = guess(DEP), k = sem, t0 = (DEP.terms || {})[k];
-      if (t0 && g.sure && k === semNow() && !(data[k] || {}).rows && !offer.done) { offer.done = 1; try { await keep(k, rowsOf(g.c, firstOn(g.c, t0))); return; } catch (e) {} }
+      if (!box || !o.edit || o.dev && !o.mine) return; try { DEP = DEP || await deptCells(); } catch (e) { return; } if (!DEP.length || !box.isConnected || editing) return; const g = guess(DEP), k = sem, sp = span(g.c, k), t0 = sp.from;
+      if (t0 && g.sure && k === semNow() && !(data[k] || {}).rows && !offer.done) { offer.done = 1; try { await keep(k, rowsOf(g.c, firstOn(g.c, t0), [], sp.to)); return; } catch (e) {} }
       box.innerHTML = `<div class="tg-step"><b>🗓️ ${bi("نشر مقرر القسم جدولك الأسبوعي", "The coordinator published your weekly timetable")}</b><p class="note">${bi("اختر محاضرة هذه المجموعة وتاريخ أول محاضرة، فتُدرج المحاضرات بأيامها وتواريخها، ويتحدّث الجدول تلقائياً كلما عدّله المقرر.", "Choose this group's lecture and its first date. The dates are filled in and follow the coordinator's changes.")}</p><div class="sd-f"><label>${bi("المحاضرة", "Lecture")}<select data-oc>${DEP.map((c, i) => `<option value="${i}"${c === g.c ? " selected" : ""}>${esc(lab(c))}</option>`).join("")}</select></label><label>${bi("تاريخ أول محاضرة", "First lecture's date")}<input type="date" data-od></label><button class="tbtn" type="button" data-og>${bi("إدراج الجدول في المجموعة", "Put it in the group")}</button></div></div>`;
-      const s = box.querySelector("[data-oc]"), d = box.querySelector("[data-od]"), set = () => { d.value = firstOn(DEP[+s.value], t0 || today()); }; set(); s.onchange = set;
-      box.querySelector("[data-og]").onclick = async e => { const c = DEP[+s.value], b = e.currentTarget; if (!d.value) return d.focus(); if (new Date(d.value + "T12:00:00Z").getUTCDay() !== wd(c.d)) d.value = firstOn(c, d.value); b.disabled = true; try { await online(); await keep(k, rowsOf(c, d.value, (data[k] || {}).rows)); } catch (er) { b.disabled = false; $(".sd-m").innerHTML = msg(why(er)); } };
+      const s = box.querySelector("[data-oc]"), d = box.querySelector("[data-od]"), set = () => { const c = DEP[+s.value]; d.value = firstOn(c, span(c, k).from || today()); }; set(); s.onchange = set;
+      box.querySelector("[data-og]").onclick = async e => { const c = DEP[+s.value], b = e.currentTarget; if (!d.value) return d.focus(); if (new Date(d.value + "T12:00:00Z").getUTCDay() !== wd(c.d)) d.value = firstOn(c, d.value); b.disabled = true; try { await online(); await keep(k, rowsOf(c, d.value, (data[k] || {}).rows, span(c, k).to)); } catch (er) { b.disabled = false; $(".sd-m").innerHTML = msg(why(er)); } };
     }
     const lab = c => `${c.c} · ${c.g} · ${tx(CRD.DAYS[c.d], CRD.DAYS_EN[c.d])} ${c.tm.join("–")}${c.h ? " · " + tx("قاعة ", "Hall ") + c.h : ""}`;
     async function drawDept(box) {
       if (!box) return; try { DEP = DEP || await deptCells(); } catch (e) { return; } if (!DEP.length || !box.isConnected) return; box.hidden = false;
-      const near = c => firstOn(c, (DEP.terms || {})[sem] || today());
+      const near = c => firstOn(c, span(c, sem).from || today());
       box.innerHTML = `<b>🗓️ ${bi("من جدول مقرر القسم", "From the coordinator's timetable")}</b><div class="sd-f" style="margin-top:8px"><label>${bi("محاضرتك", "Your lecture")}<select data-dc>${DEP.map((c, i) => `<option value="${i}">${esc(lab(c))}</option>`).join("")}</select></label><label>${bi("تاريخ المحاضرة الأولى", "First lecture's date")}<input type="date" data-dd></label><button class="tbtn" type="button" data-dg>${bi("تعبئة المواعيد والقاعة", "Fill dates and hall")}</button></div>`;
       const s = box.querySelector("[data-dc]"), dd = box.querySelector("[data-dd]"), set = () => dd.value = near(DEP[+s.value]); set(); s.onchange = set;
       box.querySelector("[data-dg]").onclick = () => { const c = DEP[+s.value]; if (!dd.value) return; if (new Date(dd.value + "T12:00:00Z").getUTCDay() !== wd(c.d) && !confirm(tx("هذا التاريخ ليس في يوم المحاضرة حسب جدول القسم. المتابعة؟", "That date is not on the lecture's day. Continue?"))) return;
-        draft = rowsOf(c, dd.value, draft); dirty = true; draw(); };
+        draft = rowsOf(c, dd.value, draft, span(c, sem).to); dirty = true; draw(); };
     }
     // what is still empty after a photo filled the form, marked in red until the teacher completes it
     function mark() {
