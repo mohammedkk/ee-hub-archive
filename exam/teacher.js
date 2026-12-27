@@ -741,7 +741,7 @@ function mineUI() {
         box.querySelectorAll("[data-mprof]").forEach(a => a.onclick = e => { e.preventDefault(); const md = m.docs.find(d => d.id === a.dataset.mprof); openProfile(a.dataset.mprof, md && md.data().email); });
         box.querySelector("[data-clqr]").onclick = () => bigQR(location.origin + "/account.html?class=" + encodeURIComponent(c.code), [c.subjectName, c.name].filter(Boolean).join(" · "), c.code);
         if (RS) { const D = box.querySelector("[data-rs]"); D.querySelector("button").onclick = async e => { const b = e.currentTarget, o = D.querySelector("[data-rsm]"); b.disabled = true;
-          try { const names = RS.parse(D.querySelector("textarea").value); if (names.length) await RS.save(T.db, c.id, names); else await RS.drop(T.db, c.id);
+          try { const names = RS.parse(D.querySelector("textarea").value); await RS.save(T.db, c.id, names);
             const n = await RS.run(T.db, c, lowE(T.user.email), x => X.roleCard(T.db, x, "stu")); await drawClasses();
             say(bi(`حُفظت قائمة ${esc(c.name)}: ${names.length} اسماً${n ? `، وقُبل ${n} من الطلبات المنتظرة` : ""}.`, `Saved ${esc(c.name)}: ${names.length} names${n ? `, ${n} waiting requests accepted` : ""}.`), true);
           } catch (x) { o.textContent = x.code || String(x); b.disabled = false; } }; }
@@ -777,7 +777,10 @@ function mineUI() {
     try { const ref = await T.db.collection("classes").add({name: name.slice(0, 60), subjectId: sj.id, subjectName: sj.name, stage: sj.stage || "", section: $("cl-sec").value, shift: $("cl-sh").value, code, ownerEmail: em, teacher: T.tname || em, at: firebase.firestore.FieldValue.serverTimestamp()});
       // announce the new class to every verified student (bell notification "join?"); the teacher still accepts each request
       await T.db.collection("classFeed").doc(ref.id).set({name: name.slice(0, 60), subjectName: sj.name, teacher: T.tname || em, ownerEmail: em, code, at: firebase.firestore.FieldValue.serverTimestamp()}).catch(e => console.warn("feed", e.code || e));
-      say(bi(`أُنشئت الشعبة. رمز الانضمام: <b dir="ltr">${code}</b>`, `Class created. Join code: <b dir="ltr">${code}</b>`), true); drawClasses(); } catch (e) { say(esc(e.code || String(e))); }
+      // the official list of this section, when the department's coordinator has sent one: its names and invitations at once
+      const td = T.role === "teacher" && window.MHKRoster ? (await T.db.collection("teachers").doc(em).get().catch(() => null)) : null, tx0 = (td && td.data()) || {};
+      const of = td ? await MHKRoster.pull(T.db, {id: ref.id, name: name.slice(0, 60), subjectName: sj.name, stage: sj.stage || "", section: $("cl-sec").value, shift: $("cl-sh").value, teacher: T.tname || em}, MHKRoster.did(tx0.inst, tx0.dept), em).catch(() => null) : null;
+      say(bi(`أُنشئت الشعبة. رمز الانضمام: <b dir="ltr">${code}</b>${of ? `<br>📋 دخلتها القائمة الرسمية من مقرر القسم: ${of.total} اسماً، ودُعي ${of.invited} من الطلبة إلى الانضمام.` : ""}`, `Class created. Join code: <b dir="ltr">${code}</b>${of ? `<br>📋 The coordinator's official list is in: ${of.total} names, ${of.invited} students invited.` : ""}`), true); drawClasses(); } catch (e) { say(esc(e.code || String(e))); }
   };
   const DL = (window.PROFILE_LISTS || {}).dept || [];
   pickList($("sj-name"), (window.EXAM_COURSES || []).map(([y, cs]) => [yearName(y), cs.map(c => [c[0], tx(c[0], c[1])])]), {ph: tx("— اختر المقرر —", "— Choose the course —")});

@@ -28,7 +28,29 @@ window.MHKRoster = window.MHKRoster || (() => {
     return hits.length === 1 ? {hit: hits[0]} : hits.length ? {near: list[hits[0]]} : near ? {near} : {}; };
   const ref = (db, cid) => db.collection("classes").doc(cid).collection("lectures").doc("_roster").collection("gate").doc("names");
   const get = async (db, cid) => { const d = await ref(db, cid).get(); return (d.exists && d.data().names) || []; };
-  const save = (db, cid, names) => ref(db, cid).set({names, at: firebase.firestore.FieldValue.serverTimestamp()});
+  // merge: "off" (which official list was taken in last) stays when the teacher edits the names
+  const save = (db, cid, names) => ref(db, cid).set({names, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
+  /* The official list. The department's coordinator sends a section's list (depts/{did}/sent/{year_section_study}: names, ems, to, cls); the
+     teachers it names take it into the matching sections: the names join the section's own list (nothing the teacher wrote is
+     removed) and every listed student with an account is invited, unless the coordinator already invited them to that section. */
+  const did = (univ, dept) => { const f = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase(),   // the same key as CRD.did (exam/crd-core.js)
+    u = f(univ).replace(/^(ال)?جامعه /, ""), d = f(dept).replace(/^قسم /, ""); return u && d ? (u + "~" + d).replace(/ /g, "-").slice(0, 200) : ""; };
+  // a section and an official list go together when the year is the same and what the section leaves open is not compared
+  const fits = (c, r) => !!c.stage && c.stage === r.stage && (!c.section || c.section === r.section) && (!c.shift || c.shift === r.shift);
+  const rids = c => !c.stage ? [] : [].concat(...(c.section ? [c.section] : ["أ", "ب", "ج", "د", "هـ", "و", "بدون شعبة"]).map(s => (c.shift ? [c.shift] : ["صباحي", "مسائي"]).map(h => `${c.stage}_${s}_${h}`)));
+  // one invitation per student and section; sent again it only takes the place of the earlier one. → how many were written
+  const invite = async (db, c, key, rid, ems, by) => { let n = 0; const L = [...new Set(ems)].filter(Boolean);
+    for (let i = 0; i < L.length; i += 10) await Promise.all(L.slice(i, i + 10).map(e => db.collection("classInv").doc(e).collection("c").doc(c.id)
+      .set({did: key, rid, name: c.name || "", subjectName: c.subjectName || "", teacher: c.teacher || "", by, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => n++, e2 => console.warn("invite", e2.code || e2))));
+    return n; };
+  const pull = async (db, c, key, by) => { if (!key) return null;
+    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => null)))).filter(Boolean); if (!L.length) return null;
+    const ms = x => x.at && x.at.toMillis ? x.at.toMillis() : 0, top = Math.max(...L.map(ms)), old = (await ref(db, c.id).get()).data() || {}; if ((old.off || 0) >= top) return null;
+    const names = [...(old.names || [])], have = new Set(names.map(norm)); let added = 0, invited = 0;
+    L.forEach(x => (x.names || []).forEach(n => { const k = norm(n); if (k && !have.has(k) && names.length < 300) { have.add(k); names.push(n); added++; } }));
+    await ref(db, c.id).set({names, off: top, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
+    for (const x of L) if (ms(x) > (old.off || 0) && !(x.cls || []).includes(c.id)) invited += await invite(db, c, key, x.rid, x.ems || [], by);
+    return {added, invited, total: names.length}; };
   // members: [{id, name, status}] → which listed names are held, and what to do with each request
   const plan = (list, members) => { const held = {}, ask = {}, out = {};
     members.forEach(m => { const r = match(m.name, list); out[m.id] = r; if (r.hit == null) return; if (m.status === "approved") held[r.hit] = m.id; else if (m.status === "pending") (ask[r.hit] = ask[r.hit] || []).push(m.id); });
@@ -41,7 +63,7 @@ window.MHKRoster = window.MHKRoster || (() => {
       // create only: an account verified before refuses this write, which is fine
       if (x.email) await db.collection("approved").doc(x.email).set({name: x.name || "", email: x.email, stage: cls.stage || "", ay: `${y0}-${y0 + 1}`, by, via: "class", classId: cls.id, memberUid: id, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => card && card(x.email)).catch(() => {}); }
     return n; };
-  return {norm, parse, match, plan, get, save, run, drop: (db, cid) => ref(db, cid).delete()};
+  return {norm, parse, match, plan, get, save, run, did, fits, rids, invite, pull, drop: (db, cid) => ref(db, cid).delete()};
 })();
 (() => {
   "use strict";
@@ -70,10 +92,10 @@ window.MHKRoster = window.MHKRoster || (() => {
 .mhk-np{position:fixed;z-index:99990;top:58px;inset-inline-end:10px;width:min(370px,calc(100vw - 20px));max-height:min(70vh,520px);overflow:auto;background:#fff;color:#14202b;border-radius:14px;box-shadow:0 14px 44px rgba(0,0,0,.35);font-size:14.5px;line-height:1.55}
 html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
 .mhk-np h3{margin:0;padding:12px 14px;font-size:16px;border-bottom:1px solid rgba(127,127,127,.25);display:flex;align-items:center;gap:8px}
-.mhk-np a.it{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;text-decoration:none;color:inherit;border-bottom:1px solid rgba(127,127,127,.14)}
+.mhk-np a.it,#mhk-wait a.it{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;text-decoration:none;color:inherit;border-bottom:1px solid rgba(127,127,127,.14)}
 .mhk-np a.it:hover{background:rgba(11,79,108,.08)}.mhk-np a.it.nw{background:rgba(217,105,46,.09)}
-.mhk-np .ic{font-size:20px;flex:none;width:32px;text-align:center}.mhk-np .ic img{width:32px;height:32px;border-radius:50%;object-fit:cover}
-.mhk-np small{display:block;opacity:.7;font-size:12px}.mhk-np .t{flex:1;min-width:0}.mhk-np .t div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mhk-np .ic,#mhk-wait .ic{font-size:20px;flex:none;width:32px;text-align:center}.mhk-np .ic img,#mhk-wait .ic img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.mhk-np small,#mhk-wait small{display:block;opacity:.7;font-size:12px}.mhk-np .t,#mhk-wait .t{flex:1;min-width:0}.mhk-np .t div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mhk-np .em{padding:16px 14px;opacity:.7;margin:0}.mhk-np .ft{padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px}
 .mhk-np .ft button,.mhk-np .ft a{font:inherit;font-size:13px;font-weight:700;border-radius:10px;padding:6px 12px;border:1.5px solid #c2571a;background:transparent;color:#c2571a;cursor:pointer;text-decoration:none}
 .mhk-np .ft .go{background:#c2571a;color:#fff}
@@ -351,12 +373,39 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     return r;
   };
   window.MHKJoin = {judge: joinJudge, label: classLabel};
-  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
+  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
+  /* ---------- seen once, gone ----------
+     Whatever the open panel showed is seen: the count goes to zero, and when the panel is closed the item does not come back, on this device
+     or on the person's other devices (users/{uid}/bell/seen in the site project, short keys only). A newer message, request or mark
+     has a key of its own, so it is new again. What still waits for an answer (a section or group to join, an invitation, a request to accept)
+     stays on «صفحتي» until it is answered: waitCard(). */
+  let SEEN = {}, shown = [], mt = null, OWNSEEN = "";
+  const sig = i => { const s = i.key + (/^(p|sr|tr|q|o|i):/.test(i.key) ? "@" + i.at : ""); let a = 5381, b = 52711; for (let n = 0; n < s.length; n++) { const c = s.charCodeAt(n); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return a.toString(36) + b.toString(36); };
+  const OWNWAY = /^(k|j|s|pd):/;   // these are marked by their own status (seeAll), so a change of decision shows again
+  const isSeen = i => !OWNWAY.test(i.key) && !!SEEN[sig(i)];
+  const SK = u => "mhk-bseen:" + u.uid, trim = o => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 400));
+  async function loadSeen(u) {
+    OWNSEEN = u.uid; SEEN = ls.get(SK(u), {}); const k = "mhk-bsr:" + u.uid; if (sget(k)) return;
+    try { const d = await firebase.firestore().collection("users").doc(u.uid).collection("bell").doc("seen").get(); if (OWNSEEN !== u.uid) return; sset(k, 1);
+      const t = Date.now() - 864e5; let n = 0; ((d.data() || {}).k || []).forEach(x => { if (!SEEN[x]) { SEEN[x] = t; n++; } }); if (n) { SEEN = trim(SEEN); ls.set(SK(u), SEEN); merge(); } } catch (e) {}
+  }
+  function markSeen(L) {
+    if (!SU || OWNSEEN !== SU.uid) return; const nu = L.filter(i => !OWNWAY.test(i.key) && !SEEN[sig(i)]); if (!nu.length) return;
+    nu.forEach(i => SEEN[sig(i)] = Date.now()); SEEN = trim(SEEN); ls.set(SK(SU), SEEN); if (window.MHKV) return;
+    firebase.firestore().collection("users").doc(SU.uid).collection("bell").doc("seen").set({k: Object.keys(SEEN), at: firebase.firestore.FieldValue.serverTimestamp()}).catch(() => {});
+  }
+  const waiting = () => [].concat(SRC.sys, SRC.inv, SRC.feed.filter(i => !i.off), SRC.grp, SRC.creq, SRC.vreq, SRC.preq, SRC.pmr).sort((a, b) => b.at - a.at);
+  function waitCard() {
+    if (!ON_ME) return; const at = $("me-body"); let c = $("mhk-wait"); const L = waiting(); if (!at || !L.length) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement("section"); c.id = "mhk-wait"; c.className = "card"; at.before(c); }
+    c.innerHTML = `<h2 style="margin-top:0">📌 ${bi("بانتظار ردك", "Waiting for your answer")} (${L.length})</h2><p class="lead" style="margin-top:0">${bi("الشُّعب والمجموعات والدعوات والطلبات. تبقى هنا بعد أن تختفي من جرس الإشعارات، إلى أن تردّ عليها.", "Sections, groups, invitations and requests. They stay here after leaving the bell, until you answer them.")}</p><div style="max-height:420px;overflow:auto">${L.map((i, n) => `<div style="display:flex;gap:4px;align-items:flex-start"><b style="flex:none;min-width:26px;padding-top:11px;text-align:center">${n + 1}</b><div style="flex:1;min-width:0;overflow-wrap:anywhere">${row(i)}</div></div>`).join("")}</div>`;
+    wire(c);
+  }
   const t0 = x => x && x.toMillis ? x.toMillis() : 0;
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.feed, SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -364,7 +413,8 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     count = items.filter(i => i.nw).reduce((a, i) => a + (i.n || 1), 0);
     placeBell();
     if (!ON_ME) try { document.title = (count ? `(${count}) ` : "") + document.title.replace(/^\(\d+\+?\) /, ""); } catch (e) {}
-    if (panel) drawPanel();
+    if (panel) { drawPanel(); if (count && !mt) mt = setTimeout(() => { mt = null; if (panel) seeAll(); }, 1200); }   // came in while the panel is open
+    waitCard();
     if (loud && src && fresh.length) { chime(); if (bell) { bell.classList.remove("ring"); void bell.offsetWidth; bell.classList.add("ring"); } fresh.slice(0, 3).forEach(deviceNote); }
   }
   const PC = {};
@@ -416,16 +466,24 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // read at most every 30 minutes (it used to cost up to 45 reads on every page)
     (async () => { const FK = "mhk-cfc:" + eu.uid, em = low(eu.email), since = Date.now() - 14 * 864e5; let k = ls.get(FK, null);
       if (!k || Date.now() - k.t > 30 * 60e3) { const q = await db.collection("classFeed").orderBy("at", "desc").limit(15).get(), pf = await db.collection("profiles").doc(eu.uid).get().then(x => x.data() || {});
-        const L = (await Promise.all(q.docs.map(async d => { const c = d.data(), at = t0(c.at); if (low(c.ownerEmail) === em || at < since) return null;
+        const I = await db.collection("classInv").doc(em).collection("c").get().then(x => x.docs.map(d => ({id: d.id, at: t0(d.data().at), c: d.data()})), () => []);
+        const L = (await Promise.all(q.docs.map(async d => { const c = d.data(), at = t0(c.at); if (low(c.ownerEmail) === em) return null;
           // the section's year, section letter and study (morning/evening), so a student asks only their own section
           const f = c.stage && c.section ? {} : await db.collection("classes").doc(d.id).get().then(x => x.data() || {}).catch(() => ({})), o = {...c, ...f};
           return {id: d.id, at, c: Object.fromEntries(["name", "teacher", "subjectName", "stage", "section", "shift"].map(x => [x, o[x] || ""]))}; }))).filter(Boolean);
-        k = {t: Date.now(), me: {stage: pf.stage || "", section: pf.section || "", shift: pf.shift || ""}, L}; ls.set(FK, k); }
+        k = {t: Date.now(), me: {stage: pf.stage || "", section: pf.section || "", shift: pf.shift || ""}, L, I: I.map(x => ({...x, c: {name: x.c.name, teacher: x.c.teacher, subjectName: x.c.subjectName}}))}; ls.set(FK, k); }
       feedDraw = () => { const seen = ls.get("mhk-cf:" + eu.uid, {}), me = k.me;
-      SRC.feed = k.L.filter(d => !seen[d.id] && !MINE.has(d.id) && d.at >= since).map(d => { const c = d.c;
+      const tn = t => String(t || "").replace(/^\s*(ال)?[اأ]ستاذ\s*:?\s*/, ""), I = (k.I || []).filter(d => !MINE.has(d.id) && !seen["i" + d.id]), asked = new Set(I.map(d => d.id));
+      // a personal invitation: this student's name is in the official list of the section
+      SRC.inv = I.map(d => ({key: "ci:" + d.id, nw: true, at: d.at, em: "💌", cf: d.id,
+        title: en() ? `${tn(d.c.teacher)} invites you to join their class section: ${classLabel(d.c, 1)} · ${d.c.name}` : `يدعوك الأستاذ ${tn(d.c.teacher)} إلى الانضمام إلى شعبته: ${classLabel(d.c)} · ${d.c.name}`,
+        body: en() ? "Your name is in this section's official list. Sent automatically from the department coordinator's list." : "اسمك في القائمة الرسمية لهذه الشعبة. أُرسلت الدعوة تلقائياً من قائمة مقرر القسم.",
+        url: "/account.html", acts: [["cjoin", d.id, en() ? "Join" : "الانضمام"], ["chide", d.id, en() ? "Decline" : "رفض الدعوة"]]}));
+      merge("inv");
+      SRC.feed = k.L.filter(d => !seen[d.id] && !MINE.has(d.id) && !asked.has(d.id)).map(d => { const c = d.c, old = d.at < since;   // older ones stay on My page only
         const off = fitOf(me, c).bad.length > 0;
-        return {key: "f:" + d.id, nw: !off, at: d.at, em: "📢", cf: d.id, c,
-          title: en() ? `${c.teacher} opened a new class section: ${classLabel(c, 1)}` : `أنشأ الأستاذ ${c.teacher} شعبة دراسية جديدة: ${classLabel(c)}`,
+        return {key: "f:" + d.id, nw: !off, off, old, at: d.at, em: "📢", cf: d.id, c,
+          title: en() ? `${tn(c.teacher)} opened a new class section: ${classLabel(c, 1)}` : `أنشأ الأستاذ ${tn(c.teacher)} شعبة دراسية جديدة: ${classLabel(c)}`,
           body: (en() ? `Course: ${c.subjectName || "—"} · Year: ${c.stage || "all"} · Section: ${c.section || "all"} · Study: ${c.shift ? (c.shift === "صباحي" ? "morning" : "evening") : "both"}. `
                      : `المقرر: ${c.subjectName || "—"} · المرحلة: ${c.stage || "الكل"} · الشعبة: ${c.section || "الكل"} · الدراسة: ${c.shift || "الصباحي والمسائي"}. `)
             + (off ? (en() ? "⚠️ This is not your year, section or study as in your profile, so you can't join it." : "⚠️ هذه ليست مرحلتك أو شعبتك أو دراستك حسب ملفك، فلا يمكنك الانضمام إليها.")
@@ -436,6 +494,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     (async () => { try {
       const em = low(eu.email); if (!(await tchRec()).exists && !OWN.includes(em)) return;
       const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {};
+      // the official lists sent by the department's coordinator go into my sections by themselves; asked at most every 30 minutes
+      (async () => { const K = "mhk-offl:" + em; if (window.MHKV || Date.now() - ls.get(K, 0) < 30 * 60e3) return; const rec = (await tchRec()).data() || {}, key = MHKRoster.did(rec.inst, rec.dept); if (!key || cs.empty) return; ls.set(K, Date.now()); let n = 0;
+        for (const c of cs.docs) { const C = {id: c.id, ...c.data()}; if (await MHKRoster.pull(db, C, key, em)) { n++; await MHKRoster.run(db, C, em, e => roleCard(db, e, "stu")); } } if (n) dispatchEvent(new Event("mhk-roster")); })().catch(e => console.warn("official", e.code || e));
       cs.docs.forEach(c => un.push(c.ref.collection("members").where("status", "==", "pending").live(q => {
         if (!q.empty) window.MHKRoster.run(db, {id: c.id, ...c.data()}, em, e => roleCard(db, e, "stu")).then(n => { if (n) dispatchEvent(new Event("mhk-roster")); }).catch(() => {});   // names in the section's list go in by themselves
         per[c.id] = q.docs.map(m => { const x = m.data();
@@ -486,9 +547,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       const per = {p: [], c: [], a: [], o: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
       if (role !== "stu" && role !== "tch") return; const K = "mhk-dep:" + eu.uid, norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
       const pull = async () => { let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const p = await db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}), a = norm(p.univ).replace(/^(ال)?جامعه /, ""), b = norm(p.dept).replace(/^قسم /, ""); c = {t: Date.now(), L: []};   // the same key as CRD.did (exam/crd-core.js)
-          if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), role === "stu" ? D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({})) : {}]);
+          if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
             const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? "Department · " : "القسم · ") + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
-            (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: "/exam/dept.html#notes"})); }
+            (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
           ls.set(K, c); } per.a = c.L; put(); };
       pull().catch(() => {}); const iv = setInterval(() => { if (!document.hidden) pull().catch(() => {}); }, 31 * 60e3); un.push(() => clearInterval(iv));
     } catch (e) {} })();
@@ -715,7 +776,8 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         // joining is done on My page, where the section is checked against the profile first (exam/me.js)
         if (kind === "cjoin") { const c = await EXDB.collection("classes").doc(id).get().then(x => x.data() || {}); if (!c.code) return;
           try { sessionStorage.setItem("exam-class-go", c.code); } catch (e) {} location.href = "/account.html?class=" + encodeURIComponent(c.code); return; }
-        const s = ls.get("mhk-cf:" + EXU.uid, {}); s[id] = 1; ls.set("mhk-cf:" + EXU.uid, s); SRC.feed = SRC.feed.filter(i => i.cf !== id); merge(); return; }
+        const s = ls.get("mhk-cf:" + EXU.uid, {}); s[id] = 1; if (SRC.inv.some(i => i.cf === id)) { s["i" + id] = 1; EXDB.collection("classInv").doc(em).collection("c").doc(id).delete().catch(() => {}); }
+        ls.set("mhk-cf:" + EXU.uid, s); SRC.feed = SRC.feed.filter(i => i.cf !== id); SRC.inv = SRC.inv.filter(i => i.cf !== id); merge(); return; }
       if (kind === "cok" || kind === "cno") { if (!EXDB) return; const [ci, mi] = id.split("|"), it = SRC.creq.find(i => i.cm && i.cm[0] === ci && i.cm[1] === mi), x = it ? it.x : {};
         await EXDB.collection("classes").doc(ci).collection("members").doc(mi).update({status: kind === "cok" ? "approved" : "rejected"});
         if (kind === "cok" && x.email) await EXDB.collection("approved").doc(x.email).set({name: x.name || "", email: x.email, stage: "", by: em, via: "class", classId: ci, memberUid: mi, at: FV.serverTimestamp()})
@@ -739,9 +801,10 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         if (kind === "ok") { const g = (await d.collection("groups").doc(r.gid).get()).data() || {};
           await d.collection("invites").doc(r.email).collection("g").doc(r.gid).set({name: g.name || r.gname, code: g.code, byName: String(u.displayName || em).slice(0, 60), at: FV.serverTimestamp(), add: true}); }
         await d.collection("joinReqs").doc(id).update({status: kind, done: FV.serverTimestamp()}); }
-    } catch (e) { alert((en() ? "Could not finish: " : "تعذّر الإكمال: ") + (e.code || e.message || e)); }
+    } catch (e) { alert((en() ? "Could not finish: " : "تعذّر الإكمال: ") + (e.code || e.message || e)); return false; }
   }
-  function seeAll() {   // opening the panel marks marks and class news as seen; chats clear when the chat is read
+  function seeAll() {   // everything in the open panel is seen: the count goes to zero (the list stays on the screen until the panel is closed)
+    markSeen(items);
     if (EU) { const k = "mhk-cls:" + EU.uid, s = ls.get(k, {}); SRC.cls.forEach(i => s[i.cid] = i.st); ls.set(k, s); }
     SRC.cls = []; if (EU) ls.set("mhk-rank-new:" + low(EU.email), []); SRC.rank = [];
     { const s = ls.get("mhk-dep-seen", {}); SRC.dep.forEach(i => { if (!i.keep) { s[i.key] = 1; i.nw = false; } }); ls.set("mhk-dep-seen", Object.fromEntries(Object.entries(s).slice(-80))); }
@@ -787,28 +850,33 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   addEventListener("hashchange", () => letterFromHash());
   addEventListener("hashchange", () => noticeFromHash());
 
+  const row = i => { const inner = `<span class="ic">${typeof i.ic === "string" && i.ic.length <= 90000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.ic) ? `<img src="${esc(i.ic)}" alt="">` : esc(i.em)}</span><span class="t"><div${/^(ci|f|dm):/.test(i.key) ? ' style="white-space:normal"' : ""}><b>${esc(i.title)}</b></div><div style="opacity:.8${/^(r|ci|f|dm):/.test(i.key) ? ";white-space:normal" : ""}">${esc(i.body)}</div><small>${i.at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {dateStyle: "short", timeStyle: "short", timeZone: "Asia/Baghdad"}).format(new Date(i.at)) : ""}</small>${i.acts ? `<span style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${i.acts.map((a, n) => `<button type="button" data-act="${a[0]}" data-id="${esc(a[1])}" style="font:inherit;font-size:13px;font-weight:700;border-radius:9px;padding:5px 12px;border:1.5px solid #c2571a;cursor:pointer;${n ? "background:transparent;color:#c2571a" : "background:#c2571a;color:#fff"}">${a[2]}</button>`).join("")}</span>` : ""}</span>`;
+      return i.acts ? `<div class="it${i.nw ? " nw" : ""}" style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid rgba(127,127,127,.14)">${inner}</div>` : `<a class="it${i.nw ? " nw" : ""}" href="${esc(i.url)}">${inner}</a>`; };
+  // the answered item leaves the open list at once (unless the answer failed: then it is still in its source)
+  const wire = x => x.querySelectorAll("[data-act]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); b.disabled = true; const {act: k, id} = b.dataset, has = i => (i.acts || []).some(a => a[0] === k && a[1] === id);
+    if (await act(k, id) === false) { b.disabled = false; return; } shown = shown.filter(i => !has(i)); if (panel) drawPanel(); });
   function drawPanel() {
     const perm = "Notification" in window ? Notification.permission : "na";
-    const row = i => { const inner = `<span class="ic">${typeof i.ic === "string" && i.ic.length <= 90000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.ic) ? `<img src="${esc(i.ic)}" alt="">` : esc(i.em)}</span><span class="t"><div><b>${esc(i.title)}</b></div><div style="opacity:.8${/^r:/.test(i.key) ? ";white-space:normal" : ""}">${esc(i.body)}</div><small>${i.at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {dateStyle: "short", timeStyle: "short", timeZone: "Asia/Baghdad"}).format(new Date(i.at)) : ""}</small>${i.acts ? `<span style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${i.acts.map((a, n) => `<button type="button" data-act="${a[0]}" data-id="${esc(a[1])}" style="font:inherit;font-size:13px;font-weight:700;border-radius:9px;padding:5px 12px;border:1.5px solid #c2571a;cursor:pointer;${n ? "background:transparent;color:#c2571a" : "background:#c2571a;color:#fff"}">${a[2]}</button>`).join("")}</span>` : ""}</span>`;
-      return i.acts ? `<div class="it${i.nw ? " nw" : ""}" style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid rgba(127,127,127,.14)">${inner}</div>` : `<a class="it${i.nw ? " nw" : ""}" href="${esc(i.url)}">${inner}</a>`; };
+    { const now = new Map(items.map(i => [i.key, i])); shown = shown.map(i => now.get(i.key) || i); const have = new Set(shown.map(i => i.key)); shown = shown.concat(items.filter(i => !have.has(i.key))).sort((a, b) => b.at - a.at); }
     const note = linked ? "" : `<p class="em" style="font-size:13px">${bi("لتصلك إشعارات الرسائل والدرجات والصفوف أيضاً افتح «صفحتي» مرة واحدة وسجّل فيها بنفس الحساب.", "For message, mark and class notifications too, open “My page” once and sign in there with the same account.")}</p>`;
-    const list = (items.length ? items.map(row).join("") : `<p class="em">${bi("لا توجد إشعارات جديدة.", "No new notifications.")}</p>`) + note;
+    const list = (shown.length ? shown.map(row).join("") : `<p class="em">${bi("لا توجد إشعارات جديدة.", "No new notifications.")}</p>`) + note;
     panel.innerHTML = `<h3>🔔 ${bi("الإشعارات", "Notifications")}</h3>${list}<div class="ft">
       ${perm === "default" ? `<button type="button" class="go" id="mhk-perm">${bi("تفعيل إشعارات الجهاز", "Turn on device notifications")}</button>` : perm === "denied" ? `<small style="opacity:.75">${bi("إشعارات الجهاز محظورة من إعدادات المتصفح لهذا الموقع.", "Device notifications are blocked in this site's browser settings.")}</small>` : ""}
       <a href="/account.html#me-chat">${bi("الرسائل", "Messages")}</a><a href="/account.html">${bi("صفحتي", "My page")}</a></div>`;
-    panel.querySelectorAll("[data-act]").forEach(b => b.onclick = async e => { e.preventDefault(); b.disabled = true; await act(b.dataset.act, b.dataset.id); });
+    wire(panel);
     const p = $("mhk-perm"); if (p) p.onclick = async () => { unlock(); try { await Notification.requestPermission(); } catch (e) {} drawPanel(); };
   }
   function toggle() {
     unlock(); dispatchEvent(new Event("mhk-live-now"));   // the panel is opened: ask the server now
-    if (panel) { panel.remove(); panel = null; return; }
-    panel = document.createElement("div"); panel.className = "mhk-np"; panel.setAttribute("role", "dialog");
+    if (panel) return shut();
+    shown = []; panel = document.createElement("div"); panel.className = "mhk-np"; panel.setAttribute("role", "dialog");
     panel.onclick = e => e.stopPropagation();
     const r = bell.getBoundingClientRect(); panel.style.top = Math.round(r.bottom + 8) + "px";
     document.body.appendChild(panel); drawPanel();
-    setTimeout(seeAll, 1200);
+    seeAll();
   }
-  addEventListener("click", () => { if (panel) { panel.remove(); panel = null; } });
+  const shut = () => { if (!panel) return; panel.remove(); panel = null; shown = []; clearTimeout(mt); mt = null; if (items.length) seeAll(); };
+  addEventListener("click", shut);
 
   /* ---------- no connection: a thin bar says the app is working from what the device kept ---------- */
   function offBar() {
@@ -861,9 +929,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     offBar();
     auth.onAuthStateChanged(async u => {
       if (!u && was) wipeKept(); was = !!u;
-      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
-      if (!u) { placeBell(); return; }
-      const em = low(u.email);
+      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
+      if (!u) { placeBell(); waitCard(); return; }
+      const em = low(u.email); if (firebase.firestore) loadSeen(u);
       // the sign-up and verification video, once per account on this device: for an account made in the last 7 days,
       // or one that is not yet a verified student or teacher (no role card kept on this device)
       try { const gk = "mhk-guide:" + u.uid, made = u.metadata && u.metadata.creationTime ? Date.parse(u.metadata.creationTime) : 0;

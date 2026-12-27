@@ -81,3 +81,15 @@ test('final marks and absences: the class\'s own teacher; closed marks stay clos
   await yes(A('tch'));await no(A('c4'));await no(A('ali'));await yes(getDocs(collection(db('c1'),D,'abs')));await yes(getDocs(collection(db('hod'),D,'abs')));await no(getDoc(doc(db('ali'),D,'abs','k')))});
 test('objections: to one\'s own released result, in time, decided from level 3',async()=>{const set=n=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'people',mail('ali')),{name:'ali',res:{y:{r:'z',until:h(n)}}})),ask=(u,id,o={})=>setDoc(doc(db(u),D,'cases',id),C(u,'appeal',{ay:'y',c:'رياضيات',...o}));
   await no(ask('sara','a0'));await set(-1);await no(ask('ali','a1'));await set(24);await yes(ask('ali','a1'));await no(ask('ali','a2',{ay:'other'}));const ok=u=>upd(u,D+'/cases/a1',{status:'ok',reply:'',by:mail(u),doneAt:now()});await no(ok('c2'));await yes(ok('c3'))});
+
+// the official list sent to the teachers, and the invitations it opens
+const SENT=D+'/sent/الأولى_أ_صباحي',sent=o=>({...ROLL,names:['ali','b'],ems:[mail('ali')],to:[mail('tch')],cls:['c1'],...o});
+const lists=async()=>env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'teachers',mail('tch2')),{banks:[]});await setDoc(doc(d,SENT),{...sent(),lg:'z',by:mail('c1'),at:now()});
+  for(const [id,o,sec] of [['c1','tch','أ'],['c2','tch','ب'],['c3','tch2','أ']])await setDoc(doc(d,'classes',id),{name:id,subjectId:'s',subjectName:'x',teacher:o,stage:'الأولى',section:sec,shift:'صباحي',code:id,ownerEmail:mail(o)})});
+const inv=(u,cid='c1',to='ali',o={})=>setDoc(doc(db(u),'classInv',mail(to),'c',cid),{did:'w~ee',rid:'الأولى_أ_صباحي',name:cid,subjectName:'x',teacher:cid==='c3'?'tch2':'tch',by:mail(u),at:now(),...o});
+test('the official list: sent by the coordinator, read only by the teachers it names',async()=>{await lists();
+  await yes(put('c1',SENT,st('c1',sent())));await no(put('far',SENT,st('far',sent())));await no(put('tch',SENT,st('tch',sent())));await no(put('c1',D+'/sent/x',st('c1',sent())));await no(setDoc(doc(db('c1'),SENT),st('c1',{...sent(),lg:'z'})));
+  await yes(getDoc(doc(db('tch'),SENT)));await no(getDoc(doc(db('tch2'),SENT)));await no(getDoc(doc(db('ali'),SENT)));await yes(getDoc(doc(db('tch2'),D+'/sent/none')))});
+test('invitations: a listed, verified student, to a matching section of a teacher the list was sent to',async()=>{await lists();
+  await yes(inv('c1'));await yes(inv('tch'));await no(inv('far'));await no(inv('ali'));await no(inv('tch2'));await no(inv('c1','c2'));await no(inv('c1','c3'));await no(inv('c1','c1','sara'));await no(inv('c1','c1','ali',{teacher:'someone'}));
+  const I=u=>doc(db(u),'classInv',mail('ali'),'c','c1');await yes(getDocs(collection(db('ali'),'classInv',mail('ali'),'c')));await no(getDoc(I('sara')));await yes(deleteDoc(I('ali')))});

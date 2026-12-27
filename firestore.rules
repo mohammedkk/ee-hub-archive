@@ -258,7 +258,10 @@ service cloud.firestore {
       allow read: if active() && request.auth.uid == uid;
       allow delete: if active() && request.auth.uid == uid && col != 'usage';
       allow create, update: if active() && notBlocked() && request.auth.uid == uid
-        && col in ['progress', 'notes', 'usage'] && lab.size() <= 20
+        && col in ['progress', 'notes', 'usage', 'bell'] && lab.size() <= 20
+        // notifications already seen, so they do not come back on the person's other devices: short keys only
+        && (col != 'bell' || (lab == 'seen' && request.resource.data.keys().hasOnly(['k', 'at']) && request.resource.data.k is list
+          && request.resource.data.k.size() <= 400 && request.resource.data.at == request.time))
         && (col != 'notes' || (request.resource.data.text is string && request.resource.data.text.size() <= 5000))
         && (col != 'usage' || (request.resource.data.keys().hasOnly(['sec','key','at'])
           && request.resource.data.sec is int && request.resource.data.sec >= 0
