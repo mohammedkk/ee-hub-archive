@@ -79,14 +79,18 @@ async function leave(keep){
 const canSave=()=>"caches"in window;
 async function bookGet(url){if(!canSave())return null;try{const r=await (await caches.open(CACHE)).match(url);return r?await r.arrayBuffer():null}catch(_){return null}}
 async function bookHas(url){if(!canSave())return false;try{return!!await (await caches.open(CACHE)).match(url)}catch(_){return false}}
-async function bookSave(url,progress){
-  const r=await fetch(url,{cache:"no-store"});if(!r.ok||!r.body)throw Error("fetch");
-  const total=+r.headers.get("content-length")||0,rd=r.body.getReader(),parts=[];let n=0;
-  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;if(progress)progress(total?Math.min(99,Math.round(n/total*100)):null)}
-  const b=new Blob(parts,{type:"application/pdf"});if(await b.slice(0,5).text()!=="%PDF-")throw Error("not a pdf");
-  await (await caches.open(CACHE)).put(url,new Response(b,{headers:{"content-type":"application/pdf","content-length":String(b.size)}}));
+// Books are kept as they come: encrypted (12-byte IV and 16-byte tag around the PDF). A copy of the wrong length is not kept.
+async function bookPut(b,data){
+  const f=new Blob([data]);if(b.bytes&&f.size!==b.bytes+28)throw Error("incomplete");
+  await (await caches.open(CACHE)).put(b.pdf,new Response(f,{headers:{"content-type":"application/octet-stream","content-length":String(f.size)}}));
   try{navigator.storage?.persist?.()}catch(_){}
 }
+async function bookSave(b,progress){
+  const r=await fetch(b.pdf,{cache:"no-store"});if(!r.ok||!r.body)throw Error("fetch");
+  const total=b.bytes?b.bytes+28:0,rd=r.body.getReader(),parts=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;if(progress)progress(total?Math.min(99,Math.round(n/total*100)):null)}
+  await bookPut(b,new Blob(parts));
+}
 const bookDrop=async url=>{await (await caches.open(CACHE)).delete(url)};
-window.LIBSTORE={notes,leave,flush,onState:f=>{subs.add(f);f(state)},state:()=>state,canSave,bookGet,bookHas,bookSave,bookDrop};
+window.LIBSTORE={notes,leave,flush,onState:f=>{subs.add(f);f(state)},state:()=>state,canSave,bookGet,bookHas,bookPut,bookSave,bookDrop};
 })();
