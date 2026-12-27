@@ -173,7 +173,7 @@
     w.querySelectorAll("[data-e]").forEach(x => x.onclick = () => { close(); put(mid, x.dataset.e, cur); });
     w.querySelectorAll("[data-a]").forEach(x => x.onclick = () => { close(); const a = x.dataset.a;
       if (a === "rep") opts.reply({id: mid, t: (txt || m.att || "").slice(0, 140), n: String(m.name || "").slice(0, 60)});
-      if (a === "cp") { try { navigator.clipboard.writeText(txt); } catch (e) {} } });
+      if (a === "cp") { try { navigator.clipboard.writeText(txt).catch(() => {}); } catch (e) {} } });
   }
   // the quoted message inside a reply
   const quote = rp => rp && rp.id ? `<span class="mm-q" data-qid="${escA(rp.id)}"><b>${escH(rp.n || "")}</b>${escH(rp.t || "")}</span>` : "";

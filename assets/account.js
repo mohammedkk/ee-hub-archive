@@ -401,7 +401,7 @@ canvas,img,svg{-webkit-user-drag:none;-webkit-touch-callout:none}`;
   addEventListener("beforeprint", on); addEventListener("afterprint", () => off(800));
   // Windows key (Win+Shift+S, Win+G, Win+Alt+R), Mac Cmd+Shift (3/4/5), Print Screen
   addEventListener("keydown", e => { if (e.key === "Meta" || e.key === "OS" || e.metaKey || e.key === "PrintScreen" || (e.ctrlKey && e.key === "p")) { on(); if (e.ctrlKey && e.key === "p") e.preventDefault(); } }, true);
-  addEventListener("keyup", e => { if (e.key === "PrintScreen") { on(); try { navigator.clipboard.writeText("🔒"); } catch (x) {} off(1500); } else if (e.key === "Meta" || e.key === "OS") off(1200); }, true);
+  addEventListener("keyup", e => { if (e.key === "PrintScreen") { on(); try { navigator.clipboard.writeText("🔒").catch(() => {}); } catch (x) {} off(1500); } else if (e.key === "Meta" || e.key === "OS") off(1200); }, true);
   document.addEventListener("contextmenu", e => { if (e.target.closest("canvas,svg,img,#ml,#dl,#fl,#xl,#vl,#nl,#clab,main")) e.preventDefault(); }, true);
   document.addEventListener("dragstart", e => { if (e.target.closest("canvas,svg,img")) e.preventDefault(); }, true);
   if (document.hidden || !document.hasFocus()) on();

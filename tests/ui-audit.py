@@ -97,7 +97,9 @@ with sync_playwright() as pw:
             p.goto(BASE + "/" + item["page"], wait_until="domcontentloaded", timeout=15000); p.wait_for_timeout(700)
             p.evaluate("()=>{document.querySelectorAll('.mhk-ov').forEach(e=>e.remove());document.documentElement.classList.remove('mhk-locked')}")
             w = p.evaluate("()=>document.documentElement.scrollWidth")
-            if w > 392: item["phone"] = f"scrolls sideways on a phone ({w}px wide)"
+            if w > 392:
+                who = p.evaluate("""()=>[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();if(!r.width||getComputedStyle(e).position==='fixed')return false;if(r.right<=innerWidth+1&&r.left>=-1)return false;for(let q=e.parentElement;q&&q!==document.body;q=q.parentElement)if(getComputedStyle(q).overflowX!=='visible')return false;return true}).slice(0,3).map(e=>e.tagName+'.'+String(e.className).slice(0,30)+(e.id?'#'+e.id:''))""")
+                item["phone"] = f"scrolls sideways on a phone ({w}px wide): {who}"
         except Exception as e: pass
         p.close()
     br.close()

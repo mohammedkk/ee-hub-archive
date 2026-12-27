@@ -124,7 +124,7 @@ function mountSupport(){
 #site-support-shortcut .support-icon{width:26px;height:26px;display:grid;place-items:center;background:#fff;color:#0b4f6c;border-radius:50%;font:700 18px/1 system-ui}
 html:not([data-lang=en]) #site-support-shortcut [lang=en],html[data-lang=en] #site-support-shortcut [lang=ar]{display:none!important}
 body:has(#offbar:not([hidden])) #site-support-shortcut,body:has(#mhk-update-bar:not([hidden])) #site-support-shortcut{bottom:88px}
-@media(max-width:760px){#site-support-shortcut{bottom:max(12px,env(safe-area-inset-bottom));inset-inline-end:9px;padding:7px 11px;min-height:42px;font-size:13px}body:has(textarea:focus,input:focus,select:focus) #site-support-shortcut{visibility:hidden}}
+@media(max-width:760px){html,body{overflow-x:clip}#site-support-shortcut{bottom:max(12px,env(safe-area-inset-bottom));inset-inline-end:9px;padding:7px 11px;min-height:42px;font-size:13px}body:has(textarea:focus,input:focus,select:focus) #site-support-shortcut{visibility:hidden}}
 @media print{#site-support-shortcut{display:none!important}}`;document.head.appendChild(style)}
   if(!a){a=document.createElement("a");a.id="site-support-shortcut";a.href="/hub/#assistant?mode=support";a.innerHTML='<span class="support-icon" aria-hidden="true">?</span>'+bi("الدعم التقني","Support");document.body.appendChild(a)}
 }

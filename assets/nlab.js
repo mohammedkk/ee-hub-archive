@@ -2749,7 +2749,7 @@ function termView(body, sess, bufKey, holder) {
   let hi = -1;
   const hb = h('div', { class: 'nl-hintbar', hidden: '' }); wrap.insertBefore(hb, inp);
   const tools = h('div', { class: 'nl-fs' }, `<button data-k="-1" title="${L('تصغير الخط', 'Smaller text')}">A−</button><button data-k="1" title="${L('تكبير الخط', 'Larger text')}">A+</button><button data-k="c" title="${L('نسخ نص الشاشة', 'Copy screen text')}">📋</button>`); wrap.prepend(tools);
-  tools.onclick = e => { const k = e.target.dataset.k; if (!k) return; if (k === 'c') { try { navigator.clipboard.writeText(out.textContent); } catch (x) {} return; } UI.tfs = Math.max(10, Math.min(24, (UI.tfs || 13) + +k)); UI.root.style.setProperty('--tfs', UI.tfs + 'px'); };
+  tools.onclick = e => { const k = e.target.dataset.k; if (!k) return; if (k === 'c') { try { navigator.clipboard.writeText(out.textContent).catch(() => {}); } catch (x) {} return; } UI.tfs = Math.max(10, Math.min(24, (UI.tfs || 13) + +k)); UI.root.style.setProperty('--tfs', UI.tfs + 'px'); };
   const send = line => { sess.input(line); if (sess.prefill != null) { inp.value = sess.prefill; sess.prefill = null; } if (sess.hint) { hb.textContent = '💡 ' + sess.hint; hb.hidden = false; } else hb.hidden = true; };
   inp.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const v = inp.value; inp.value = ''; hi = -1; send(v); e.preventDefault(); }
@@ -2960,7 +2960,7 @@ function sideView() {
   s.querySelectorAll('.nl-steps li').forEach(li => $('.nl-go', li).onclick = () => runStep(+li.dataset.i));
   const tb = $('#nlToBuild', s); if (tb) tb.onclick = ev => { ev.preventDefault(); loadExp(e.id, true); };
   const ab = $('#nlAutoBuild', s); if (ab) ab.onclick = () => { buildTopo(e); render(); fitView(); sideView(); };
-  s.querySelectorAll('.nl-cp').forEach(b => b.onclick = () => { const st = e.steps[+b.dataset.i]; try { navigator.clipboard.writeText([].concat(st.cli || st.cmd).join('\n')); flash(L('نُسخت الأوامر', 'Commands copied')); } catch (x) {} if (st.dev) openWin(devByName(st.dev), st.cli ? 'cli' : 'cmd'); });
+  s.querySelectorAll('.nl-cp').forEach(b => b.onclick = () => { const st = e.steps[+b.dataset.i]; try { navigator.clipboard.writeText([].concat(st.cli || st.cmd).join('\n')).catch(() => {}); flash(L('نُسخت الأوامر', 'Commands copied')); } catch (x) {} if (st.dev) openWin(devByName(st.dev), st.cli ? 'cli' : 'cmd'); });
   $('#nlAll', s).onclick = async () => { if (UI.build && !topoState(e).ok) { buildTopo(e); render(); fitView(); sideView(); } for (let i = 0; i < e.steps.length; i++) { if (e.steps[i].done) continue; if (e.steps[i].manualOnly) continue; await runStep(i); } runChecks(); };
   $('#nlChk', s).onclick = () => runChecks();
 }

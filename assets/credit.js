@@ -44,7 +44,8 @@ function payView() {
   ${user ? card(`<details><summary>🎟️ ${bi("عندك كود شحن؟", "Have a top-up code?")}</summary><div class="row" style="margin-top:10px"><input id="cr-code" dir="ltr" maxlength="14" placeholder="XXXXXXXXXX" aria-label="Activation code"><button class="btn" type="button" id="cr-go">${bi("شحن الرصيد", "Add credit")}</button></div><p class="msg" id="cr-m" hidden></p></details>`) : ""}
   ${card(`<h2>${bi("متى يُخصم من الرصيد؟", "When is credit used?")}</h2><ul><li>${bi("وحدة واحدة لكل دقيقة عمل داخل محاكاة تحتاج رصيداً.", "One unit per minute of work in a simulator that needs credit.")}</li><li>${bi("يتوقف العدّ إذا غادرت الصفحة أو توقفت عن العمل دقيقتين.", "Counting pauses when you leave the page or stop working for two minutes.")}</li><li>${bi("المحاكاة المفتوحة لك مجاناً أو عن طريق مجموعة عملك لا تستهلك رصيداً.", "A simulator open to you for free or through your work group uses no credit.")}</li></ul>${freeList()}`)}`;
   $("cr-v").querySelectorAll("[data-usd]").forEach(b => b.onclick = () => { keepRef(); usd = +b.dataset.usd; payView(); });
-  if ($("cr-cp")) $("cr-cp").onclick = () => navigator.clipboard.writeText(qi()).then(() => { $("cr-cp").textContent = "✅"; });
+  if ($("cr-cp")) $("cr-cp").onclick = () => navigator.clipboard.writeText(qi()).then(() => { $("cr-cp").textContent = "✅"; })
+    .catch(() => { try { window.prompt("انسخ الرقم · Copy the number", qi()); } catch (x) {} });   // no clipboard permission: show the number to copy by hand
   wireReq();
   if ($("cr-sim")) $("cr-sim").onchange = e => { if (e.target.value) { keepRef(); pick.add(e.target.value); payView(); } };
   $("cr-v").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { keepRef(); pick.delete(b.dataset.rm); payView(); });
