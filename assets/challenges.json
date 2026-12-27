@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-27",
   "note": "items: checked by hand with their source; found: links the daily check (scripts/challenges/watch.py) noticed on the watched pages, to be checked at the source",
   "items": [
     {
@@ -161,10 +161,10 @@
         "en": "$119 million"
       },
       "sum": {
-        "ar": "التحلية اليوم تستهلك طاقة كهربائية كبيرة. المسابقة تبحث عن محطات تحلية تقلّل الطاقة والكلفة جذرياً، ووصلت مرحلة الفرق نصف النهائية في 2026. فرصة لمهندسي القدرة والإلكترونيات والسيطرة.",
-        "en": "Desalination uses a lot of electricity; the competition seeks plants that cut energy and cost sharply; semifinalists advanced in 2026."
+        "ar": "التحلية اليوم تستهلك طاقة كهربائية كبيرة. المسار الأول يطلب منظومة تنتج مليون لتر من ماء الشرب يومياً لمدة سنة بأقل كلفة، والثاني مادة أو طريقة جديدة تعمل 10 سنوات أو أكثر. تأهّل 143 فريقاً، والمسابقة الآن في اختبارات نصف النهائي، وتُعلن النتائج في نهاية 2027 و2028.",
+        "en": "Desalination uses a lot of electricity. Track A wants a system making a million litres of drinking water a day for a year at the lowest cost; Track B wants a new material or method lasting 10 years or more. 143 teams qualified; semifinal testing is under way, with winners due in late 2027 and late 2028."
       },
-      "url": "https://www.xprize.org/prizes",
+      "url": "https://www.xprize.org/competitions/water",
       "tags": [
         "water",
         "energy"
@@ -188,11 +188,35 @@
         "ar": "أنظمة حساسات واتصالات وطائرات ذاتية تكتشف الحريق في دقائق وتطفئه قبل أن ينتشر. الفرق النهائية تُختبر في 2026.",
         "en": "Sensors, communications and autonomous aircraft that find a fire within minutes and put it out before it spreads; finalists tested in 2026."
       },
-      "url": "https://www.xprize.org/prizes",
+      "url": "https://www.xprize.org/competitions/wildfire",
       "tags": [
         "sensors",
         "communications",
         "drones"
+      ]
+    },
+    {
+      "id": "xp-quantum",
+      "kind": "problem",
+      "status": "running",
+      "deadline": null,
+      "title": {
+        "ar": "الحوسبة الكمية: إيجاد تطبيقات تحل مشكلات حقيقية",
+        "en": "Quantum computing: finding uses that solve real problems"
+      },
+      "org": "XPRIZE · Google Quantum AI",
+      "prize": {
+        "ar": "5 ملايين دولار",
+        "en": "$5 million"
+      },
+      "sum": {
+        "ar": "مسابقة قائمة تبحث عن تطبيقات عملية للحواسيب الكمية. راجع الشروط والمراحل في صفحة المسابقة.",
+        "en": "An active competition looking for practical applications of quantum computers. See its page for terms and stages."
+      },
+      "url": "https://www.xprize.org/competitions/qc-apps",
+      "tags": [
+        "quantum",
+        "computing"
       ]
     },
     {
@@ -415,7 +439,7 @@
     }
   ],
   "checked": {
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "pages": 9,
     "failed": [
       "U.S. DOE Office of Electricity – news and prizes: HTTPError"
