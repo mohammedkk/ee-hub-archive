@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/assets/sub.css">
 <link rel="stylesheet" href="/exam/exam.css?v=badf921f">
 <script>(()=>{const r=document.documentElement;try{r.dataset.lang=localStorage.getItem("mhk-lang")||"ar";const m=localStorage.getItem("mhk-mode")||"auto";const h=+new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"numeric",hour12:false}).format(new Date());r.dataset.theme=m==="dark"||(m==="auto"&&(h<6||h>=17))?"dark":"light"}catch(e){}r.lang=r.dataset.lang;r.dir=r.lang==="ar"?"rtl":"ltr"})()</script>
-<link rel="stylesheet" href="/exam/crd.css?v=5d24ccd0">
+<link rel="stylesheet" href="/exam/crd.css?v=467fd63c">
 </head>
 <body>
 <header class="top"><div class="w"><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="30" height="30"><span lang="ar">بوابة الهندسة الكهربائية</span><span lang="en">Electrical Engineering Hub</span></a><div class="acts"><span id="acc"></span><button id="lng" type="button">English</button></div></div></header>
@@ -31,7 +31,8 @@
 <script src="/exam/exam-fb.js?v=78aac24c"></script>
 <script src="/assets/bell.js"></script>
 <script src="/assets/sitenav.js"></script>
-<script src="/exam/coordinator.js?v=1ad1d922"></script>
+<script src="/exam/rollphoto.js?v=099c5289"></script>
+<script src="/exam/coordinator.js?v=46378a2a"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById("lng");const set=()=>{b.textContent=r.lang==="ar"?"English":"العربية"};set();b.onclick=()=>{r.lang=r.dataset.lang=r.lang==="ar"?"en":"ar";r.dir=r.lang==="ar"?"rtl":"ltr";try{localStorage.setItem("mhk-lang",r.lang)}catch(e){}set();window.dispatchEvent(new Event("classroom-language"))}})()</script>
 </body>
 </html>
