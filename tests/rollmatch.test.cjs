@@ -1,0 +1,18 @@
+const test = require("node:test"), assert = require("node:assert/strict"), M = require("../exam/rollmatch.js");
+const N = "احمد أسامة فائق", P = {stage: "الأولى", section: "ج", shift: "صباحي"};
+test("rollmatch: short, English and email-only accounts are found", () => {
+  for (const a of [{name: "احمد اسامه"}, {name: "أحمد أسامة فائق"}, {name: "Ahmed Osama"}, {name: "ahmad usama faiq"}, {name: "احمد فائق"}, {name: "x", email: "ahmad.faiq@example.test"}, {name: "الملك", email: "ahmedosama2007@example.test"}, {name: "user", handle: "ahmed_osama"}])
+    assert.ok(M.score(N, a).s >= M.MIN, JSON.stringify(a) + " " + M.score(N, a).s); });
+test("rollmatch: other people are not offered", () => {
+  for (const a of [{name: "احمد"}, {name: "احمد قاسم فاضل"}, {name: "محمد اسامة فائق"}, {name: "Ali Osama"}, {name: "x", email: "ahmed2006@example.test"}, {name: "Ahmed Qasim"}, {name: "x", email: "mhmd99@example.test"}])
+    assert.ok(M.score(N, a).s < M.MIN, JSON.stringify(a) + " " + M.score(N, a).s); });
+test("rollmatch: Hussein is not Hassan, compound names stay whole", () => {
+  assert.ok(M.score("حسين علي كامل", {name: "Hussein Ali Kamil"}).s > .8); assert.ok(M.score("حسن علي كامل", {name: "Hassan Ali"}).s > M.score("حسين علي كامل", {name: "Hassan Ali"}).s);
+  assert.ok(M.score("حسين عبدالكاظم فاضل", {name: "حسين عبد الكاظم"}).s > .7); assert.ok(M.score("عبدالله نعيم فاضل", {name: "Abdullah Naeem"}).s > .65); });
+test("rollmatch: one account goes to its best name, linked accounts are left out", () => {
+  const people = [{id: 1, n: N, ...P}, {id: 2, n: "احمد أسامة كريم", ...P}, {id: 3, n: "علي حسن كاظم", e: "z@x.y", ...P}], acc = [{uid: "a", name: "احمد اسامة فائق", email: "q@x.y", ...P}, {uid: "z", name: "علي حسن كاظم", email: "Z@x.y"}], r = M.best(people, acc);
+  assert.equal(r[1].acc.uid, "a"); assert.equal(r[1].k, "same"); assert.equal(r[2], undefined); assert.equal(r[3], undefined); });
+test("rollmatch: a different family name is a different person; two scripts, joined and reversed names", () => {
+  for (const [n, a] of [["سالم نادر مطلوب", "سالم نادر عبود"], ["سالم نادر مطلوب", "رنا سالم نادر"], ["نادر سالم مطلوب", "نادر سالم نادر"]]) assert.ok(M.score(n, {name: a}).s < M.MIN, a + " " + M.score(n, {name: a}).s);
+  for (const [n, a] of [["سالم نادر مطلوب", {name: "سالم نادر_ Salim Nadir"}], ["سالم طارق مطلوب", {name: "tariqsalim5", email: "tariqsalim5@example.test"}], ["سالم طارق مطلوب", {name: "Salimtariq04 Alkuti", email: "salimtariqalkuti@example.test"}], ["سالم نادر مطلوب", {name: "سالم نديم مطلوب"}], ["سالم كريم فاضل", {name: "salmkrymfadl"}]])
+    assert.ok(M.score(n, a).s >= M.MIN, a.name + " " + M.score(n, a).s); });

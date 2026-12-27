@@ -214,7 +214,8 @@ service cloud.firestore {
       match /sent/{rid} {
         allow read: if sees(did) || (teacher() && (resource == null || email() in resource.data.to));
         allow create, update: if crdAt(did, 1) && logged()
-          && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'names', 'ems', 'to', 'cls', 'lg', 'by', 'at'])
+          && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'names', 'sids', 'lk', 'ems', 'to', 'cls', 'lg', 'by', 'at'])
+          && request.resource.data.get('sids', []).size() <= 300 && request.resource.data.get('lk', []).size() <= 300
           && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
           && request.resource.data.names is list && request.resource.data.names.size() <= 300
           && request.resource.data.ems is list && request.resource.data.ems.size() <= 300
@@ -674,6 +675,32 @@ service cloud.firestore {
     // A student lists the classes they belong to.
     match /{path=**}/members/{mid} {
       allow read: if verified() && resource.data.uid == request.auth.uid;
+    }
+    // A teacher's sheet for a test held on paper. Its teacher and the developer only: the department's coordinator does not read marks here.
+    match /papers/{id} {
+      allow read, delete: if owner() || (teacher() && resource.data.te == email());
+      allow create, update: if staff() && request.resource.data.te == email() && (resource == null || (resource.data.te == email()
+            && request.resource.data.did == resource.data.did && request.resource.data.rid == resource.data.rid && request.resource.data.weight == resource.data.weight))
+        && request.resource.data.keys().hasOnly(['te', 'teacher', 'did', 'rid', 'stage', 'section', 'shift', 'subject', 'title', 'type', 'date', 'weight', 'rows', 'at'])
+        && request.resource.data.rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
+        && request.resource.data.title is string && request.resource.data.title.size() <= 80 && request.resource.data.subject is string && request.resource.data.subject.size() <= 80
+        && request.resource.data.weight is number && request.resource.data.weight > 0 && request.resource.data.weight <= 100
+        && request.resource.data.rows is map && request.resource.data.rows.size() <= 300 && request.resource.data.at == request.time;
+    }
+    // One student's mark from such a sheet, read by that student alone (and its teacher and the developer). It is written only to an account the
+    // coordinator linked to that very name in that section, by a teacher the section's official list was sent to.
+    match /paperMarks/{em}/r/{id} {
+      function pn() { return request.resource.data; }
+      function sh() { return get(/databases/$(database)/documents/papers/$(id)).data; }
+      function who() { return get(/databases/$(database)/documents/depts/$(sh().did)/people/$(em)).data; }
+      allow read: if verified() && (email() == em || owner() || (teacher() && resource.data.te == email()));
+      allow create, update: if staff() && pn().te == email() && sh().te == email()
+        && pn().keys().hasOnly(['n', 'title', 'subject', 'type', 'date', 'mark', 'weight', 'from', 'te', 'at'])
+        && pn().title == sh().title && pn().subject == sh().subject && pn().type == sh().type && pn().date == sh().date && pn().weight == sh().weight && pn().from == sh().teacher
+        && pn().mark is number && pn().mark >= 0 && pn().mark <= pn().weight && pn().at == request.time
+        && who().name == pn().n && who().stage == sh().stage && who().section == sh().section && who().shift == sh().shift
+        && email() in get(/databases/$(database)/documents/depts/$(sh().did)/sent/$(sh().rid)).data.to;
+      allow delete: if owner() || (teacher() && resource.data.te == email());
     }
     // A student's own copy of their marks; written by the teacher of that exam.
     match /examResults/{uid}/r/{sid} {

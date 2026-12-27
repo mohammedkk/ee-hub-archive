@@ -160,6 +160,7 @@
         <div class="row" style="margin-top:8px"><label>${bi("رمز الانضمام من أستاذك", "Join code from your teacher")}<input type="text" id="me-code" dir="ltr" maxlength="8" style="text-transform:uppercase"></label><button class="btn" type="button" id="me-join">${bi("طلب الانضمام", "Ask to join")}</button></div><p class="msg" id="me-cm" hidden></p>`)
       + card(`<h2 style="margin-top:0">📊 ${bi("كشف درجاتي", "My mark sheet")}</h2><p class="lead" style="margin-top:0">${bi("كل امتحان وكويز موثّق هنا: المقرر، المرحلة، الشعبة، النوع، التاريخ والدرجة. يراه أنت وأستاذ الشعبة والمطوّر فقط.", "Every exam and quiz on record: subject, year, class, type, date and mark. Seen by you, the class teacher and the developer only.")}</p>
         <div id="me-sheet" style="overflow-x:auto">…</div>`)
+      + `<section class="card" id="me-paper" hidden></section>`
       + card(`<h2 style="margin-top:0">📬 ${bi("رسائل الدرجات من أساتذتك", "Mark messages from your teachers")}</h2><button class="btn ghost" type="button" id="me-export" disabled>${bi("تصدير درجاتي", "Export my marks")}</button><div id="me-sum"></div><div id="me-msgs">${bi("جارٍ التحميل…", "Loading…")}</div>`)
       ;
     // every course the student is in: by its join code, its QR, or added by the teacher; follows the changes by itself
@@ -197,6 +198,10 @@
     classJoin(u, () => p.name || u.displayName || "", $("me-code"), $("me-join"), $("me-cm"), 1);
     const CLS_OF = {}, yearName = v => ar() && ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة"][+v] || String(v);
     const seen = (() => { try { return JSON.parse(localStorage.getItem("exam-seen-msgs") || "{}"); } catch (e) { return {}; } })();
+    // marks of tests held on paper, sent to this student alone (exam/papers.js)
+    db.collection("paperMarks").doc(String(u.email || "").toLowerCase()).collection("r").orderBy("at", "desc").limit(100).get().then(q => { if (q.empty || !$("me-paper")) return; const PT = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Monthly exam"], report: ["تقرير", "Report"], practical: ["امتحان عملي", "Practical exam"], other: ["اختبار", "Test"]};
+      $("me-paper").hidden = false; $("me-paper").innerHTML = `<h2 style="margin-top:0">🗒️ ${bi("درجات الاختبارات الورقية", "Marks of paper tests")}</h2><p class="lead" style="margin-top:0">${bi("أرسلها أستاذك إليك وحدك.", "Sent by your teacher to you alone.")}</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>${bi("الاختبار", "Test")}</th><th>${bi("المقرر", "Course")}</th><th>${bi("النوع", "Type")}</th><th>${bi("التاريخ", "Date")}</th><th>${bi("الدرجة", "Mark")}</th><th>${bi("الأستاذ", "Teacher")}</th></tr></thead><tbody>${q.docs.map(d => { const r = d.data(); return `<tr><td>${esc(r.title)}</td><td>${esc(r.subject)}</td><td>${bi(...(PT[r.type] || PT.other))}</td><td><bdi dir="ltr">${esc(r.date)}</bdi></td><td><b><bdi dir="ltr">${esc(r.mark)} / ${esc(r.weight)}</bdi></b></td><td>${esc(r.from)}</td></tr>`; }).join("")}</tbody></table></div>`;
+      try { localStorage.setItem("mhk-pm:" + u.uid, String(Date.now())); } catch (e) {} }).catch(() => {});
     const KM = "mhk-marks:" + u.uid;
     { const h = kept(KM); if (h) { try { const o = JSON.parse(h); $("me-msgs").innerHTML = `<p class="msg" style="margin:0 0 8px">📴 ${bi("آخر نسخة محفوظة على جهازك؛ تتحدث حين يتصل الجهاز بالنت.", "Last copy kept on your device; it updates once online.")}</p>` + o.m; $("me-sheet").innerHTML = o.s; $("me-sum").innerHTML = o.u; } catch (e) {} } }
     db.collection("examResults").doc(u.uid).collection("r").orderBy("at", "desc").limit(100).onSnapshot(q => {

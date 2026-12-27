@@ -77,7 +77,7 @@
     const home = $("v-home"); if (!home || home.dataset.nav) return; home.dataset.nav = 1;
     const u = typeof EXA !== "undefined" ? EXA.auth().currentUser : null, owner = u && X.isAdmin(u);
     if (ADMIN && !owner) { if (window.MHKA) MHKA.send("intrude", "/exam/teacher.html?admin"); setTimeout(() => location.replace(location.pathname), 400); return; }
-    const C = {new: card($("f-new")), past: card($("h-rows")), banks: card($("b-rows")), bed: $("c-bed"), mine: $("c-mine"), inbox: $("c-inbox"),
+    const C = {new: card($("f-new")), past: card($("h-rows")), banks: card($("b-rows")), bed: $("c-bed"), mine: $("c-mine"), paper: $("c-paper"), inbox: $("c-inbox"),
       users: $("c-users"), sys: $("c-sys"), match: $("c-match"), alerts: $("c-alerts"), sims: $("c-sims"), credit: $("c-credit"), view: ADMIN ? viewCard(home) : null, stu: $("c-stu"), staff: $("c-staff"), qr: $("c-qr"), crd: $("c-crd"), head: $("c-head"), roles: $("c-roles"), tchs: $("c-tchs"), crs: $("c-crs"), insp: $("c-insp")};
     if (ADMIN) home.prepend(C.roles);   // «people» and «permissions» of a role stand above its own settings
     const tabs = ADMIN ? [
@@ -99,6 +99,7 @@
     ] : [
       ["new", ["📝 امتحان جديد", "📝 New exam"], [C.new]],
       ["past", ["📚 الامتحانات السابقة", "📚 Past exams"], [C.past]],
+      ["paper", ["🗒️ درجات الاختبارات الورقية", "🗒️ Marks of paper tests"], [C.paper]],
       ["banks", ["🗂️ بنوك الأسئلة", "🗂️ Question banks"], [C.banks, C.bed]],
       ["mine", ["🏫 المقررات الدراسية والشُّعب", "🏫 Courses and sections"], [C.mine]],
       ["qr", ["📷 باركود التسجيل", "📷 Sign-up QR"], [C.qr]]

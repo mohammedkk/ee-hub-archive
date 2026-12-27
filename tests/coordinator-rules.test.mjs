@@ -93,3 +93,11 @@ test('the official list: sent by the coordinator, read only by the teachers it n
 test('invitations: a listed, verified student, to a matching section of a teacher the list was sent to',async()=>{await lists();
   await yes(inv('c1'));await yes(inv('tch'));await no(inv('far'));await no(inv('ali'));await no(inv('tch2'));await no(inv('c1','c2'));await no(inv('c1','c3'));await no(inv('c1','c1','sara'));await no(inv('c1','c1','ali',{teacher:'someone'}));
   const I=u=>doc(db(u),'classInv',mail('ali'),'c','c1');await yes(getDocs(collection(db('ali'),'classInv',mail('ali'),'c')));await no(getDoc(I('sara')));await yes(deleteDoc(I('ali')))});
+test('paper tests: the teacher\'s own sheet; a mark goes only to the account linked to that name; the coordinator reads neither',async()=>{await lists();
+  await yes(put('c1',SENT,st('c1',sent({sids:['a','b'],lk:[mail('ali'),'']}))));await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'people',mail('ali')),{name:'ali',stage:'الأولى',section:'أ',shift:'صباحي'}));
+  const P=(u,o={})=>({te:mail(u),teacher:u,did:'w~ee',rid:'الأولى_أ_صباحي',stage:'الأولى',section:'أ',shift:'صباحي',subject:'lab',title:'q1',type:'quiz',date:'2026-12-27',weight:5,rows:{a:{n:'ali',m:3}},at:now(),...o}),pa=(u,id='p1')=>doc(db(u),'papers',id);
+  await yes(setDoc(pa('tch'),P('tch')));await no(setDoc(pa('ali','p2'),P('ali')));await no(setDoc(pa('tch2','p1'),P('tch2')));await yes(setDoc(pa('tch2','p3'),P('tch2')));await no(setDoc(pa('tch'),P('tch',{weight:9})));
+  await yes(getDoc(pa('tch')));for(const u of ['c1','c4','hod','ali','tch2'])await no(getDoc(pa(u)));
+  const M=(u,to='ali',id='p1',o={})=>setDoc(doc(db(u),'paperMarks',mail(to),'r',id),{n:'ali',title:'q1',subject:'lab',type:'quiz',date:'2026-12-27',mark:3,weight:5,from:u,te:mail(u),at:now(),...o});
+  await yes(M('tch'));await no(M('tch','sara'));await no(M('tch','ali','p1',{mark:6}));await no(M('tch','ali','p1',{n:'b'}));await no(M('tch2'));await no(M('tch2','ali','p3'));await no(M('c1'));await no(M('ali'));
+  const R=u=>getDocs(collection(db(u),'paperMarks',mail('ali'),'r'));await yes(R('ali'));for(const u of ['sara','c1','c4','hod'])await no(R(u))});

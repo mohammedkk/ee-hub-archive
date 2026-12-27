@@ -405,7 +405,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -462,6 +462,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           title: en() ? `${r.from || "Your teacher"} sent your mark${cn || gn ? " in " + (cn || gn) : ""}` : `أرسل لك ${r.from ? "الأستاذ " + r.from : "أستاذك"} درجتك${cn ? " في شعبة " + cn : gn ? " في مجموعة " + gn : ""}`,
           body: `${r.subject ? r.subject + " · " : ""}${nm ? nm + " · " : ""}${r.mark ?? "—"} / ${r.weight ?? "—"}`, url: "/account.html#me-msgs"}; })));
       merge("mark"); }, () => {}));
+    // the mark of a test held on paper (exam/papers.js), until the student opens My page
+    un.push(db.collection("paperMarks").doc(low(eu.email)).collection("r").orderBy("at", "desc").limit(5).live(q => { const last = +ls.get("mhk-pm:" + eu.uid, 0);
+      SRC.paper = q.docs.map(d => ({id: d.id, r: d.data()})).filter(x => t0(x.r.at) > last).map(({id, r}) => ({key: "pm2:" + id + ":" + t0(r.at), nw: true, at: t0(r.at), em: "🗒️", title: en() ? `${r.from} sent your mark` : `أرسل لك الأستاذ ${r.from} درجتك`, body: `${r.subject} · ${r.title} · ${r.mark} / ${r.weight}`, url: "/account.html#me-paper"})); merge("paper"); }, () => {}));
     // a new class opened by a teacher: every verified student hears of it (last 14 days) and may ask to join
     // read at most every 30 minutes (it used to cost up to 45 reads on every page)
     (async () => { const FK = "mhk-cfc:" + eu.uid, em = low(eu.email), since = Date.now() - 14 * 864e5; let k = ls.get(FK, null);
