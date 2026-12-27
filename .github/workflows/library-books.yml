@@ -1,5 +1,6 @@
-# Run by hand only: fetch the library's openly licensed books from their publishers into the branch library-import,
-# where they are checked before they join the site (scripts/library_fetch.py).
+# Run by hand only: fetch the library's openly licensed books from their publishers, encrypt them at once with the
+# library key (repository secret LIBRARY_KEY) and keep only the encrypted files on an import branch, from where they are
+# moved to the books repository. No readable PDF is ever committed: without the secret the job stops before saving.
 name: Library books
 on:
   workflow_dispatch:
@@ -25,12 +26,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ghostscript poppler-utils && pip install --quiet pypdf reportlab cryptography
       - run: python3 scripts/library_fetch.py ${NAMES:-$SHARE}
+      - name: Encrypt (the PDFs are deleted)
+        env:
+          LIBRARY_KEY: ${{ secrets.LIBRARY_KEY }}
+        run: python3 scripts/library_encrypt.py library/encrypted && test -z "$(ls library/books/*.pdf 2>/dev/null)"
       - name: Save to an import branch of its own
         run: |
           b="library-import-$(echo "$SHARE" | tr '/' '-')"
           git config user.name "library-books"
           git config user.email "actions@users.noreply.github.com"
           git checkout -B "$b"
-          git add library/books library-fetch-report.json
-          git commit -q -m "Books fetched from their publishers, to be checked"
+          git add library/encrypted scripts/library_hosted.json library-fetch-report.json
+          git commit -q -m "Books fetched from their publishers and encrypted, to be checked and moved to the books repository"
           git push -q -f origin "$b"
