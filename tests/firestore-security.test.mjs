@@ -350,3 +350,11 @@ test('Site: the staff list is the developer\'s only; one teacher\'s record stays
   const u=dbFor(site,'stuS');
   await assertFails(getDocs(collection(u,'staff')));
 });
+test('Exam: outside accounts cannot list usernames or the coordinators',async()=>{
+  await exam.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,'handles/abc'),{uid:'u1'});await setDoc(doc(d,'coordDir/c@example.test'),{did:'d1'});});
+  const out=dbFor(exam,'outsider2');
+  await assertSucceeds(getDoc(doc(out,'handles/abc')));
+  await assertFails(getDocs(collection(out,'handles')));
+  await assertFails(getDocs(collection(out,'coordDir')));
+  await assertSucceeds(getDocs(collection(dbFor(exam,'developer',ownerEmail),'handles')));
+});

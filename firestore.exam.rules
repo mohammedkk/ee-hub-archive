@@ -62,7 +62,8 @@ service cloud.firestore {
     }
     // Public card of each coordinator (name, title, department, level), so students and teachers know whom to turn to.
     match /coordDir/{em} {
-      allow read: if verified();
+      // the coordinators of each department: the department's approved students and staff, not outside accounts
+      allow read: if student() || staff();
       allow write: if owner();
     }
     match /heads/{em} {
@@ -914,7 +915,9 @@ service cloud.firestore {
     }
     // @handles: one user each
     match /handles/{h} {
-      allow read: if verified();
+      // one username at a time (search, QR, chat); the full list is staff's
+      allow get: if verified();
+      allow list: if staff();
       allow create: if verified() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid'])
         && h.matches('^[a-z0-9_.]{3,20}$');
       allow delete: if (verified() && resource.data.uid == request.auth.uid) || owner();

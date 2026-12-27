@@ -12,3 +12,5 @@ firestore-debug.log
 firebase-debug.log
 ui-debug.log
 tests/.emulator.rules
+node_modules
+_site/
