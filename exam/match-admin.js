@@ -139,6 +139,7 @@ async function keep(e, role, w) { const b = db.batch(), dec = {k: "hold", at: fi
 async function relocate(from, to, role) {
   const stop = (a, n) => { throw {why: a, why2: n}; };
   if (role === "tch" && (await db.collection("heads").doc(from).get()).exists) stop("هذا البريد لرئيس قسم. ألغِ رئاسة القسم أولاً من تبويب المقررين.", "This is a head of department; revoke that first.");
+  if (role === "tch" && (await db.collection("examCom").doc(from).get()).exists) stop("هذا البريد لعضو في اللجنة الامتحانية. أنهِ عضويته أولاً.", "This is an exam committee member; end that first.");
   if (to) for (const c of ["approved", "teachers", "blocked", "coordDir"]) if ((await db.collection(c).doc(to).get()).exists) stop("البريد الجديد له سجل سابق أو محظور، فلم يُنقل شيء.", "The new email already has a record or is banned; nothing was moved.");
   const back = [], b = db.batch(); for (const c of COLS(role)) { const d = await db.collection(c).doc(from).get(); if (!d.exists) continue; const x = d.data(); back.push([c, x]); if (to) { const y = {...x}; delete y.dec; if (y.email) y.email = to; b.set(db.collection(c).doc(to), y); } b.delete(d.ref); }
   await b.commit(); if (to) await X.roleCard(db, to, role); await X.roleCard(db, from, "sub"); return back;

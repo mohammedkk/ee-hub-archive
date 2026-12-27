@@ -356,7 +356,7 @@
     let sched = null;   // the lecture timetable (assets/schedule.js), read when its tab is first opened
     const show = t => { root.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t)); root.querySelectorAll("[data-p]").forEach(x => x.hidden = x.dataset.p !== t);
       if (t === "exam") examFrame();
-      if (t === "sched" && !sched && window.MHKSched) { sched = MHKSched.mount($("t-sched"), {db, FV, gid: g.id, uid: U.uid, name: myName(), title: g.name, teacher: g.byName || "", dev: isDev(), edit: isDev() || (maker && STAFF)}); unsub.push(sched.off); }
+      if (t === "sched" && !sched && window.MHKSched) { sched = MHKSched.mount($("t-sched"), {db, FV, gid: g.id, uid: U.uid, name: myName(), title: g.name, teacher: g.byName || "", dev: isDev(), mine: maker, edit: isDev() || (maker && STAFF)}); unsub.push(sched.off); }
       window.MHKChatOpen = t === "chat" ? g.id : ""; if (t === "chat") { const b = $("t-msgs"); b.scrollTop = b.scrollHeight; } };
     // the exam dashboard (/exam/teacher.html) inside the group; it reads window.MHKGroup for the students and the chat
     const examFrame = (sid, uid) => { const el = $("t-exam"); if (!el) return; let fr = el.querySelector("iframe");

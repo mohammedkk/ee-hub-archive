@@ -72,11 +72,17 @@ C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >=
 
 // "2:30–4:30" → ["14:30", "16:30"]: an hour before 7 is in the afternoon
 C.times = t => { const m = String(t || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/); if (!m) return null; const f = (h, i) => String(+h < 7 ? +h + 12 : +h).padStart(2, "0") + ":" + i, a = f(m[1], m[2]); let b = f(m[3], m[4]); if (b <= a) b = String(+m[3] + 12).padStart(2, "0") + ":" + m[4]; return [a, b]; };
+// the people named in a timetable cell («م.م سالم + م.م هدى»), without their titles
+C.names = t => String(t || "").split(/\+|،|\n/).map(x => norm(x.replace(/^\s*(?:[أام]\s*\.\s*)*(?:[دمأا]\s*[.\s]\s*)?/, ""))).filter(Boolean);
+// is this teacher in the cell: by the linked email, or by a name of two words or more that lies inside theirs, in order from the first
+C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = norm(String(name || "").replace(/^.*[:：]/, "")).split(" "); return C.names(c.t).some(n => { const w = n.split(" "); return w.length > 1 && w[0] === W[0] && w.every(x => W.includes(x)); }); };
+// lectures of following hours joined: [{d, s, n hours, c, t, te, h, k, tm: [from, to]}]
+C.blocks = (cells, slots) => { const out = []; [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = C.times((slots || [])[c.s]); if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
 // clashes in the weekly timetables: the same teacher, hall or section at the same time of the same study
 C.clashes = (cells, all) => { const out = [];
   cells.forEach((c, i) => { all.concat(cells.map((x, j) => ({...x, _j: j}))).forEach(o => { if (o._j === i || (o._j !== undefined && o._j < i)) return;
     if (o.d !== c.d || o.s !== c.s || o.shift !== c.shift) return;
-    if (c.h && o.h && norm(c.h) === norm(o.h)) out.push({k: "hall", c, o}); if ((c.te && c.te === o.te) || (!c.te && !o.te && c.t && norm(c.t) === norm(o.t))) out.push({k: "tch", c, o}); if (o.rid === c.rid) out.push({k: "sec", c, o}); }); });
+    if (c.h && o.h && norm(c.h) === norm(o.h)) out.push({k: "hall", c, o}); if ((c.te && c.te === o.te) || C.names(c.t).some(n => n.includes(" ") && C.names(o.t).includes(n))) out.push({k: "tch", c, o}); if (o.rid === c.rid) out.push({k: "sec", c, o}); }); });
   return out; };
 
 // The seating plan: rolls = [{rid, list: [{sid, n, e}]}], halls = [{n, cap, cols}]. Each seat takes a student whose section is
