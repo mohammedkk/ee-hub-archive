@@ -17,7 +17,7 @@
 .chx-k{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;color:#fff}
 .chx-card{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:14px;padding:16px 18px;background:var(--bg,#fff);display:flex;flex-direction:column;gap:8px}
 .chx-card h3{margin:0;font-size:18px;line-height:1.4}.chx-card .org{font-size:13.5px;opacity:.8}.chx-card p{margin:0;line-height:1.7}
-.chx-prize{font-weight:800;color:#b8571f;font-size:16px}.chx-cd{font-weight:700}.chx-cd.urgent{color:#d32f2f}
+.chx-prize{font-weight:800;color:var(--cu);font-size:16px}.chx-cd{font-weight:700}.chx-cd.urgent{color:#d32f2f}
 .chx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
 .chx-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.chx-tabs button{font:inherit;font-weight:700;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line,rgba(127,127,127,.4));background:transparent;color:inherit;cursor:pointer}
 .chx-tabs button.on{background:#0b4f6c;border-color:#0b4f6c;color:#fff}

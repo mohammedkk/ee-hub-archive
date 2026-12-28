@@ -8,7 +8,7 @@ set -euo pipefail
 OUT="${1:-_site}"
 rm -rf "$OUT" && mkdir -p "$OUT"
 # copy the tracked files, minus everything that is not part of the site
-git ls-files -z | grep -zvE '^(tests/|scripts/|\.github/|node_modules/|firestore[^/]*\.rules$|firebase\.json$|[^/]*\.md$|LOCAL-BACKUP|package(-lock)?\.json$|\.gitignore$)' \
+git ls-files -z | grep -zvE '^(tests/|scripts/|\.github/|node_modules/|firestore[^/]*\.rules$|.*\.gs$|firebase\.json$|[^/]*\.md$|LOCAL-BACKUP|package(-lock)?\.json$|\.gitignore$)' \
   | xargs -0 -I{} cp --parents {} "$OUT/"
 # minify the site's scripts; a file that does not minify cleanly is kept as it is
 n=0; kept=0
