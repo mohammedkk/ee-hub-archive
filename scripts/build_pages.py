@@ -89,8 +89,8 @@ GOALS = json.loads((ROOT / "scripts" / "course_goals.json").read_text(encoding="
 QUIZ = {k: v for k, v in json.loads((ROOT / "scripts" / "quizzes.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 QUIZ_JS = """<script>(()=>{const box=document.getElementById('quiz');if(!box)return;let Q=JSON.parse(document.getElementById('quiz-data').textContent);const ALL=Q,pick=+box.dataset.pick||0;
-const o=(x,i)=>Array.isArray(x)?x[i]:x;const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function render(){if(pick)Q=sh(ALL).slice(0,pick);box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${q[0]}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${q[4]}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
+const o=(x,i)=>Array.isArray(x)?x[i]:'<bdi dir="ltr">'+x+'</bdi>';const cd=s=>s.replace(/(^|[\\s:(])([A-Za-z_][\\w.]*[\\[(][^()\\[\\]\\u0600-\\u06ff]*[\\])])/g,'$1<bdi dir="ltr">$2</bdi>');const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function render(){if(pick)Q=sh(ALL).slice(0,pick);box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${cd(q[0])}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${cd(q[4])}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
 `<div class="ta"><button class="tbtn" type="button" id="qzgo"><span lang="ar">صحّح إجاباتي</span><span lang="en">Check my answers</span></button><button class="tbtn ghost" type="button" id="qzre" hidden><span lang="ar">أعد الاختبار</span><span lang="en">Try again</span></button></div><p id="qzres" class="out" style="margin-top:12px"></p>`;
 document.getElementById('qzgo').onclick=check;document.getElementById('qzre').onclick=()=>{render();box.scrollIntoView({behavior:'smooth'})}}
 function check(){const fs=[...box.querySelectorAll('.qz')];let ok=0,miss=0;fs.forEach(f=>{const c=f.dataset.c,s=f.querySelector('input:checked');f.classList.remove('good','bad');
@@ -523,7 +523,7 @@ def quiz_hub(teach):
         labs = [t for t in teach if t["s"] == st and t["id"] in QUIZ]
         if not labs: continue
         groups += f"<h2>{bi(*STAGE[st])}</h2><div class='sims'>" + "".join(
-            f'<a href="/labs/{t["id"]}.html#quiz-h"><b>{bi(t["ar"], t["en"])}</b><span>{bi(str(len(QUIZ[t["id"]])) + " أسئلة", str(len(QUIZ[t["id"]])) + " questions")}</span> <span class="chip qzb" data-qz="{t["id"]}" hidden></span></a>'
+            f'<a href="/labs/{t["id"]}.html#quiz-h"><b>{bi(t["ar"], t["en"])}</b><span>{bi(str(len(QUIZ[t["id"]])) + (" سؤالاً" if len(QUIZ[t["id"]]) > 10 else " أسئلة"), str(len(QUIZ[t["id"]])) + " questions")}</span> <span class="chip qzb" data-qz="{t["id"]}" hidden></span></a>'
             for t in labs) + "</div>"
     qd = json.dumps(pool, ensure_ascii=False).replace("</", "<\\/")
     body = f"""<h1>{bi('اختبر نفسك', 'Test yourself')}</h1>
