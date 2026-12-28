@@ -1065,7 +1065,8 @@ service cloud.firestore {
         && st(request.resource.data, 'stage') && st(request.resource.data, 'section') && st(request.resource.data, 'shift')
         && resource.data.role in ['stu', 'sub']
         && (owner() || (crd() && onlyStudent(resource.data.email) && sameDept(request.resource.data)
-          && (sameDept(resource.data) || (resource.data.get('univ', '') == '' && resource.data.get('dept', '') == ''
+          && (sameDept(resource.data) || ((resource.data.get('univ', '') == '' || plain(resource.data.univ) == plain(crdDoc().univ))
+            && (resource.data.get('dept', '') == '' || plain(resource.data.dept) == plain(crdDoc().dept))
             && exists(/databases/$(database)/documents/depts/$(crdDoc().did)/people/$(resource.data.email))))
           && request.resource.data.get('lg', '') != resource.data.get('lg', '') && crdLine(request.resource.data.lg)));
       // the developer changes someone's role from the users list: only the role, and only to one the lists above allow
