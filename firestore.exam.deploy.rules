@@ -1016,17 +1016,12 @@ service cloud.firestore {
         return exists(/databases/$(database)/documents/chats/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid));
       }
       allow get: if verified() && (request.auth.uid == uid || staff() || student() || chatWith(uid) || resource.data.role in ['tch', 'own']);
-<<<<<<< HEAD
-      // Directory searches (eight at a time): staff search everyone; any account finds teachers; an approved student finds
-      // the students of their own year only (the query names that year), so nobody pages through the whole department.
+      // Directory searches (eight at a time): staff search everyone; the department's approved students find the teachers and the
+      // students of their own year only (the query names that year); an outside account finds the developer's card alone.
       function myStage() { return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('stage', ''); }
       allow list: if staff()
         || (verified() && request.query.limit != null && request.query.limit <= 8
-            && (resource.data.role in ['tch', 'own'] || (student() && myStage() != '' && resource.data.stage == myStage())));
-=======
-      allow list: if staff() || (student() && request.query.limit != null && request.query.limit <= 8)
-        || (verified() && request.query.limit != null && request.query.limit <= 8 && resource.data.role == 'own');
->>>>>>> origin/main
+            && (resource.data.role == 'own' || (student() && (resource.data.role == 'tch' || (myStage() != '' && resource.data.stage == myStage())))));
       allow create, update: if verified() && request.auth.uid == uid
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',
