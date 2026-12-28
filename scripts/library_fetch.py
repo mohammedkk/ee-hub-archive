@@ -148,7 +148,8 @@ for x in list(JOBS) + list(LC.KUP): BOOKS[x] = None
 
 rep, want = {}, set(sys.argv[1:]) or set(BOOKS)
 if sys.argv[1:] and sys.argv[1].startswith("part"):   # part1/4 ...: every fourth missing book, so that four runs share the work
-    a, b = map(int, sys.argv[1][4:].split("/")); want = set([n for n in BOOKS if not (OUT / (n + ".pdf")).exists()][a - 1::b])
+    a, b = map(int, sys.argv[1][4:].split("/")); hosted = set(json.loads((ROOT / "scripts" / "library_hosted.json").read_text(encoding="utf-8"))["books"]) if (ROOT / "scripts" / "library_hosted.json").exists() else set()
+    want = set([n for n in BOOKS if n not in hosted and not (OUT / (n + ".pdf")).exists()][a - 1::b])   # books already in the books repository are skipped
 for name, v in BOOKS.items():
     f = OUT / (name + ".pdf")
     if name not in want or f.exists(): continue

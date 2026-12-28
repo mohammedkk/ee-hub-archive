@@ -20,3 +20,16 @@ test('a book is saved whole, and an incomplete copy is refused',async()=>{
   assert.deepEqual(new Uint8Array(await w.LIBSTORE.bookGet('/books/a.pdf')),file);
   await assert.rejects(w.LIBSTORE.bookSave({pdf:'/books/b.pdf',bytes:2000}));assert.equal(await w.LIBSTORE.bookHas('/books/b.pdf'),false);
 });
+test('the contents lists belong to hosted books, and run in page order',()=>{
+  const toc=JSON.parse(read('assets/library-toc.json')),names=new Set(hosted.map(h=>h.pdf.slice(7,-4)));
+  for(const [n,l] of Object.entries(toc)){assert.ok(names.has(n),n);assert.ok(l.length>5,n);let p=0;for(const [t,lv,pg] of l){assert.ok(t&&(lv===0||lv===1)&&pg>=p,n+' '+t);p=pg}}
+});
+test('search inside a book finds broken words, ligatures and Arabic letter forms',()=>{
+  const src=reader.slice(reader.indexOf('const fold='),reader.indexOf('function findLabels'));
+  const f=vm.runInNewContext('const FD={q:""};'+src+';(q,items)=>{FD.q=q;const [n,lo]=findNeed(),k=findKey(items,lo),i=k.key.indexOf(n);return i<0?null:k.raw.slice(k.rawAt[i],k.rawAt[i+n.length-1]+1)}');
+  assert.equal(f('introduction',[{str:'In tro duction'}]),'In tro duction');
+  assert.equal(f('amplifier',[{str:'ampli\ufb01er gain'}]),'ampli\ufb01er');
+  assert.equal(f('differential',[{str:'a differ-',hasEOL:true},{str:'ential pair'}]),'differential');
+  assert.equal(f('المتغيرات',[{str:'املتغيرات والتعابير'}]),'املتغيرات'.slice(1));
+  assert.match(f('أسئلة',[{str:'اسئلة'}]),/سئلة/);assert.equal(f('voltage',[{str:'current'}]),null);
+});

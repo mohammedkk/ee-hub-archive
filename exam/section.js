@@ -46,6 +46,7 @@ EXA.auth().onAuthStateChanged(async u => {
 async function pickClass(em, owner) {
   root.innerHTML = card(`<p>${bi("جارٍ تحميل الشعب…", "Loading sections…")}</p>`);
   const q = owner ? await db.collection("classes").get() : await db.collection("classes").where("ownerEmail", "==", em).get();
+  if (window.MHKCodes) MHKCodes.keep(db, q.docs.map(d => ({id: d.id, ...d.data()})));
   const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => String(a.subjectName || a.name).localeCompare(String(b.subjectName || b.name)));
   root.innerHTML = card(`<h2 style="margin-top:0">${bi("اختر الشعبة", "Choose a section")}</h2>${L.length ? L.map(c => `<p style="margin:6px 0"><a class="btn ghost" href="#c=${esc(c.id)}">📊 ${esc(label(c))}${owner ? ` <small class="muted">· ${esc(tname(c))}</small>` : ""}</a></p>`).join("") : `<p class="muted">${bi("لا توجد شعب بعد. أنشئها من «المقررات الدراسية والشُّعب» في لوحة الأستاذ.", "No sections yet. Create them from Courses and sections in the teacher dashboard.")}</p>`}`) + (L.length ? `<section class="card" id="sd-box"></section>` : "");
   if (L.length) drawDist(em, owner);
@@ -137,7 +138,7 @@ function draw(S) {
   const E = expsOf(S), lateRep = S.ok.filter(m => E.some(e => e.on.some(l => l.status === "closed") && !(S.R[m.id] || {})[expKey(e)])).length;
   const hrs = S.ok.length ? Math.round(S.ok.reduce((a, m) => a + labMin(S, m), 0) / S.ok.length / 6) / 10 : 0;
   const many = S.ok.filter((m, i) => A[i].abs >= 3);
-  const joinUrl = location.origin + "/account.html?join=" + (C.code || "");
+  const joinUrl = location.origin + "/account.html?class=" + encodeURIComponent(C.code || "");
   root.innerHTML = card(`
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
       <div style="flex:1;min-width:240px"><h2 style="margin:0">${esc(label(C))}</h2>
