@@ -100,7 +100,7 @@ function all_(p) {
 }
 var DOCS = 'projects/' + EXAM.id + '/databases/(default)/documents';
 function fs_(path, body) {
-  var o = {muteHttpExceptions: true, headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}}; if (body) { o.method = 'post'; o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  var o = {muteHttpExceptions: true, headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Goog-User-Project': EXAM.id}}; if (body) { o.method = 'post'; o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
   var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + path, o), c = r.getResponseCode(); if (c === 404) return null; if (c === 409 || (c === 400 && /FAILED_PRECONDITION/.test(r.getContentText()))) return {taken: true}; if (c !== 200) throw new Error('store ' + c + ': ' + r.getContentText().slice(0, 200)); return JSON.parse(r.getContentText());
 }
 function rec_(col, em) { var d = fs_(DOCS + '/' + col + '/' + encodeURIComponent(em)), o = {}; if (!d || !d.fields) return null; Object.keys(d.fields).forEach(function (k) { if (d.fields[k].stringValue) o[k] = d.fields[k].stringValue; }); return o; }

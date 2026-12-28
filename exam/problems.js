@@ -22,7 +22,7 @@ window.PROBLEMS = (() => {
   const ROLE = {stu: ["طالب موثّق", "Verified student"], sub: ["مستخدم غير موثّق", "User, not verified"], tch: ["أستاذ", "Teacher"], crd: ["مقرر القسم", "Coordinator"]}, TO = {tch: ["الأستاذ", "Teacher"], crd: ["مقرر القسم", "Coordinator"], own: ["المطور", "Developer"]};
   P.steps = (t, me) => (me === "own" ? OWN[t.ask || ""] || OWN[""] : (P.KINDS[t.k] || P.KINDS.other)[me] || P.KINDS.other[me] || []);
   // what a problem's own diagnosis says, in words (the keys of exam/dept-notes.js)
-  const DIAG = {mail: "بريده غير مؤكَّد", exam: "لا حساب له في لوحة الامتحانات", ver: "غير موثّق كطالب", list: "اسمه غير مرتبط بالقائمة الرسمية", diff: "بيانات ملفه تختلف عن القائمة", page: "ملفه الشخصي ناقص"};
+  const DIAG = {mail: "بريده غير مؤكَّد", exam: "صفحته في الامتحانات لم تُنشأ بعد (تُنشأ تلقائياً بعد تأكيد بريده)", ver: "غير موثّق كطالب", list: "اسمه غير مرتبط بالقائمة الرسمية", diff: "بيانات ملفه تختلف عن القائمة", page: "ملفه الشخصي ناقص"};
   P.cause = d => (d || []).map(k => DIAG[k]).filter(Boolean).join("، ");
   P.id = (em, k) => low(em) + "~" + k;
 
