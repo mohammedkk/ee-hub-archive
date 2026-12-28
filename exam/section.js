@@ -126,6 +126,7 @@ const marksOf = (S, m) => { const ex = S.MK[m.id].map(r => ({id: "x:" + r.sid, t
 const labMin = (S, m) => { const c = S.LT[m.id].card; return c ? (c.lab || 0) : Math.round(Object.values(S.LT[m.id].labs).reduce((a, x) => a + (x.total || 0), 0) / 60); };
 const expTime = (S, m, e) => { const k = SIMKEY[e.lab], L = k && S.LT[m.id].labs[k], x = L && L.exps && L.exps["e" + e.i]; return x ? Math.round((x.t || 0) / 60) : 0; };
 const prepDone = (S, m, e) => e.on.some(l => { const d = l.prep[m.id]; return d && d.done && d.done[e.lab + "_" + e.i]; });
+const prepCell = (S, m, e) => { const P = window.PRELAB; if (!P) return prepDone(S, m, e) ? "✅" : "○"; const D = e.on.map(l => l.prep[m.id]).filter(Boolean), st = D.map(d => P.state(e.lab, e.i, d)), s = ["ready", "done", "help", "part"].find(x => st.includes(x)) || "none"; return bi(...P.LABEL[s]); };
 const lvName = (S, m) => { const p = S.P[m.id] || {}, n = esc(S.nm(m)); return SN() && SN().nameHTML && p.lv >= 2 ? SN().nameHTML(S.nm(m), "stu", Math.min(+p.lv, 5), n) : n; };
 const groups = S => S.Mr.labGroups || {};
 
@@ -249,7 +250,7 @@ function tabExp(S, el) {
     <label style="margin-inline-start:10px">${bi("الدرجة الكلية للتقرير", "Report out of")} <input type="number" id="se-w" min="1" max="100" value="${S.repW || 10}" style="width:70px"></label>
     <div class="tw" style="margin-top:8px"><table><thead><tr><th>${bi("الطالب", "Student")}</th><th>${bi("الحضور", "Attended")}</th><th>${bi("المهمة التحضيرية", "Preparation")}</th><th>${bi("وقته على المحاكي", "Simulator time")}</th><th>${bi("التقرير", "Report")}</th><th>${bi("الدرجة", "Mark")}</th></tr></thead><tbody>
     ${S.ok.map(m => { const r = (S.R[m.id] || {})[k0] || {}, att = e.on.map(l => stOf(l, m.id, m)).find(s => s === "p" || s === "l" || s === "x"), t = expTime(S, m, e);
-      return `<tr><td>${lvName(S, m)}</td><td>${att ? ST[att][2] : "❌"}</td><td>${SIMKEY[e.lab] ? (prepDone(S, m, e) ? "✅" : "○") : "—"}</td><td>${SIMKEY[e.lab] ? (t ? t + tx(" د", " min") : "—") : "—"}</td>
+      return `<tr><td>${lvName(S, m)}</td><td>${att ? ST[att][2] : "❌"}</td><td>${SIMKEY[e.lab] ? prepCell(S, m, e) : "—"}</td><td>${SIMKEY[e.lab] ? (t ? t + tx(" د", " min") : "—") : "—"}</td>
         <td><select data-rs="${esc(m.id)}">${Object.entries(RS).map(([v, n]) => `<option value="${v}"${(r.s || "") === v ? " selected" : ""}>${tx(n[0], n[1])}</option>`).join("")}</select></td>
         <td><input type="number" data-rm="${esc(m.id)}" min="0" step="0.5" style="width:70px" value="${r.m ?? ""}"> <small class="muted">/ ${r.w || S.repW || 10}</small></td></tr>`; }).join("")}
     </tbody></table></div>

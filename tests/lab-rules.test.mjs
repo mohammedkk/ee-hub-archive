@@ -40,6 +40,7 @@ test('Lectures: the class teacher writes, members read, a coming lecture is allo
 test('Preparation task: own record, until the lecture is closed',async()=>{
   const v=u=>({uid:u,email:mail(u),done:{fund_3:true},at:now()});
   await yes(getDoc(doc(db('ali'),L+'/prep/ali'))); await yes(setDoc(doc(db('ali'),L+'/prep/ali'),v('ali'))); await yes(setDoc(doc(db('ali'),L+'/prep/ali'),{...v('ali'),done:{fund_3:true,dig_4:true}}));
+  const P=doc(db('ali'),L+'/prep/ali'),q={fund_3:{a:[0,1,0],s:2}}; await yes(setDoc(P,{...v('ali'),quiz:q},{merge:true})); await no(setDoc(P,{...v('ali'),quiz:{fund_3:{a:[0,0,0],s:3}}},{merge:true})); await no(setDoc(P,v('ali'))); await yes(setDoc(P,{...v('ali'),quiz:{...q,fund_4:{a:[0,0,0],s:3}}},{merge:true})); await yes(setDoc(P,{...v('ali'),done:{dig_5:true}},{merge:true}));
   await no(setDoc(doc(db('ali'),L+'/prep/sara'),v('sara'))); await no(setDoc(doc(db('zed'),L+'/prep/zed'),v('zed')));
   await yes(getDocs(collection(db('tch'),L+'/prep'))); await no(getDoc(doc(db('sara'),L+'/prep/ali')));
   await setDocs(L,{status:'closed'}); await no(setDoc(doc(db('sara'),L+'/prep/sara'),v('sara')));

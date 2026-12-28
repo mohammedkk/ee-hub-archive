@@ -6,3 +6,5 @@ test("the dashboards load the table rules", () => { const m = src("assets/sitena
 test("only a table with its own filters may leave the shared ones out", () => { const own = [];
   for (const d of ["exam", "assets", "team"]) for (const f of fs.readdirSync(path.join(R, d))) if (/\.(js|html)$/.test(f) && f !== "tables.js") for (const m of src(d + "/" + f).matchAll(/<table class="[^"]*\bown-f\b/g)) own.push(d + "/" + f);
   assert.deepEqual(own.sort(), ["exam/coordinator.js", "exam/dept.js", "exam/match-admin.js", "exam/teacher.html", "exam/teacher.js"]); });
+
+test("lab pages without the main menu load the table rules themselves", () => { for (const f of ["attendance", "devices", "booking"]) assert.match(src(`exam/${f}.html`), /assets\/tables\.js\?v=/); });

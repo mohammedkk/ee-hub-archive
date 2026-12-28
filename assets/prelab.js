@@ -1,27 +1,29 @@
 /* Preparation task before a lab lecture: /vlab/fund/ or /vlab/del003/ ?e=e05&task=<class>.<lecture>.<lab>.<experiment>
    The simulators announce every recorded reading ("lab-rec": is the wiring complete, does it match theory) and every use
    of auto-wiring or the guide ("lab-help"). A part counts once the student has wired it alone and recorded a right
-   reading (a whole truth table for the digital trainer); all parts done → classes/{c}/lectures/{l}/prep/{uid}. */
+   reading (a whole truth table for the digital trainer); all parts done → classes/{c}/lectures/{l}/prep/{uid}. Then three short questions (assets/prelab-q.js); the first answers are kept,
+   so the teacher sees before the lecture who is ready and which idea was not understood. */
 (() => {
 "use strict";
 const m = (new URLSearchParams(location.search).get("task") || "").match(/^([\w-]{4,40})\.([\w-]{4,40})\.(fund|dig)\.(\d{1,2})$/); if (!m) return;
 const [, cid, lid, lab, no] = m, bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e}</span>`, esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const K = `mhk-prep:${cid}.${lid}.${lab}_${no}`, ls = {get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+let quiz = null, pick = {}; const QS = (window.PRELAB && window.PRELAB.of(lab, no)) || null;
 let parts = [], done = {}, helped = false, combos = {}, box, note = "", sent = "", who = "";
 const mail = () => { try { const u = firebase.auth().currentUser; return u ? String(u.email || "").toLowerCase() : ""; } catch (e) { return ""; } };
-const save = () => ls.set(K, {done, by: who, all: parts.length > 0 && parts.every(p => done[p.id])});
+const save = () => ls.set(K, {done, by: who, all: parts.length > 0 && parts.every(p => done[p.id]), quiz});
 const LAB = () => lab === "fund" ? window.FLAB : window.DLAB, sel = () => document.getElementById(lab === "fund" ? "fexp" : "dexp");
 function start() {
   const L = LAB(), s = sel(), h = document.querySelector("h1"); if (!L || !s || !h || !s.options.length) return setTimeout(start, 200);
   const pre = "e" + String(no).padStart(2, "0"); parts = L.EXPS.filter(x => x.id.startsWith(pre)); if (!parts.length) return;
-  const st = document.createElement("style"); st.textContent = `#prelab{border:2px solid #b8571f;border-radius:14px;padding:14px 16px;margin:12px 0;line-height:1.8}#prelab h2{margin:0 0 4px;font-size:20px;border:0;padding:0}#prelab ul{list-style:none;margin:8px 0;padding:0}#prelab li{margin:4px 0}#prelab button{font:inherit;min-height:44px;padding:6px 14px;border-radius:10px;border:1.5px solid rgba(127,127,127,.5);background:transparent;color:inherit;cursor:pointer;text-align:start}#prelab button[aria-current=true]{border-color:#b8571f;font-weight:700}#prelab .n{font-weight:700}`;
+  const st = document.createElement("style"); st.textContent = `#prelab{border:2px solid #b8571f;border-radius:14px;padding:14px 16px;margin:12px 0;line-height:1.8}#prelab h2{margin:0 0 4px;font-size:20px;border:0;padding:0}#prelab ul{list-style:none;margin:8px 0;padding:0}#prelab li{margin:4px 0}#prelab button{font:inherit;min-height:44px;padding:6px 14px;border-radius:10px;border:1.5px solid rgba(127,127,127,.5);background:transparent;color:inherit;cursor:pointer;text-align:start}#prelab button[aria-current=true]{border-color:#b8571f;font-weight:700}#prelab .n{font-weight:700}#prelab h3{margin:14px 0 4px;font-size:18px}#prelab .q{border:1px solid rgba(127,127,127,.4);border-radius:10px;padding:8px 14px;margin:10px 0;min-width:0}#prelab .q p{margin:4px 0}#prelab .q legend{padding:0 6px}#prelab .q label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}#prelab .q input{width:20px;height:20px;flex:none;margin:0}`;
   document.head.appendChild(st); box = document.createElement("section"); box.id = "prelab"; box.setAttribute("aria-live", "polite"); h.after(box);
   // begin from an empty bench: cords left from an earlier visit may have been placed by auto-wiring
   L.cords = []; if (!parts.some(p => p.id === s.value)) go(parts[0].id); s.addEventListener("change", () => { helped = false; note = ""; L.cords = []; draw(); });
   addEventListener("lab-rec", rec);
   addEventListener("lab-help", () => { helped = true; note = bi("استعملت التوصيل التلقائي أو الدليل، فلا تُحتسب هذه المحاولة. اضغط «إزالة الأسلاك» ثم وصّل الدائرة بنفسك.", "You used auto-wiring or the guide, so this attempt does not count. Remove all the cords, then wire it yourself."); draw(); });
   addEventListener("lab-clear", () => { if (helped) { helped = false; note = bi("بدأت محاولة جديدة.", "A new attempt has started."); draw(); } });
-  draw(); try { firebase.auth().onAuthStateChanged(() => { who = mail(); const o = ls.get(K); done = o && o.by === who ? o.done || {} : {}; draw(); if (parts.every(p => done[p.id])) send(); }); } catch (e) {}
+  draw(); try { firebase.auth().onAuthStateChanged(() => { who = mail(); const o = ls.get(K); done = o && o.by === who ? o.done || {} : {}; quiz = (o && o.by === who && o.quiz) || null; draw(); if (parts.every(p => done[p.id])) send(); }); } catch (e) {}
 }
 function go(id) { const s = sel(); s.value = id; s.dispatchEvent(new Event("change")); }
 function rec(e) {
@@ -40,17 +42,30 @@ async function send() {
     let ea = null; for (let i = 0; i < 40 && !ea; i++) { try { ea = firebase.app("exam"); } catch (e) { await new Promise(r => setTimeout(r, 250)); } }
     const u = ea && await new Promise(r => { const off = ea.auth().onAuthStateChanged(x => { setTimeout(() => off()); r(x); }, () => r(null)); });
     if (!u || String(u.email || "").toLowerCase() !== mail()) { sent = "sign"; return draw(); }
-    await put(ea.firestore(), u, `${lab}_${no}`); sent = "ok"; ls.set(K, {done, by: who, all: true, sent: 1});
+    quiz = await put(ea.firestore(), u, `${lab}_${no}`) || quiz; sent = "ok"; ls.set(K, {done, by: who, all: true, sent: 1, quiz});
   } catch (e) { sent = e && e.code === "permission-denied" ? "no" : "net"; } draw();
 }
 // exam/attendance.js sends a task finished here before signing in to the exam section
-const put = async (db, u, k) => { const r = db.collection("classes").doc(cid).collection("lectures").doc(lid).collection("prep").doc(u.uid), o = await r.get(), was = (o.exists && o.data().done) || {}; if (was[k]) return;
-  await r.set({uid: u.uid, email: String(u.email).toLowerCase(), done: {...was, [k]: true}, at: firebase.firestore.FieldValue.serverTimestamp()}); };
+const put = async (db, u, k) => { const r = db.collection("classes").doc(cid).collection("lectures").doc(lid).collection("prep").doc(u.uid), o = await r.get(), was = (o.exists && o.data().done) || {}, old = o.exists && (o.data().quiz || {})[k]; if (was[k] && (old || !quiz)) return old;
+  await r.set({uid: u.uid, email: String(u.email).toLowerCase(), done: {[k]: true}, ...(quiz && !old ? {quiz: {[k]: quiz}} : {}), at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true}); return old || quiz; };
+// the choices in an order of their own for each student, the same on every visit
+const order = i => { let h = 7; for (const c of who + no + i) h = (h * 31 + c.charCodeAt(0)) % 9973; const L = QS[i][1].map((_, j) => j); return L.map((j, x) => [(h * (x + 3) + x * 17) % 101, j]).sort((a, b) => a[0] - b[0]).map(x => x[1]); };
+function quizHTML() {
+  if (!QS) return "";
+  if (quiz) return `<h3>${quiz.s >= 2 ? "✅ " + bi("أنت جاهز للمختبر", "You are ready for the lab") : "📖 " + bi("راجع هذه النقاط قبل المختبر", "Review these points before the lab")} (${quiz.s}/${QS.length})</h3>${QS.map((q, i) => { const a = quiz.a[i], ok = a === 0; return `<div class="q"><b>${i + 1}. ${PRELAB.say(q[0])}</b><p>${ok ? "✅" : "❌"} ${PRELAB.say(q[1][a] || ["—", "—"])}${ok ? "" : `<br>${bi("الصحيح:", "Right answer:")} <b>${PRELAB.say(q[1][0])}</b>`}<br><small>${PRELAB.say(q[2])}</small></p></div>`; }).join("")}${quiz.s >= 2 ? "" : `<p>${bi("يرى أستاذك أنك تحتاج إلى توضيح في هذه التجربة ليساعدك في المختبر. لا تدخل هذه الأسئلة في درجاتك.", "Your teacher can see that this experiment needs explaining, to help you in the lab. These questions do not count toward your marks.")}</p>`}`;
+  return `<h3>${bi("بقيت 3 أسئلة قصيرة", "Three short questions left")}</h3><p style="margin:0">${bi("أجب بنفسك من دون مساعدة. لا تدخل في درجاتك، وتبقى إجابتك الأولى.", "Answer on your own. They do not count toward your marks, and your first answers are kept.")}</p>${QS.map((q, i) => `<fieldset class="q"><legend><b>${i + 1}. ${PRELAB.say(q[0])}</b></legend>${order(i).map(j => `<label><input type="radio" name="pq${i}" value="${j}"${pick[i] === j ? " checked" : ""}> <span>${PRELAB.say(q[1][j])}</span></label>`).join("")}</fieldset>`).join("")}<button type="button" data-qs style="background:#b8571f;border-color:#b8571f;color:#fff;font-weight:700">${bi("إرسال الإجابات", "Send the answers")}</button> <span class="n" data-qm role="status"></span>`;
+}
+function quizWire() {
+  box.querySelectorAll("[name^=pq]").forEach(r => r.onchange = () => { pick[+r.name.slice(2)] = +r.value; });
+  const b = box.querySelector("[data-qs]"); if (b) b.onclick = () => { const a = QS.map((_, i) => pick[i]); if (a.some(x => x === undefined)) { box.querySelector("[data-qm]").innerHTML = bi("أجب عن الأسئلة الثلاثة.", "Answer all three."); return; }
+    quiz = {a, s: a.filter(x => x === 0).length}; save(); send(); };
+}
 function draw() {
   if (!box) return; const cur = sel().value, all = parts.every(p => done[p.id]), back = `<a class="tbtn" href="/exam/attendance.html">📋 ${bi("العودة إلى سجل الحضور", "Back to the attendance page")}</a>`;
   box.innerHTML = `<h2>📝 ${bi("المهمة التحضيرية للتجربة", "Preparation task for experiment")} ${esc(no)}</h2>${all ? `<p class="n">${sent === "ok" ? "✅ " + bi("أُنجزت المهمة، ووصل الإنجاز إلى أستاذك.", "Done. Your teacher can see it.") : sent === "sign" ? "⚠️ " + bi("أُنجزت المهمة، ولم تُرسل بعد. افتح سجل الحضور وسجّل الدخول فيه لإرسالها.", "Done but not sent yet. Open the attendance page and sign in there to send it.") : sent === "no" ? "⚠️ " + bi("أُنجزت المهمة، لكن الخادم لم يقبلها: قد تكون المحاضرة أُغلقت أو لست عضواً في الشعبة. راجع أستاذك.", "Done, but not accepted: the lecture may be closed, or you are not in this class. See your teacher.") : sent === "net" ? "⚠️ " + bi("أُنجزت المهمة، ولم تُرسل لعدم وجود اتصال. أعد فتح هذه الصفحة عند توفر الإنترنت.", "Done but not sent: no connection. Open this page again when online.") : "⏳ " + bi("جارٍ الإرسال…", "Sending…")}</p><p>${back}</p>`
     : `<p style="margin:0">${bi(lab === "fund" ? "وصّل الدائرة بنفسك، واضبط الأجهزة، ثم سجّل قراءة مطابقة للقيمة النظرية." : "وصّل الدائرة بنفسك، ومنها VCC وGND لكل شريحة، ثم سجّل كل حالات جدول الصدق.", lab === "fund" ? "Wire the circuit yourself, set the instruments, then record a reading that matches theory." : "Wire the circuit yourself, including VCC and GND for every chip, then record every row of the truth table.")}</p>
     <ul>${parts.map(p => `<li><button type="button" data-p="${esc(p.id)}" aria-current="${p.id === cur}">${done[p.id] ? "✅" : "⬜"} ${bi(esc(p.t[0]), esc(p.t[1]))}</button></li>`).join("")}</ul>${note ? `<p class="n" style="margin:0">${note}</p>` : ""}`}`;
+  if (all) { box.insertAdjacentHTML("beforeend", quizHTML()); quizWire(); }
   box.querySelectorAll("[data-p]").forEach(b => b.onclick = () => go(b.dataset.p));
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
