@@ -179,15 +179,15 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
       const F = tch ? {title: [["اللقب العلمي", "Academic title"], [["مدرس مساعد", "Assistant Lecturer"], ["مدرس", "Lecturer"], ["أستاذ مساعد", "Assistant Professor"], ["أستاذ", "Professor"], ["مهندس", "Engineer"], ["مهندس أقدم", "Senior Engineer"], ["مدرب", "Trainer"]]]} : {stage: [["المرحلة", "Year"], [["الأولى", "1st"], ["الثانية", "2nd"], ["الثالثة", "3rd"], ["الرابعة", "4th"], ["الخامسة", "5th"], ["ماجستير", "MSc"], ["دكتوراه", "PhD"], ["خريج بكالوريوس", "Bachelor's graduate"], ["خريج دبلوم", "Diploma graduate"], ["خريج إعدادية", "Secondary school graduate"], ["بلا مرحلة", "No study year"]]],
         section: [["الشعبة", "Section"], [["أ", "A"], ["ب", "B"], ["ج", "C"], ["د", "D"], ["هـ", "E"], ["و", "F"], ["بدون شعبة", "No sections"]]],
         shift: [["الدراسة", "Study"], [["صباحي", "Morning"], ["مسائي", "Evening"], ["متخرج", "Graduated"], ["بلا", "None"]]]};
-      const letter = sc.replace(/صباحي|مسائي|الشعبة|^شعبة|section|[\s.()\-_–·]/gi, "").toUpperCase();
+      const held = old.lock || []; const letter = sc.replace(/صباحي|مسائي|الشعبة|^شعبة|section|[\s.()\-_–·]/gi, "").toUpperCase();
       const V = tch ? {title: raw("title")} : {stage: raw("stage"), section: sc === "بدون شعبة" ? sc : ({A: "أ", B: "ب", C: "ج", D: "د", E: "هـ", F: "و", "ا": "أ", "ه": "هـ"})[letter] || letter, shift: raw("shift") || (sc.match(/صباحي|مسائي/) || [""])[0]};
       if (!tch) Object.keys(F).forEach(k => { if (!F[k][1].some(x => x[0] === V[k])) V[k] = ""; });
       // a student of a study year with no section or study, or a school leaver who named a section: asked once more, since teachers and
       // the sections (exam/secdist.js) go by them; what they choose then stays
       if (!tch && !ls.get("mhk-secq:" + em, 0)) { if (/^(الأولى|الثانية|الثالثة|الرابعة|الخامسة)$/.test(V.stage)) { if (V.section === "بدون شعبة") V.section = ""; if (/^(متخرج|بلا)$/.test(V.shift)) V.shift = ""; } else if (V.stage === "خريج إعدادية" && /^[أبجدهـو]+$/.test(V.section)) V.stage = ""; }
-      const nm = String(old.name || rec.name || eu.displayName || "").trim(), full = () => Object.keys(F).every(k => V[k]);
-      const save = () => p.exists ? ref.update(V) : ref.get().then(d => d.exists ? ref.update(V) : ref.set({email: em, name: (nm || em.split("@")[0]).slice(0, 80), handle: "", bio: "", role, joined: new Date(), lastSeen: firebase.firestore.FieldValue.serverTimestamp(), ...V}));
-      const kept = Object.keys(F).every(k => old[k] === V[k]); let three = !full();
+      const nm = String(old.name || rec.name || eu.displayName || "").trim(), full = () => Object.keys(F).every(k => V[k] || held.includes(k));
+      const save = () => p.exists ? ref.update(Object.fromEntries(Object.entries(V).filter(([k]) => !held.includes(k)))) : ref.get().then(d => d.exists ? ref.update(V) : ref.set({email: em, name: (nm || em.split("@")[0]).slice(0, 80), handle: "", bio: "", role, joined: new Date(), lastSeen: firebase.firestore.FieldValue.serverTimestamp(), ...V}));
+      const kept = Object.keys(F).every(k => old[k] === V[k] || held.includes(k)); let three = !full();
       if (!three && !kept) await save().catch(() => {});   // known from the approval: no need to ask
       // the rest: what is missing, and where on «صفحتي» it is filled in
       const NOU = /^(خريج إعدادية|بلا مرحلة)$/.test(V.stage || ""), rest = [], need = (ok, t, how, url) => { if (!ok) rest.push([t, how, url || "/account.html#edit"]); };
@@ -539,13 +539,15 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         if (!V.on(w) || tried[k + id] || (k === "s" && r.to) || V.why(w, r, id).length) continue; tried[k + id] = 1;
         await acceptReq(db, k === "s", id, em, "auto").catch(e => console.warn("auto", e.code || e)); } };
       const hold = (k, w) => per[k].filter(i => !(own && V.on(w) && raw[k].some(([id, r]) => i.key.endsWith(":" + id) && !(k === "s" && r.to) && !V.why(w, r, id).length)));   // about to be accepted: no ringing
-      const put = () => { if (own && !V.cfg) return; SRC.vreq = hold("s", "stu").concat(hold("t", "tch")); merge("vreq"); auto(); };
+      const put = () => { if (own && !V.cfg) return; SRC.vreq = hold("s", "stu").concat(hold("t", "tch"), per.f || []); merge("vreq"); auto(); };
       if (own) un.push(firebase.firestore().collection("config").doc("verify").live(d => { V.cfg = d.exists ? d.data() : {}; put(); }, () => { V.cfg = V.cfg || {}; put(); }));
       un.push((own ? db.collection("studentRequests").where("status", "==", "pending") : db.collection("studentRequests").where("to", "==", em).where("status", "==", "pending")).live(q => {
         raw.s = q.docs.map(d => [d.id, d.data()]); per.s = q.docs.map(d => { const r = d.data(); return {key: "sr:" + d.id, nw: true, at: t0(r.at), em: "🎓",
           title: en() ? `${r.name || d.id} asks to become a verified student` : `${r.name || d.id} يطلب التوثيق كطالب`,
           body: [r.univ, r.college, r.dept, r.stage, r.section, d.id].filter(Boolean).join(" · "), url: "/exam/teacher.html#requests",
           acts: [["sok", d.id, en() ? "Accept" : "قبول"], ["sno", d.id, en() ? "Refuse" : "رفض"]]}; }); put(); }, () => {}));
+      // someone asks to change details the developer locked (exam/owner-profile.js)
+      if (own) un.push(db.collection("fixReqs").where("st", "==", "new").live(q => { per.f = q.docs.map(d => { const r = d.data(); return {key: "fx:" + d.id + ":" + t0(r.at), nw: true, at: t0(r.at), em: "🔓", title: en() ? `${r.name || r.email} asks to change locked details` : `${r.name || r.email} يطلب تعديل بيانات مثبّتة`, body: [Object.values(r.want || {}).filter(Boolean).join("، "), r.note].filter(Boolean).join(" · ").slice(0, 200), url: "/account.html?id=" + d.id}; }); put(); }, () => {}));
       if (own) un.push(db.collection("teacherRequests").where("status", "==", "pending").live(q => {
         raw.t = q.docs.map(d => [d.id, d.data()]); per.t = q.docs.map(d => { const r = d.data(), W = {crd: ["مقرراً للقسم", "the department's coordinator", "🗂️"], head: ["رئيساً للقسم", "head of department", "🏛️"], exc: ["عضواً في اللجنة الامتحانية", "an exam committee member", "🧾"]}[r.want];
           // a coordinator or head is appointed from the requests panel, where the department and level are set
@@ -967,6 +969,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     const k = "mhk-heal:" + eu.uid, day = new Date().toDateString() + "|" + (p.name || "") + "|" + (p.handle || ""); if (ls.get(k, "") === day || window.MHKV) return;
     try { const db = ea.firestore(), ur = firebase.firestore().collection("users").doc(su.uid), n = String(p.name || "").trim().slice(0, 60), d = await ur.get();
       if (n && d.exists && d.data().name !== n) await ur.set({name: n}, {merge: true});
+      if ((p.lock || []).includes("handle")) { ls.set(k, day); return; }   // the username the developer set
       const cur = p.handle ? await db.collection("handles").doc(p.handle).get() : null;
       if (!cur || !cur.exists || cur.data().uid !== eu.uid) { const base = autoHandle(low(eu.email)), T = [...(cur && !cur.exists ? [p.handle] : []), base, ...[1, 2, 3, 4].map(() => (base.slice(0, 15) + Math.floor(Math.random() * 9000 + 1000)).slice(0, 20))];
         for (const h of T) { const r = db.collection("handles").doc(h), x = await r.get(); if (x.exists && x.data().uid !== eu.uid) continue; if (!x.exists) await r.set({uid: eu.uid}); if (h !== p.handle) await db.collection("profiles").doc(eu.uid).update({handle: h}); break; } }
@@ -1002,7 +1005,8 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       const ea = examApp(); if (!ea) return;
       const exU = () => new Promise(res => { const off = ea.auth().onAuthStateChanged(x => { off(); res(x); }, () => res(null)); });
       let eu = await exU();
-      if ((!eu || low(eu.email) !== em) && window.MHKLink && await MHKLink.ensure()) eu = await exU();   // opened from the portal's sign-in
+      // the link (assets/link.js) is loaded beside this file and may arrive after it: waited for, otherwise the first page made no exam-side page
+      if (!eu || low(eu.email) !== em) { for (let i = 0; i < 40 && !window.MHKLink; i++) await new Promise(r => setTimeout(r, 200)); if (window.MHKLink && await MHKLink.ensure()) eu = await exU(); }   // opened from the portal's sign-in
       if (!eu || low(eu.email) !== em || SU !== u) { placeBell(); if (SU === u) { const off = siteRole(em); stop = () => { stopSite(); off(); }; cardOf(u); activate(u); } return; }
       EU = eu; linked = true;
       try { const pd = await ea.firestore().collection("profiles").doc(eu.uid).get(); if (!pd.exists) makeProfile(ea, eu, u);

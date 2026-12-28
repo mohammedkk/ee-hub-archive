@@ -77,7 +77,7 @@ window.PROBLEMS = (() => {
     await P.draw(box, {db, em, name, me: "tch", found: found.slice(0, 200), refresh: h => P.teacher(box, {db, em, name}).then(() => { if (h) { const m = box.querySelector("[data-m]"); m.hidden = false; m.className = "msg ok"; m.innerHTML = h; } }), count: P.badge}); };
 
   // the card «مشاكل المستخدمين» of exam/teacher.html, for a teacher and, with ?admin, for the developer
-  const card = () => { const c = document.getElementById("c-prob"); if (!c || typeof EXA === "undefined") return; const u = EXA.auth().currentUser; c.hidden = !u; if (!u || window.MHKTab !== "prob") return; const b = document.getElementById("pb-box"), db = EXA.firestore(), em = low(u.email), adm = /[?&]admin\b/.test(location.search); (adm && X().isAdmin(u) ? P.own(b, {db, em}) : P.teacher(b, {db, em, name: u.displayName || em})).catch(e => { b.innerHTML = `<p class="msg err">${esc(e.code || String(e))}</p>`; }); };
+  const card = () => { const c = document.getElementById("c-prob"); if (!c || typeof EXA === "undefined") return; const u = EXA.auth().currentUser; c.hidden = !u; if (!u || window.MHKTab !== "prob") return; const b = document.getElementById("pb-box"), db = EXA.firestore(), em = low(u.email), adm = /[?&]admin\b/.test(location.search), fx = document.getElementById("fx-in"); if (fx) { fx.hidden = !(adm && X().isAdmin(u) && window.OWNPROF); if (!fx.hidden) OWNPROF.inbox(document.getElementById("fx-list"), {db}); } (adm && X().isAdmin(u) ? P.own(b, {db, em}) : P.teacher(b, {db, em, name: u.displayName || em})).catch(e => { b.innerHTML = `<p class="msg err">${esc(e.code || String(e))}</p>`; }); };
   addEventListener("mhk-tab", card); if (typeof EXA !== "undefined") EXA.auth().onAuthStateChanged(card);
   return P;
 })();

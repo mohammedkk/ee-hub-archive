@@ -1080,6 +1080,31 @@ service cloud.firestore {
           || (!('sno' in request.resource.data)
             && getAfter(/databases/$(database)/documents/profilePrivate/$(uid)).data.sno == resource.data.sno));
     }
+    // What the developer sets on someone's page stays (exam/owner-profile.js): profiles.lock names those fields. Nobody else changes them, their
+    // owner included; the person asks, and the developer's approval changes them.
+    function LOCKS() { return ['name', 'handle', 'bio', 'photo', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'title']; }
+    function lockKept() {
+      return resource == null ? !('lock' in request.resource.data)
+        : !request.resource.data.diff(resource.data).affectedKeys().hasAny(resource.data.get('lock', []).concat(['lock']));
+    }
+    // One request per person: the values wanted for the locked fields, and why
+    match /fixReqs/{uid} {
+      function w(k) { return !(k in request.resource.data.want) || (request.resource.data.want[k] is string && request.resource.data.want[k].size() <= 300); }
+      allow get: if owner() || (verified() && request.auth.uid == uid);
+      allow list: if owner();
+      allow create, update: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'want', 'note', 'st', 'at'])
+        && request.resource.data.email == email() && request.resource.data.st == 'new' && request.resource.data.at == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.note is string && request.resource.data.note.size() <= 600
+        && request.resource.data.want is map
+        && request.resource.data.want.keys().hasOnly(get(/databases/$(database)/documents/profiles/$(uid)).data.get('lock', []))
+        && w('name') && w('handle') && w('bio') && w('photo') && w('univ') && w('college') && w('dept') && w('spec') && w('stage') && w('section') && w('shift') && w('title');
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'ans', 'upAt'])
+        && request.resource.data.st in ['ok', 'no'] && request.resource.data.ans is string && request.resource.data.ans.size() <= 400
+        && request.resource.data.upAt == request.time;
+      allow delete: if owner() || (verified() && request.auth.uid == uid);
+    }
     match /profiles/{uid} {
       // Who may read a profile: its owner, staff and approved students (the department's own people); any other signed-in
       // account (an unapproved user) opens a teacher's profile by its own link and the people it already has a private chat with, nothing more,
@@ -1093,7 +1118,8 @@ service cloud.firestore {
       allow create, update: if verified() && request.auth.uid == uid
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',
-             'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd', 'lg'])
+             'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd', 'lg', 'lock'])
+        && lockKept()
         // lg = the coordinator's last change to this account (below): kept or dropped, never written by its owner
         && (!('lg' in request.resource.data) || (resource != null && request.resource.data.lg == resource.data.get('lg', '')))
         // the coordinator's level on the public card: only the developer sets it
@@ -1121,11 +1147,21 @@ service cloud.firestore {
         && st(request.resource.data, 'univ') && st(request.resource.data, 'college') && st(request.resource.data, 'dept') && st(request.resource.data, 'spec')
         && st(request.resource.data, 'stage') && st(request.resource.data, 'section') && st(request.resource.data, 'shift')
         && resource.data.role in ['stu', 'sub']
-        && (owner() || (crd() && onlyStudent(resource.data.email) && sameDept(request.resource.data)
+        && (owner() || (crd() && lockKept() && onlyStudent(resource.data.email) && sameDept(request.resource.data)
           && (sameDept(resource.data) || ((resource.data.get('univ', '') == '' || plain(resource.data.univ) == plain(crdDoc().univ))
             && (resource.data.get('dept', '') == '' || plain(resource.data.dept) == plain(crdDoc().dept))
             && exists(/databases/$(database)/documents/depts/$(crdDoc().did)/people/$(resource.data.email))))
           && request.resource.data.get('lg', '') != resource.data.get('lg', '') && crdLine(request.resource.data.lg)));
+      // The developer sets any person's page, whatever their role: everything they could write themself, and which of it is locked
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(LOCKS().concat(['lock', 'lg']))
+        && request.resource.data.get('lock', []) is list && request.resource.data.get('lock', []).size() <= 12 && LOCKS().hasAll(request.resource.data.get('lock', []))
+        && request.resource.data.name is string && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 80
+        && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 300
+        && request.resource.data.get('handle', '') is string && request.resource.data.get('handle', '').size() <= 20
+        && (!('photo' in request.resource.data) || (resource.data.get('photo', '') == request.resource.data.photo))
+        && st(request.resource.data, 'univ') && st(request.resource.data, 'college') && st(request.resource.data, 'dept') && st(request.resource.data, 'spec')
+        && st(request.resource.data, 'stage') && st(request.resource.data, 'section') && st(request.resource.data, 'shift') && st(request.resource.data, 'title');
       // the developer changes someone's role from the users list: only the role, and only to one the lists above allow
       allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'crd'])
         && request.resource.data.get('crd', 0) is int && request.resource.data.get('crd', 0) >= 0 && request.resource.data.get('crd', 0) <= 4
@@ -1139,9 +1175,14 @@ service cloud.firestore {
       // one username at a time (search, QR, chat); the full list is staff's
       allow get: if verified();
       allow list: if staff();
-      allow create: if verified() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid'])
+      allow create: if verified() && request.resource.data.keys().hasOnly(['uid'])
+        && (request.resource.data.uid == request.auth.uid || (owner() && request.resource.data.uid is string && exists(/databases/$(database)/documents/profiles/$(request.resource.data.uid))))
         && h.matches('^[a-z0-9_.]{3,20}$');
-      allow delete: if (verified() && resource.data.uid == request.auth.uid) || owner();
+      // a username the developer set stays with its owner
+      allow delete: if owner() || (verified() && resource.data.uid == request.auth.uid
+        && !(exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('handle', '') == h
+          && 'handle' in get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('lock', [])));
     }
     // Private chats between two users (id = the two uids sorted and joined by "_"). Approved students, teachers
     // and the owner may open one; both members read it and write in it.

@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,orderBy,limit} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,orderBy,limit} from 'firebase/firestore';
 let env; const mail=u=>u+'@example.test',own='mhmdhmazahkut@gmail.com';
 const as=e=>env.authenticatedContext(e.split('@')[0],{email:e,email_verified:true,firebase:{sign_in_provider:'password'}}).firestore(),db=u=>as(mail(u));
 const U={univ:'جامعة واسط',college:'كلية الهندسة',dept:'قسم الهندسة الكهربائية'},D='depts/w~ee',ROLL={stage:'الأولى',section:'أ',shift:'صباحي',ay:'2026-2027'},RA=D+'/rolls/الأولى_أ_صباحي',RB=D+'/rolls/الأولى_ب_صباحي',RE=D+'/rolls/الأولى_أ_مسائي';
@@ -161,3 +161,19 @@ test('users\' problems: written by the person, solved by their teacher, coordina
   const up=(u,o,i=id('ali'))=>updateDoc(doc(db(u),'problems',i),{upBy:mail(u),upName:u,upAt:now(),...o});await no(up('ali',{st:'done'}));await no(up('sara',{st:'done'}));await no(up('tch2',{st:'done'}));await no(up('tch',{text:'other'}));await no(up('tch',{to:'crd',upBy:mail('c1')}));
   await yes(up('tch',{to:'crd',done:['one'],note:'n'}));await yes(up('c1',{to:'own',ask:'verify',done:['one','two'],note:'approve'}));await no(up('c1',{st:'done'}));await no(up('tch',{to:'tch'}));
   await yes(updateDoc(doc(as(own),'problems',id('ali')),{st:'done',ans:'ok',upBy:own,upName:'d',upAt:now()}));await no(up('c1',{st:'open'}));await yes(deleteDoc(doc(db('ali'),'problems',id('ali'))));await no(deleteDoc(doc(db('sara'),'problems',id('sara','verify'))));await yes(put('ali'))});
+test('what the developer sets on a page stays: its owner and the coordinator ask for a change',async()=>{
+  const P=(u,o)=>updateDoc(doc(db(u),'profiles',u),o),O=(u,o)=>updateDoc(doc(as(own),'profiles',u),o),R=(u,o={},id=u)=>setDoc(doc(db(u),'fixReqs',id),{email:mail(u),name:u,want:{name:'علي حسن'},note:'',st:'new',at:now(),...o});
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();for(const u of ['c1','tch','plain'])await setDoc(doc(d,'profiles',u),{email:mail(u),name:u,role:u==='plain'?'sub':'tch',bio:'',handle:u});await setDoc(doc(d,'handles/ali'),{uid:'ali'});await setDoc(doc(d,'profiles/ali'),{...U,email:mail('ali'),name:'ali',role:'stu',bio:'',handle:'ali',stage:'الأولى'})});
+  // the developer edits every role; nobody else edits another's page
+  for(const u of ['ali','tch','c1','plain'])await yes(O(u,{name:u+' x',title:'مدرس',lock:['name','title']}));await no(updateDoc(doc(db('tch'),'profiles/ali'),{name:'z'}));await no(updateDoc(doc(db('c1'),'profiles/tch'),{name:'z'}));
+  await no(O('ali',{lock:['role']}));await no(O('ali',{lock:'name'}));await no(O('ali',{email:'z@x.iq',lock:[]}));
+  // the owner: the locked field stays, the lock stays, the rest is free
+  await no(P('ali',{name:'mine'}));await no(P('ali',{title:deleteField()}));await no(P('ali',{lock:[]}));await no(P('ali',{lock:deleteField()}));await yes(P('ali',{stage:'الثانية',bio:'free'}));await yes(P('ali',{name:'ali x',bio:'same name'}));
+  await no(setDoc(doc(db('sara'),'profiles/sara'),{email:mail('sara'),name:'s',role:'stu',bio:'',handle:'s',lock:['name']}));await no(deleteDoc(doc(db('ali'),'profiles/ali')));
+  await no(acct('c1',{name:'by coordinator'}));await yes(acct('c1',{stage:'الثالثة'}));
+  // a locked username cannot be given away
+  await yes(O('ali',{lock:['name','handle']}));await no(deleteDoc(doc(db('ali'),'handles/ali')));await yes(setDoc(doc(as(own),'handles/newname'),{uid:'ali'}));await no(setDoc(doc(db('tch'),'handles/other'),{uid:'ali'}));
+  // requests: one's own, for locked fields only, answered by the developer alone
+  await no(R('ali',{want:{stage:'x'}}));await no(R('ali',{st:'ok'}));await no(R('ali',{},'sara'));await yes(R('ali'));await yes(R('ali',{note:'خطأ'}));await no(getDoc(doc(db('c1'),'fixReqs/ali')));await no(updateDoc(doc(db('ali'),'fixReqs/ali'),{st:'ok',ans:'',upAt:now()}));
+  await yes(getDocs(query(collection(as(own),'fixReqs'),where('st','==','new'))));await yes(updateDoc(doc(as(own),'fixReqs/ali'),{st:'ok',ans:'',upAt:now()}));await yes(R('ali'));
+  await yes(O('ali',{lock:[]}));await yes(P('ali',{name:'mine again'}))});

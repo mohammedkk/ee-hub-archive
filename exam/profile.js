@@ -177,24 +177,24 @@
     // academic details: kept from before, else taken from the approval record (student) or the teacher record
     let src = null; if (role === "stu" || role === "tch") { const r = await db.collection(role === "tch" ? "teachers" : "approved").doc(low(u.email)).get().catch(() => null); src = r && r.exists ? r.data() : null; }
     const MAP = {univ: ["univ", "inst", "institution"], college: ["college"], dept: ["dept"], spec: ["spec"], stage: ["stage"], section: ["section"], shift: ["shift"], title: ["title"]};
-    Object.keys(MAP).forEach(k => { const v = (old && old[k]) || (src && MAP[k].map(x => src[x]).find(Boolean)) || ""; if (v) p[k] = String(v).slice(0, 100); });
+    const LK = (old && old.lock) || []; Object.keys(MAP).forEach(k => { const v = (old && old[k]) || (!LK.includes(k) && src && MAP[k].map(x => src[x]).find(Boolean)) || ""; if (v) p[k] = String(v).slice(0, 100); });
     let score = null;
     try { const sd = su && await firebase.firestore().collection("users").doc(su.uid).get(); const sc = window.MHKLab ? await window.MHKLab.score(su.uid, su.email).catch(() => null) : null, m = sc ? sc.points : (sd && sd.data() || {}).usageMin || 0, SN = window.SiteNav;
       p.hrs = Math.floor(m / 60); p.lv = SN && (role === "stu" || role === "tch") ? SN.level(role, m).n : 0; p._min = m; score = sc; } catch (e) {}
     const min = p._min || 0; delete p._min;
     if (old && okPhoto(old.photo)) p.photo = old.photo;
     const g = gUrl(su) || gUrl(u);
-    if (!p.photo && g) p.photo = await fromUrl(g).catch(() => "");   // saved, so others see it too
+    if (!p.photo && g && !LK.includes("photo")) p.photo = await fromUrl(g).catch(() => "");   // saved, so others see it too
     if (!p.photo) delete p.photo;
     // Preserve all legacy fields and never write the number to the public directory.
     let ownNumber = (old && old.sno) || (src && src.sno) || "";
     try { ownNumber = (await moveNumber(u.uid, ownNumber)).number; }
     catch (_) { /* older rules, conflict, or offline: leave original record intact */ }
     keepProf(u.uid, p); syncName(u, p.name);
-    const safeWrite = {...p};
+    const safeWrite = {...p}; LK.forEach(k => delete safeWrite[k]);
     if (old && old.photo && !okPhoto(old.photo) && !p.photo) safeWrite.photo = FV.delete();
     ref.set(safeWrite,{merge:true}).catch(e => console.warn("profile", e.code || e));
-    return Object.assign({}, p, {sno:ownNumber,lastSeen: new Date(), min, score}, old && old.crd ? {crd: old.crd} : {}, !p.photo && g ? {gphoto: g} : {});
+    return Object.assign({}, p, {sno:ownNumber,lastSeen: new Date(), min, score}, old && old.crd ? {crd: old.crd} : {}, LK.length ? {lock: LK} : {}, !p.photo && g ? {gphoto: g} : {});
   }
 
   // ---------- academic details, completeness, strength and visits ----------
@@ -410,6 +410,8 @@
     window.MHKCombo && MHKCombo.wire($("pf-dlg"));
     { const g = k => $("pf-dlg").querySelector(`[data-ac="${k}"]`), st = g("stage"), aft = (window.PROFILE_LISTS || {}).after; if (st && aft) { let was = aft(st.value); st.addEventListener("change", () => { const n = aft(st.value); if (n || was) ["section", "shift"].forEach(k => { g(k).value = n ? n[k] : ""; }); was = n; }); } }
     if (window.MHKPhone) window.MHKPhone.row($("pf-phone"));
+    // the fields the developer set are shown closed, with a request to change them (exam/owner-profile.js)
+    const LK = p.lock || [], shut = () => { if (LK.length && window.OWNPROF) OWNPROF.mine($("pf-dlg"), {db, u: ME, p}); }; if (LK.length) { if (window.OWNPROF) shut(); else loadJS("/exam/owner-profile.js").then(shut, () => {}); }
     const say = (h, ok) => { const m = $("pf-m"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
     $("pf-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await shrink(f); $("pf-av").innerHTML = avatar({photo, name: p.name}, 72); } catch (x) { say(bi("تعذّرت قراءة الصورة.", "Could not read the image.")); } };
     $("pf-nophoto").onclick = () => { photo = ""; $("pf-av").innerHTML = avatar({name: p.name}, 72); };
@@ -435,7 +437,7 @@
       e.target.value = ""; };
     $("pf-cancel").onclick = () => { $("pf-dlg").innerHTML = ""; };
     $("pf-save").onclick = async () => {
-      const name = $("pf-name").value.trim().slice(0, 80), h = low($("pf-handle").value), bio = $("pf-bio").value.trim().slice(0, 300);
+      const held = k => LK.includes(k), name = held("name") ? p.name : $("pf-name").value.trim().slice(0, 80), h = held("handle") ? low(p.handle) : low($("pf-handle").value), bio = held("bio") ? p.bio || "" : $("pf-bio").value.trim().slice(0, 300); if (held("photo")) photo = p.photo || "";
       if (!name) return say(bi("اكتب اسمك.", "Type your name."));
       if (h !== low(p.handle) && !HANDLE.test(h)) return say(bi("اسم المستخدم من 3 إلى 20: أحرف إنجليزية صغيرة وأرقام و _ و . فقط.", "Username: 3–20 of a–z, 0–9, _ and ."));
       const sb = $("pf-save"), sl = sb.innerHTML; sb.disabled = true; sb.innerHTML = `⏳ ${bi("جارٍ الحفظ…", "Saving…")}`;
@@ -446,8 +448,8 @@
           if (p.handle) db.collection("handles").doc(p.handle).delete().catch(() => {});
         }
         const upd = {name, handle: h, bio, lastSeen: FV.serverTimestamp()}, ac = {};
-        document.querySelectorAll("#pf-dlg [data-ac]").forEach(i => { const v = i.value.trim().slice(0, 100); ac[i.dataset.ac] = v; upd[i.dataset.ac] = v || FV.delete(); });
-        upd.photo = photo ? photo : FV.delete();
+        document.querySelectorAll("#pf-dlg [data-ac]").forEach(i => { if (held(i.dataset.ac)) return; const v = i.value.trim().slice(0, 100); ac[i.dataset.ac] = v; upd[i.dataset.ac] = v || FV.delete(); });
+        upd.photo = photo ? photo : FV.delete(); LK.forEach(k => delete upd[k]);
         const ref = db.collection("profiles").doc(ME.uid); let numNote = "";
         // The student number lives in a private record. It is saved on its own: a problem with it never stops the other details.
         if (Object.prototype.hasOwnProperty.call(ac, "sno")) { delete upd.sno;
@@ -458,7 +460,7 @@
           } catch (x) { console.warn("number", x.code || x); ac.sno = p.sno || ""; numNote = " " + bi("لكن تعذّر حفظ الرقم الجامعي، أعد كتابته لاحقاً.", "The student number could not be saved; enter it again later."); } }
         await inTime(ref.update(upd)).catch(async x => { if (!/permission-denied|not-found/.test(x.code || "")) throw x;
           // an old record with a leftover field or an outdated role is refused as a whole: put those right and save once more
-          const OK = ["email", "name", "handle", "bio", "photo", "role", "joined", "lastSeen", "univ", "college", "dept", "spec", "stage", "section", "shift", "sno", "title", "lv", "hrs", "crd"];
+          const OK = ["email", "name", "handle", "bio", "photo", "role", "joined", "lastSeen", "univ", "college", "dept", "spec", "stage", "section", "shift", "sno", "title", "lv", "hrs", "crd", "lg", "lock"];
           const d = await inTime(ref.get({source: "server"})), o = d.exists ? d.data() : {}, fix = {email: low(ME.email), role: await myRole(ME) || o.role || p.role};
           Object.keys(o).forEach(k => { if (!OK.includes(k)) fix[k] = FV.delete(); });
           if ("lv" in o && !(Number.isInteger(o.lv) && o.lv >= 0 && o.lv <= 5)) fix.lv = FV.delete();
@@ -816,7 +818,11 @@
   }
 
   // the department's coordinator (or the developer) edits a student's account on the student's own page (exam/crd-student.js)
+  const loadJS = s => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); });
   async function staffPanel(p) {
+    // the developer: every person's details, whatever their role
+    if (X.isAdmin(ME) && !window.MHKV && p.role !== "own") { const z = document.createElement("div"); z.id = "pf-own"; prof.append(z);
+      try { if (!window.OWNPROF) await loadJS("/exam/owner-profile.js"); await OWNPROF.panel(z, {db, u: ME, p, done: () => { const c = prof.querySelector(":scope>.card,:scope>div>.card"), t = document.createElement("div"); if (c) c.remove(); prof.prepend(t); drawCard(t, p, false); }}); } catch (e) { console.warn("own", e.code || e); } }
     const own = X.isAdmin(ME); if (window.MHKV || !/^(stu|sub)$/.test(p.role || "") || !(own || (MYP && +MYP.crd))) return;
     const box = document.createElement("div"); box.id = "pf-staff"; prof.append(box);
     const get = s => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); });
