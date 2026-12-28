@@ -294,7 +294,11 @@ test('Exam: ordinary directory searches capped; teacher/admin can list; guests d
   await assertFails(getDoc(doc(out,'profiles/directory-test')));
   await assertSucceeds(getDoc(doc(out,'profiles/teacher-card')));
   await assertSucceeds(getDoc(doc(out,'profiles/chat-mate')));
-  await assertSucceeds(getDocs(query(collection(out,'profiles'),where('role','==','tch'),where('email','in',['tcard@example.test']),limit(8))));
+  await assertFails(getDocs(query(collection(out,'profiles'),where('role','==','tch'),where('email','in',['tcard@example.test']),limit(8))));
+  await assertSucceeds(getDocs(query(collection(out,'profiles'),where('role','==','own'),limit(8))));
+  // nor the teachers' emails by any other copy of the list
+  for(const c of ['teacherDir','teacherPages','subjects','examPacks']){await assertFails(getDocs(collection(out,c)));await assertFails(getDocs(query(collection(out,c),limit(1))));await assertSucceeds(getDocs(collection(db,c)));}
+  await assertSucceeds(getDoc(doc(out,'examPacks/none')));await assertSucceeds(getDoc(doc(out,'teacherPages/none')));
   await assertFails(getDocs(query(collection(out,'classFeed'),limit(5))));
 });
 test('Site: alert writes require atomic quota and cannot flood or impersonate; webhook config private',async()=>{
@@ -332,11 +336,10 @@ test('Teacher academic page: only the verified teacher writes it; every verified
   await assertFails(deleteDoc(doc(S,'teacherPages/prof')));
 });
 test('Teachers list: a student reads the directory and looks profiles up by email, eight at most',async()=>{
+  await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'approved/reader@example.test'),{name:'r'}));
   const S=dbFor(exam,'reader');
   await assertSucceeds(getDocs(collection(S,'teacherDir')));
-  // an account not yet approved reads teachers' profiles only, so the teachers page asks by role (exam/teachers.js)
   await assertSucceeds(getDocs(query(collection(S,'profiles'),where('role','==','tch'),where('email','in',['prof@example.test','x@example.test']),limit(8))));
-  await assertFails(getDocs(query(collection(S,'profiles'),where('email','in',['prof@example.test','x@example.test']),limit(8))));
   await assertFails(getDocs(query(collection(S,'profiles'),where('role','==','tch'),where('email','in',['prof@example.test']))));
 });
 test('the assistant\'s notes: a signed-in person files one about themself; only the developer reads it', async()=>{

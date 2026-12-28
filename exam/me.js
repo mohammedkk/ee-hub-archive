@@ -367,11 +367,9 @@
   // the developer or a teacher verified this account while the page was open: the request form gives way to the full profile
   addEventListener("mhk-role", e => { if (/^(stu|tch)$/.test(e.detail) && JOIN.state === "free" && !OFF) location.reload(); });
 
-  let TEACHERS = null;
-  const loadTeachers = async () => { if (TEACHERS) return TEACHERS; try { const q = await db.collection("teacherDir").get(); TEACHERS = q.docs.map(d => ({em: d.id, ...d.data()})); } catch (e) { TEACHERS = []; } return TEACHERS; };
   function reqForm(old) {
-    return `<form id="sr-f" style="margin-top:12px" data-to="${esc((old && old.to) || "owner")}"><h3>${bi("طلب توثيق طالب", "Student status request")}</h3>
-      <label style="display:block;margin-bottom:8px"><span>${bi("أرسل الطلب إلى *", "Send the request to *")}</span><select data-k="to" id="sr-to"><option value="owner">${ot("مطور البرنامج", "The app developer")}</option></select></label>
+    return `<form id="sr-f" style="margin-top:12px"><h3>${bi("طلب توثيق طالب", "Student status request")}</h3>
+      <p class="msg">${bi("يصل طلبك إلى مطور البرنامج ومقرر قسمك، ولا حاجة إلى اختيار أستاذ. لديك رمز شعبة من أستاذك؟ أدخله بعد التوثيق فيصله طلب انضمامك.", "Your request goes to the app's developer and your department's coordinator; no teacher need be chosen. If your teacher gave you a class code, enter it after you are verified.")}</p>
       <div class="row" style="flex-wrap:wrap">${SR.map(([k, a, e, t, req]) => `<label style="min-width:220px;flex:1 1 220px"><span>${bi(a, e)}${req ? " *" : ""}</span>${
       t === "sel" ? `<select data-k="${k}"${req ? " required" : ""}>${k === "stage" ? "" : `<option value="">${ot("— اختر —", "— choose —")}</option>`}${REQ_OPTS[k].map(([x, y]) => `<option value="${esc(x)}"${old && old[k] === x ? " selected" : ""}>${ot(x, y)}</option>`).join("")}</select>`
       : `<input type="${t}" data-k="${k}"${/^(univ|college|dept|spec)$/.test(k) ? ` data-combo="${k}"` : ""} value="${esc((old && old[k]) || "")}"${req ? " required" : ""}${t === "tel" ? ' dir="ltr"' : ""}>`}</label>`).join("")}</div>
@@ -382,17 +380,14 @@
     const fk = k => f.querySelector(`[data-k="${k}"]`), st = fk("stage"), opt = () => ["univ", "college", "dept", "spec"].forEach(k => { const i = fk(k), on = !NO_UNIV.test(st.value); i.required = on; i.closest("label").firstElementChild.lastChild.data = on ? " *" : ""; });
     let was = (window.PROFILE_LISTS || {}).after && PROFILE_LISTS.after(st.value);
     st.onchange = () => { const n = window.PROFILE_LISTS && PROFILE_LISTS.after(st.value); if (n || was) ["section", "shift"].forEach(k => { fk(k).value = n ? n[k] : ""; }); was = n; opt(); }; opt();
-    loadTeachers().then(T => { const s = $("sr-to"); if (!s) return;
-      s.insertAdjacentHTML("beforeend", T.map(t => `<option value="${esc(t.em)}">${esc([t.title, t.name].filter(Boolean).join(" "))} · ${esc([t.examSubj, t.inst].filter(Boolean).join(" · "))}</option>`).join(""));
-      const old = f.dataset.to; if (old) s.value = old; });
     f.onsubmit = async e => { e.preventDefault();
       const o = {email: em, status: "pending", at: firebase.firestore.FieldValue.serverTimestamp(), ay: X.acadYear()};   // ay: the academic year he registers in
       f.querySelectorAll("[data-k]").forEach(i => o[i.dataset.k] = i.value.trim().slice(0, 120));
-      if (o.to === "owner") o.to = "";   // empty = the owner
+      o.to = "";   // the developer; the coordinator of the department sees it as well (firestore.exam.rules)
       const m = $("sr-m"); m.hidden = false;
       const vr = await X.verifiedRole(db, em); if (vr) { $("me-body").innerHTML = card(X.verifiedMsg(vr) + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
       if (window.MHKVerify && await MHKVerify.self("stu", db, em, o)) { $("me-body").innerHTML = card(X.verifiedMsg("stu") + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
-      try { await db.collection("studentRequests").doc(em).set(o); window.MHKA && MHKA.send("req", [o.name, o.univ, o.college, o.dept, o.stage, o.to ? "→ " + o.to : "→ المطور"].filter(Boolean).join(" · "), {name: o.name, force: 1}); m.className = "msg ok"; m.innerHTML = o.to ? bi("✅ أُرسل طلبك إلى الأستاذ. يبقى معلّقاً حتى يوافق.", "✅ Sent to the teacher. It stays pending until approved.") : bi("✅ أُرسل طلبك إلى المطور. يبقى معلّقاً حتى يوافق.", "✅ Sent to the developer. It stays pending until approved."); }
+      try { await db.collection("studentRequests").doc(em).set(o); window.MHKA && MHKA.send("req", [o.name, o.univ, o.college, o.dept, o.stage, "→ المطور"].filter(Boolean).join(" · "), {name: o.name, force: 1}); m.className = "msg ok"; m.innerHTML = bi("✅ أُرسل طلبك إلى المطور ومقرر القسم. يبقى معلّقاً حتى الموافقة.", "✅ Sent to the developer and the coordinator. It stays pending until approved."); }
       catch (x) { m.className = "msg err"; m.innerHTML = esc(x.code || String(x)); } };
   }
 })();
