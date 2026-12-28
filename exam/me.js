@@ -329,10 +329,10 @@
       if (code.length < 4) return say(bi("اكتب رمز الانضمام أو امسح باركود الشعبة.", "Type the join code or scan the section's QR."));
       if (!ver && name.split(" ").length < 3) return say(bi("اكتب اسمك الثلاثي على الأقل.", "Your full name (three names) is needed."));
       btn.disabled = true; const shown = wait();
-      try { const q = await db.collection("classes").where("code", "==", code).limit(1).get();
-        if (q.empty) return say(bi("لا توجد شعبة بهذا الرمز.", "No class section with this code."));
-        const cid = q.docs[0].id, x = q.docs[0].data(), ref = q.docs[0].ref.collection("members").doc(u.uid), old = await ref.get(), st = old.exists ? old.data().status : "", nm = esc([x.subjectName, x.name].filter(Boolean).join(" · "));
-        for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the matching) may still be loading
+      try { for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the code's card, the matching) may still be loading
+        const hit = await window.MHKCodes.find(db, code);
+        if (!hit) return say(bi("لا توجد شعبة بهذا الرمز.", "No class section with this code."));
+        const {cid, x} = hit, ref = db.collection("classes").doc(cid).collection("members").doc(u.uid), old = await ref.get(), st = old.exists ? old.data().status : "", nm = esc([x.subjectName, x.name].filter(Boolean).join(" · "));
         const own = ownOf ? ownOf() : null, j = await window.MHKJoin.judge(db, u.uid, x, cid, own); await shown;
         if (st === "approved") return say(bi(`أنت مسجَّل في ${nm}.`, `You are already in ${nm}.`), true);
         if (j.miss.length) return no(`⚠️ ${bi(`لا يمكن إتمام الانضمام: لم تحدد ${j.miss.map(k => k[1]).join(" و")} في ${own ? "الخانات أعلاه" : "ملفك"}. أكملها ثم أعد المحاولة.`, `Can't join yet: ${j.miss.map(k => k[2]).join(", ")} not set. Fill it in and try again.`)}${own ? "" : "<br>" + editBtn}`);

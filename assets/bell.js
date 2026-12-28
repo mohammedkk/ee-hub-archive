@@ -65,6 +65,21 @@ window.MHKRoster = window.MHKRoster || (() => {
     return n; };
   return {norm, parse, match, plan, get, save, run, did, fits, rids, invite, pull, drop: (db, cid) => ref(db, cid).delete()};
 })();
+/* classCodes/{code}: what a section's join code opens – its name, year and study, with no teacher's email – for a person who is not verified
+   yet and may not read the section itself. The teacher's own pages keep it up to date; a device writes it again only when something in it changed. */
+window.MHKCodes = window.MHKCodes || (() => {
+  const F = ["name", "subjectId", "subjectName", "stage", "section", "shift"], LK = id => "mhk-cc:" + id;
+  const card = c => Object.assign({cid: c.id}, Object.fromEntries(F.map(k => [k, String(c[k] || "")])));
+  const put = async (db, c) => { if (!c.code) return; const o = card(c), k = c.code + JSON.stringify(o); try { if (localStorage.getItem(LK(c.id)) === k) return; } catch (e) {}
+    await db.collection("classCodes").doc(c.code).set({...o, at: firebase.firestore.FieldValue.serverTimestamp()}); try { localStorage.setItem(LK(c.id), k); } catch (e) {} };
+  const keep = async (db, L) => { let n = 0; for (const c of L) await put(db, c).then(() => n++, e => console.warn("class code", e.code || e)); return n; };
+  // the section behind a code: {cid, x}, or null
+  const find = async (db, code) => { const d = await db.collection("classCodes").doc(code).get().catch(e => { if (e.code === "unavailable") throw e; return null; });
+    if (d && d.exists) return {cid: d.data().cid, x: d.data()};
+    const q = await db.collection("classes").where("code", "==", code).limit(1).get().catch(e => { if (e.code === "unavailable") throw e; return null; });   // a section whose card is not written yet: the verified may read it
+    return q && !q.empty ? {cid: q.docs[0].id, x: q.docs[0].data()} : null; };
+  return {card, put, keep, find};
+})();
 (() => {
   "use strict";
   if (window.MHKBell) return; window.MHKBell = 1;
@@ -499,7 +514,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // (teacher) requests to join my classes, to accept or refuse from the bell
     (async () => { try {
       const em = low(eu.email); if (!(await tchRec()).exists && !OWN.includes(em)) return;
-      const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {};
+      const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {}; MHKCodes.keep(db, cs.docs.map(d => ({id: d.id, ...d.data()})));
       // the official lists sent by the department's coordinator go into my sections by themselves; asked at most every 30 minutes
       (async () => { const K = "mhk-offl:" + em; if (window.MHKV || Date.now() - ls.get(K, 0) < 30 * 60e3) return; const rec = (await tchRec()).data() || {}, key = MHKRoster.did(rec.inst, rec.dept); if (!key || cs.empty) return; ls.set(K, Date.now()); let n = 0;
         for (const c of cs.docs) { const C = {id: c.id, ...c.data()}; if (await MHKRoster.pull(db, C, key, em)) { n++; await MHKRoster.run(db, C, em, e => roleCard(db, e, "stu")); } } if (n) dispatchEvent(new Event("mhk-roster")); })().catch(e => console.warn("official", e.code || e));
