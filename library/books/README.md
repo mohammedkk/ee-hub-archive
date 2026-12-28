@@ -1,6 +1,6 @@
 # Openly licensed books hosted in the library
 
-**Where the books are:** in the repository mohammedkk/books, served at /books/*.pdf and opened by the library reader, which also keeps them on the device for reading offline. They are not encrypted: they are openly licensed, and the developer decided on 27 December 2026 that the library need not be private. New books: fetch them (scripts/library_fetch.py), add the PDFs to mohammedkk/books and list their sizes in scripts/library_hosted.json. Keep that repository under 1 GB.
+**Where the books are:** in the repository mohammedkk/books, served at /books/*.pdf and opened by the library reader, which also keeps them on the device for reading offline. They are not encrypted: they are openly licensed, and the developer decided on 27 December 2026 that the library need not be private. New books: fetch them (scripts/library_fetch.py), add the PDFs to mohammedkk/books and list their sizes in scripts/library_hosted.json. Keep that repository under 1 GB. After any change to the books run `python3 scripts/library_index.py <clone of books>` and commit its `search/` folder there: it is the word index of the search across all books.
 
 Each PDF was copied from its publisher's own site (scripts/library_fetch.py), or made from its author's public repository, on 23 and 24 December 2026. The licence of each book is the author's; it is also printed inside the book. Use is non-commercial and free of charge.
 

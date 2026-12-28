@@ -58,6 +58,17 @@ service cloud.firestore {
     // the person asking is of the coordinator's own university and department
     function crdFor(d) { return (crd() && d.univ == crdDoc().univ && d.dept == crdDoc().dept) || (dep() && d.univ == depDoc().univ && d.dept == depDoc().dept); }
 
+    // «قسم الهندسة الكهربائية» and «الهندسه الكهربائيه» are one department: spelling and the word قسم / جامعة do not matter
+    function plain(v) { return v.trim().replace('[أإآ]', 'ا').replace('ة', 'ه').replace('ى', 'ي').replace('^(قسم|جامعه|الجامعه) +', ''); }
+    function sameDept(d) { return d.get('univ', '') is string && d.get('dept', '') is string
+      && plain(d.get('univ', '')) == plain(crdDoc().univ) && plain(d.get('dept', '')) == plain(crdDoc().dept); }
+    // the line of the coordinator's register that a change to a student's account names, written in the same batch
+    function crdLine(l) { return l is string && l != ''
+      && getAfter(/databases/$(database)/documents/depts/$(crdDoc().did)/log/$(l)).data.at == request.time
+      && getAfter(/databases/$(database)/documents/depts/$(crdDoc().did)/log/$(l)).data.by == email(); }
+    // a student's account, never a teacher's, a coordinator's or the developer's
+    function onlyStudent(em) { return !ownerEmail(em) && em != email() && !exists(/databases/$(database)/documents/teachers/$(em)) && !exists(/databases/$(database)/documents/coordinators/$(em)); }
+
     match /coordinators/{em} {
       allow read: if owner() || (verified() && email() == em);
       allow create, delete: if owner();
@@ -457,6 +468,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'ay', 'sno', 'phone', 'by', 'via', 'at'])
         && crdFor(request.resource.data) && crdFor(get(/databases/$(database)/documents/studentRequests/$(em)).data)
         && get(/databases/$(database)/documents/studentRequests/$(em)).data.status == 'pending';
+      // a new student whose account the coordinator makes: in the coordinator's own department, with a line in the register
+      allow create: if crd() && request.resource.data.by == email() && request.resource.data.via == 'new' && request.resource.data.at == request.time
+        && em.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$') && em == em.lower() && onlyStudent(em) && !exists(/databases/$(database)/documents/blocked/$(em))
+        && request.resource.data.keys().hasOnly(['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'ay', 'by', 'via', 'at', 'lg'])
+        && crdFor(request.resource.data) && txt(request.resource.data.name)
+        && request.resource.data.stage in ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'ماجستير', 'دكتوراه']
+        && request.resource.data.section in ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'بدون شعبة'] && request.resource.data.shift in ['صباحي', 'مسائي']
+        && crdLine(request.resource.data.lg);
       allow update: if owner() || (teacher() && resource.data.by == email()
         && request.resource.data.by == email()
         && get(/databases/$(database)/documents/studentRequests/$(em)).data.to == email());
@@ -1017,7 +1036,9 @@ service cloud.firestore {
       allow create, update: if verified() && request.auth.uid == uid
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',
-             'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd'])
+             'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd', 'lg'])
+        // lg = the coordinator's last change to this account (below): kept or dropped, never written by its owner
+        && (!('lg' in request.resource.data) || (resource != null && request.resource.data.lg == resource.data.get('lg', '')))
         // the coordinator's level on the public card: only the developer sets it
         && request.resource.data.get('crd', 0) == (resource == null ? 0 : resource.data.get('crd', 0))
         && st(request.resource.data, 'univ') && st(request.resource.data, 'college') && st(request.resource.data, 'dept') && st(request.resource.data, 'spec')
@@ -1034,6 +1055,20 @@ service cloud.firestore {
       allow update: if owner() && resource.data.keys().hasAny(['sno'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sno'])
         && !('sno' in request.resource.data) && numberPreserved(uid);
+      // The coordinator corrects a student's name and study details, in their own department only. An account that names no department yet is
+      // theirs once it is linked to a name on their lists. Never the email, username, photo, bio, role or student number, and each change
+      // names its line in the register.
+      allow update: if request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'lg'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 80
+        && st(request.resource.data, 'univ') && st(request.resource.data, 'college') && st(request.resource.data, 'dept') && st(request.resource.data, 'spec')
+        && st(request.resource.data, 'stage') && st(request.resource.data, 'section') && st(request.resource.data, 'shift')
+        && resource.data.role in ['stu', 'sub']
+        && (owner() || (crd() && onlyStudent(resource.data.email) && sameDept(request.resource.data)
+          && (sameDept(resource.data) || ((resource.data.get('univ', '') == '' || plain(resource.data.univ) == plain(crdDoc().univ))
+            && (resource.data.get('dept', '') == '' || plain(resource.data.dept) == plain(crdDoc().dept))
+            && exists(/databases/$(database)/documents/depts/$(crdDoc().did)/people/$(resource.data.email))))
+          && request.resource.data.get('lg', '') != resource.data.get('lg', '') && crdLine(request.resource.data.lg)));
       // the developer changes someone's role from the users list: only the role, and only to one the lists above allow
       allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'crd'])
         && request.resource.data.get('crd', 0) is int && request.resource.data.get('crd', 0) >= 0 && request.resource.data.get('crd', 0) <= 4

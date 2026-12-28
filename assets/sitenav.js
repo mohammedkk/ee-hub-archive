@@ -554,12 +554,13 @@ if (typeof document !== "undefined") { let n = 0; const name = root => {
   // Inside Arabic text the browser puts "3.5 V" on screen as "V 3.5", "8000 × 8 = 64000" back to front and "−2" as "2−".
   // Such a value is wrapped in the invisible isolate marks U+2066 and U+2069, so it reads left to right.
   const NUM = "(?:[−+±-](?=\\d))?\\d+(?:[.,]\\d+)*", UNIT = "(?:[kKMGTmµμnp]?(?:Vp-p|Vpp|Vrms|VAR|VAh|VA|Var|var|Wh|Ah|V|A|Ω|W|Hz|F|H|S|J|N·m|N|T|m[²³]|m|g|b\\/s|bit\\/s|bps|baud|bar|eV|s|min)|dB[im]?|pu|BTU\\/h|Counts|rpm|hp|°C|°F|K|%|ECTS)(?:\\/[A-Za-zµ°²³]+)?(?![A-Za-z\\u0621-\\u064a])",
-    TOK = "(?:" + NUM + "(?:\\s?" + UNIT + ")?|[A-Za-z√ΔβτωπΦζ][\\w₀-₉²³⁰-⁹⁻·√()]*)", EXPR = new RegExp("(^|[^\\w.,\\u2066−+-])(" + NUM + "(?:\\s?" + UNIT + ")?(?:\\s?[=×÷+−≈≤≥<>/]\\s?" + TOK + ")*)(?![\\w])", "g"),
+    GRP = "\\([^()\\u0590-\\u08ff\\u2066\\u2069]*\\d[^()\\u0590-\\u08ff\\u2066\\u2069]*\\)", VAL = "√?" + NUM + "(?:°|\\s?" + UNIT + ")?(?:" + GRP + ")?", OP = "\\s?[=×÷+−≈≤≥<>/^·]\\s?",
+    TOK = "(?:" + VAL + "|" + GRP + "|[A-Za-z√ΔβτωπΦζ][\\w₀-₉²³⁰-⁹⁻·√()]*)", EXPR = new RegExp("(^|[^\\w.,\\u2066−+^√-])((?:" + VAL + "|" + GRP + "(?=" + OP + "))(?:" + OP + TOK + ")*)(?![\\w])", "g"),
     SKIP = /^(SCRIPT|STYLE|TEXTAREA|PRE|CODE|OPTION|BDI|KBD)$/;
   // after a Latin letter ("Vmin = 1 V") the browser already keeps the order, so only values that follow Arabic, or open the text, are wrapped
   const isolate = t => { if (t.indexOf("\u2066") >= 0) return t; let ltr = false, at = 0;
     return t.replace(EXPR, (all, pre, x, i) => { const s = (t.slice(at, i) + pre).match(/[A-Za-z\u0370-\u03ff\u0590-\u08ff\u200f]/g); if (s) ltr = /[A-Za-z\u0370-\u03ff]/.test(s.pop()); at = i + all.length;
-      if (ltr || !(/\s\D|[=×÷≈≤≥]/.test(x) || /^[−+±-]/.test(x) && !/^\s?\d/.test(t.slice(at)))) { const m = x.match(/[A-Za-zΩµ]/); if (m) ltr = true; return all; }
+      if (ltr || !(/\s\D|[=×÷≈≤≥^√]/.test(x) || /^[−+±-]/.test(x) && !/^\s?\d/.test(t.slice(at)))) { const m = x.match(/[A-Za-zΩµ]/); if (m) ltr = true; return all; }
       return pre + "\u2066" + x + "\u2069"; }); };
   window.EE_BIDI = isolate;
   const values = root => { const w = document.createTreeWalker(root, 4), L = []; let t;

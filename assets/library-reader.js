@@ -58,7 +58,7 @@ async function startReader(){
     lib.GlobalWorkerOptions.workerSrc="/assets/pdfjs/pdf.worker.min.mjs";
     let bytes=null;if(book.hosted){bytes=await hostedBytes(book);if(t!==token)return}
     loading=lib.getDocument({...(bytes?{data:bytes}:{url:book.pdf}),standardFontDataUrl:"/assets/pdfjs/standard_fonts/",withCredentials:false,isEvalSupported:false,enableXfa:false,stopAtErrors:true});
-    const doc=await loading.promise;if(t!==token)return;pdf=doc;page=Math.min(page,doc.numPages);readerState="ready";$("lr-find").hidden=false;await drawPage();readToc(doc,t);
+    const doc=await loading.promise;if(t!==token)return;pdf=doc;page=Math.min(page,doc.numPages);readerState="ready";$("lr-find").hidden=false;if(FD.next?.id===book.id){FD.q=FD.next.q;$("lf-q").value=FD.q;FD.go=true}FD.next=null;await drawPage();readToc(doc,t);
     document.querySelectorAll('[data-book-status="'+book.id+'"]').forEach(e=>{e.dataset.ready="yes";e.textContent=L("تم فتح PDF","PDF opened")});
   }catch(e){if(t!==token)return;pdf=null;readerState="error";  if(book?.hosted){navigator.onLine?ui("lr-state","تعذّر فتح الكتاب. أعد المحاولة.","Could not open the book. Retry."):ui("lr-state","لا يوجد إنترنت، وهذا الكتاب غير محفوظ على جهازك. افتحه مرة مع الإنترنت واضغط «احفظ على الجهاز».","No internet, and this book is not saved on your device. Open it once online and press “Save on device”.");readerControls();return}document.querySelectorAll('[data-book-status="'+book.id+'"]').forEach(e=>{e.dataset.ready="no";e.textContent=L("تعذّر الفتح داخل المكتبة","In-library opening failed")});if(book?.protected){ui("lr-state","المرجع المحمي يحتاج حساباً معتمداً ومفتاحاً مفعّلاً. سجّل الدخول إلى حساب الامتحانات بنفس البريد من صفحتي ثم أعد المحاولة.","Protected reference requires an approved account and activated key. Sign into the exam account from My page with the same email, then retry.");readerControls();return}ui("lr-state","تعذر عرض PDF داخل البوابة الآن. قد يكون الرابط متوقفاً أو يمنع خادم الناشر القراءة داخل الموقع. لم يتم تحويلك إلى موقع آخر.","The PDF could not be displayed in the portal. The publisher may block cross-origin reading, or the link may be unavailable. You were not redirected.");readerControls()}
 }
@@ -78,6 +78,8 @@ async function drawPage(){
 function openBook(id,p=0){p=p||lastPage.get(id);
   let b=byId.get(id);if(!b||(!b.pdf&&!b.protected))return;if(inkPending||!safeChange())return;book=b;page=Math.max(1,Number(p)||1);zoom=1;resetForm(id,page);filterBook=true;setMode("reader");openDialog();startReader()
 }
+// from the search across all books (library-search.js): open at the page, with the words marked
+window.LIBOPEN=(id,p,q)=>{FD.next={id,q};openBook(id,p)};
 function openNotes(){if(!safeChange())return;filterBook=false;setMode("notes");openDialog()}
 function close(){if(inkPending){inkMessage("انتظر تأكيد حفظ التأشيرات.","Wait for annotations to sync.");return}if(busy){noteStatus("انتظر تأكيد الحفظ أولاً.","Wait for save confirmation.");return}if(!safeChange())return;D.close()}
 D.addEventListener("cancel",e=>{e.preventDefault();close()});D.addEventListener("close",()=>{clearPdf();resetForm();records=[];loaded=false;drawNotes();if(unsubscribe){unsubscribe();unsubscribe=null}if(location.hash==="#notebook")history.replaceState(null,"",location.pathname+location.search)});
@@ -152,13 +154,16 @@ async function findRun(){
 }
 // marks over the found words of the page on screen
 async function findMark(pg,t,serial){
-  findClear();if(!FD.q)return;const [need,lo]=findNeed();if(need.length<2)return;
-  try{const items=(await pg.getTextContent()).items;if(t!==token||serial!==renderSerial)return;const v=pg.getViewport({scale:1}),k=findKey(items,lo),sh=$("lr-sheet");let i=k.key.indexOf(need),g=0;
+  findClear();if(!FD.q)return;const [whole,lo]=findNeed();if(whole.length<2)return;
+  try{const items=(await pg.getTextContent()).items;if(t!==token||serial!==renderSerial)return;const v=pg.getViewport({scale:1}),k=findKey(items,lo),sh=$("lr-sheet");let g=0;
+    // the words of a phrase one by one, when the page has them but not next to each other
+    const needs=k.key.includes(whole)?[whole]:FD.q.split(/\s+/).map(w=>fold(w)).filter(w=>w.length>2).map(w=>lo?w.replace(/[ال]/g,""):w.replace(/s$/,""));
+    for(const need of needs){if(need.length<2)continue;let i=k.key.indexOf(need);
     while(i>=0&&g++<200){const by=new Map();for(let x=i;x<i+need.length;x++){const [a,j]=k.at[x],r=by.get(a)||[j,j];r[0]=Math.min(r[0],j);r[1]=Math.max(r[1],j);by.set(a,r)}
       for(const [a,[j0,j1]] of by){const it=items[a],T=it.transform,len=it.str.length||1,rtl=it.dir==="rtl",f0=rtl?1-(j1+1)/len:j0/len,f1=rtl?1-j0/len:(j1+1)/len,sz=Math.hypot(T[0],T[1])||1,ux=T[0]/sz,uy=T[1]/sz,h=it.height||Math.hypot(T[2],T[3]);
         const P=[[f0,-.2],[f1,-.2],[f0,.95],[f1,.95]].map(([f,y])=>v.convertToViewportPoint(T[4]+ux*it.width*f-uy*h*y,T[5]+uy*it.width*f+ux*h*y)),X=P.map(q=>q[0]),Y=P.map(q=>q[1]),e=document.createElement("i");
         e.className="lf-mark";e.style.cssText="left:"+Math.min(...X)/v.width*100+"%;top:"+Math.min(...Y)/v.height*100+"%;width:"+(Math.max(...X)-Math.min(...X))/v.width*100+"%;height:"+(Math.max(...Y)-Math.min(...Y))/v.height*100+"%";sh.append(e)}
-      i=k.key.indexOf(need,i+need.length)}
+      i=k.key.indexOf(need,i+need.length)}}
     const m0=sh.querySelector(".lf-mark");if(FD.go&&m0){FD.go=false;const w=$("lr-view"),a=m0.getBoundingClientRect(),b=w.getBoundingClientRect();w.scrollTop+=a.top-b.top-b.height/3;w.scrollLeft+=a.left-b.left-b.width/3}
   }catch(_){}
 }

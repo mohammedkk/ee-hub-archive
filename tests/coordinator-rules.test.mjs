@@ -119,3 +119,18 @@ test('the exam committee: receives the teachers\' coursework sheets, returns the
   const P=(u,o={})=>X(u,{te:'',teacher:'on paper',st:'ok',rec:mail(u),recN:u,recAt:now(),...o});await yes(setDoc(sa('com','p'),P('com')));await yes(setDoc(sa('com','p'),P('com',{weight:30})));await no(setDoc(sa('tch','q'),P('tch')));await no(setDoc(sa('com','q'),P('com',{te:mail('tch')})));await yes(deleteDoc(sa('com','p')));
   await yes(getDocs(collection(db('com'),D,'rolls')));await no(getDocs(collection(db('com2'),D,'rolls')));await no(put('com',RA,st('com',{...ROLL,st:{a:s('ali'),b:s('b')},mv:''})));await no(getDocs(collection(db('com'),D,'cases')))});
 test('the start of the semesters is kept in the department\'s record',async()=>{const o={...U,absMax:3,halls:[],days:[1],slots:{},terms:{c1:{'الأولى':['2026-11-15','']},c2:{}}};await yes(setDoc(doc(db('c1'),D),st('c1',o)));await no(setDoc(doc(db('tch'),D),st('tch',o)))});
+
+const acct=(u,o,{uid='ali',log=true}={})=>{const d=db(u),b=writeBatch(d);const l=log?lg(b,d,u,'acc'):'none';b.update(doc(d,'profiles',uid),{...o,lg:l});return b.commit()};
+test('a student account: the coordinator corrects the study details of their own department, with a line in the register',async()=>{
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore(),P=(u,o)=>setDoc(doc(d,'profiles',u),{email:mail(u),name:u,role:'stu',bio:'',handle:u,...o});
+    await P('ali',{univ:'جامعة واسط',dept:'الهندسة الكهربائيه'});await P('sara',{});await P('tch',{role:'tch',...U});await P('out',{univ:'جامعة بغداد',dept:U.dept});await P('nob',{role:'sub'});});
+  const ok={...U,name:'ali hasan',stage:'الأولى',section:'أ',shift:'صباحي'};
+  await yes(acct('c1',ok));await no(acct('c1',ok,{log:false}));await no(acct('far',ok));await no(acct('tch',ok));await no(acct('sara',ok));
+  for(const bad of [{role:'tch'},{email:'z@x.test'},{handle:'zz'},{bio:'x'},{photo:''},{sno:'1'},{crd:4}])await no(acct('c1',{...ok,...bad}));
+  await no(acct('c1',{...ok,dept:'قسم آخر'}));await no(acct('c1',ok,{uid:'tch'}));await no(acct('c1',ok,{uid:'out'}));await no(acct('c1',ok,{uid:'nob'}));
+  await env.withSecurityRulesDisabled(x=>setDoc(doc(x.firestore(),D,'people',mail('nob')),{name:'nob'}));await yes(acct('c1',ok,{uid:'nob'}));
+  await yes(updateDoc(doc(db('ali'),'profiles/ali'),{bio:'mine',stage:'الثانية'}));await no(updateDoc(doc(db('ali'),'profiles/ali'),{lg:'x'}));await yes(updateDoc(doc(as(own),'profiles/ali'),{name:'ali h'}))});
+test('a new student account: approved by the coordinator of that department, never over an existing one or a teacher',async()=>{
+  const mk=(u,e,o={},log=true)=>{const d=db(u),b=writeBatch(d),l=log?lg(b,d,u,'new'):'none';b.set(doc(d,'approved',e),{...U,name:'New One',stage:'الأولى',section:'أ',shift:'صباحي',ay:'2026-2027',by:mail(u),via:'new',at:now(),lg:l,...o});return b.commit()};
+  await yes(mk('c1',mail('fresh')));await no(mk('c1',mail('fresh')));await no(mk('c1',mail('ali')));await no(mk('c1',mail('tch')));await no(mk('c1',mail('c1')));await no(mk('c1',own));
+  await no(mk('c1',mail('f2'),{},false));await no(mk('c1',mail('f3'),{dept:'x'}));await no(mk('far',mail('f4')));await no(mk('tch',mail('f5')));await no(mk('ali',mail('f6')));await no(mk('c1','UP@x.test'));await no(mk('c1',mail('f7'),{stage:'x'}))});
