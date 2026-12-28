@@ -41,7 +41,7 @@
     let x; try { const d = await db.collection("claims").doc(c).get(); x = d.exists ? d.data() : null; } catch (e) { box.innerHTML = card(`<p class="msg err" style="margin:0">${e.code === "permission-denied" ? bi("أكّد بريدك الإلكتروني من الرسالة التي وصلتك، ثم حدّث هذه الصفحة لإكمال التفعيل.", "Confirm your email from the message you got, then refresh this page.") : bi("تعذّر الاتصال. حدّث الصفحة.", "No connection. Refresh the page.")}</p>`); return; }
     if (!x || x.st !== "new" || x.until.toMillis() < Date.now()) return out(x && x.st !== "new" && x.em === JOIN.em ? bi("فعّلت هذا الحساب من قبل.", "You have activated this account already.") : bi("رابط التفعيل غير صالح أو استُعمل أو انتهت مدته. راجع مقرر القسم.", "This activation link is not valid, was used, or has ended. See the department's coordinator."));
     if (JOIN.tch) return out(bi("هذا الرابط لحساب طالب، وأنت مسجّل أستاذاً.", "This link is for a student's account."));
-    box.innerHTML = card(`<h2 style="margin-top:0">🪪 ${bi("تفعيل حسابك", "Activate your account")}</h2><p>${bi("الاسم في القائمة الرسمية", "Name on the official list")}: <b>${esc(x.name)}</b><br>${esc([`المرحلة ${x.stage}`, x.section === "بدون شعبة" ? "" : `شعبة ${x.section}`, x.shift].filter(Boolean).join(" · "))}<br>${esc(x.dept)} · ${esc(x.univ)}</p><p>${bi("سيُربط هذا الاسم بالبريد", "This name will be tied to")}: <b dir="ltr">${esc(JOIN.em)}</b></p>
+    box.innerHTML = card(`<h2 style="margin-top:0">🪪 ${bi("تفعيل حسابك", "Activate your account")}</h2><p class="lead">${bi("أنشأ لك القسم حساباً سريعاً باسمك الرسمي لضمان إكمال سيرتك الدراسية.", "The department made you a quick account in your official name to keep your study record complete.")}</p><p>${bi("الاسم في القائمة الرسمية", "Name on the official list")}: <b>${esc(x.name)}</b><br>${esc([`المرحلة ${x.stage}`, x.section === "بدون شعبة" ? "" : `شعبة ${x.section}`, x.shift].filter(Boolean).join(" · "))}<br>${esc(x.dept)} · ${esc(x.univ)}</p><p>${bi("سيُربط هذا الاسم بالبريد", "This name will be tied to")}: <b dir="ltr">${esc(JOIN.em)}</b></p>
       <button class="btn" type="button" id="ac-ok">✅ ${bi("هذا أنا، فعّل حسابي", "This is me, activate it")}</button> <button class="btn ghost" type="button" id="ac-no">${bi("لست هذا الطالب", "This is not me")}</button><p class="msg" id="ac-m" role="status" hidden></p>`);
     $("ac-no").onclick = () => { actPend.set(""); scanBox(); };
     $("ac-ok").onclick = async e => { const m = $("ac-m"), at = firebase.firestore.FieldValue.serverTimestamp(); e.currentTarget.disabled = true; m.hidden = false; m.className = "msg"; m.innerHTML = "…";
@@ -126,10 +126,10 @@
   const keep = (k, h) => { try { localStorage.setItem(k, h); } catch (e) {} }, kept = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   EXA.auth().onAuthStateChanged(async u => {
     JOIN = {u: null, em: "", state: ""};
-    if (!u) { joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
+    if ($("dep-notes")) $("dep-notes").innerHTML = ""; if (!u) { joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
     $("me-auth").innerHTML = ""; $("me-qrjoin").innerHTML = "";
     const em = low(u.email), ver = u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com");
-    if (!ver) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); return; }
+    if (!ver) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); if (window.DEPTNOTES) DEPTNOTES.gate($("dep-notes")); return; }
     const bl = await db.collection("blocked").doc(em).get().catch(() => null);
     if (bl && bl.exists) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "blocked"})}</p>`); return; }
     if (X.isAdmin(u)) {   // the owner: every place he manages from, with the count of requests waiting
