@@ -36,7 +36,7 @@ test('morning to evening, by a coordinator of any level',async()=>{await yes(mov
 test('timetables: published ones for verified people, drafts for the coordinator',async()=>{
   await yes(getDocs(query(collection(db('ali'),D,'tt'),where('pub','==',true))));await yes(getDocs(query(collection(db('tch'),D,'tt'),where('pub','==',true))));await no(getDoc(doc(db('ali'),D,'tt','draft')));await no(getDocs(collection(db('ali'),D,'tt')));await yes(getDocs(collection(db('c1'),D,'tt')));
   await yes(put('c1',D+'/tt/n',st('c1',{...ROLL,cells:[],pub:true})));await no(put('tch',D+'/tt/n',st('tch',{...ROLL,cells:[],pub:true})));
-  const x={title:'t',type:'m1',ay:'y',rows:[],pub:true};await yes(put('tch',D+'/exams/x',st('tch',x)));await yes(put('c1',D+'/exams/x',st('c1',x)));await yes(put('c2',D+'/exams/x',st('c2',x)))});
+  const x={title:'t',type:'m1',ay:'y',rows:[],pub:true};await no(put('tch',D+'/exams/x',st('tch',x)));await yes(put('c1',D+'/exams/x',st('c1',x)));await yes(put('c2',D+'/exams/x',st('c2',x)))});
 test('a person sees only their own record; seats need level 2 and results level 4',async()=>{
   const P=u=>doc(db(u),D,'people',mail('ali'));await yes(getDoc(P('ali')));await no(getDoc(P('sara')));await no(getDoc(P('tch')));await no(getDoc(doc(db('ali'),D,'seats','x')));
   const w=(u,o)=>setDoc(P(u),st(u,o),{merge:true});await yes(w('c1',{msg:[{t:'x'}]}));await yes(w('c1',{seats:{x:{s:1}}}));await yes(w('c2',{seats:{x:{s:1}}}));await yes(w('c1',{res:{y:{r:'z'}}}));await no(w('far',{res:{y:{r:'z'}}}));await yes(w('c4',{res:{y:{r:'z'}}}));await no(w('ali',{res:{y:{r:'z'}}}));await yes(w('c1',{msg:[]}));
