@@ -46,7 +46,7 @@ function gateCss() {
 .mhk-card h2{margin:4px 0 8px;font-size:22px}.mhk-card p{margin:0 0 16px;color:#41515e;font-size:15.5px}
 .mhk-ic{font-size:44px;line-height:1}
 .mhk-bt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.mhk-bt a,.mhk-bt button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:10px 18px;cursor:pointer;text-decoration:none;border:2px solid #c2571a}
+.mhk-bt a,.mhk-bt button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:10px 18px;cursor:pointer;text-decoration:none;border:2px solid #b5501a}
 .mhk-go{background:#a94a14;color:#fff!important}.mhk-lt{background:#fff;color:#a94a14}
 .mhk-lt[disabled]{opacity:.5;cursor:not-allowed}
 .mhk-perks{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:#2b3b47;text-align:start;display:inline-block}
@@ -1151,8 +1151,9 @@ auth.onAuthStateChanged(u => {
   if (!u) { if (s) s.remove(); return; }
   if (!s) { s = document.createElement("a"); s.id = "acctr"; s.href = "/account.html"; s.style.cssText = "align-self:center;text-decoration:none"; host.after(s); }
   let cached = "sub"; try { cached = localStorage.getItem(roleKey(u)) || (OWNERS.includes((u.email || "").toLowerCase()) ? "own" : "sub"); } catch (e) {}
-  s.innerHTML = roleBadge(cached);
-  roleOf(u).then(r => { try { localStorage.setItem(roleKey(u), r); } catch (e) {} s.innerHTML = roleBadge(r); }).catch(() => {});
+  const put = r => { s.innerHTML = roleBadge(r); s.hidden = !s.textContent.trim(); };   // no badge: no empty link for the keyboard to stop at
+  put(cached);
+  roleOf(u).then(r => { try { localStorage.setItem(roleKey(u), r); } catch (e) {} put(r); }).catch(() => {});
 });
 
 /* ---------- banned accounts are signed out ---------- */
