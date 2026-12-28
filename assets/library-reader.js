@@ -356,6 +356,12 @@ addEventListener("mhk-reading",railSync);
   if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();$(root.dir==="rtl"&&e.key==="ArrowRight"?"lr-prev":"lr-next").click()}
   else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();$(root.dir==="rtl"&&e.key==="ArrowLeft"?"lr-next":"lr-prev").click()}
   else if(e.key==="f"&&!e.ctrlKey&&!e.metaKey){fs?fsExit():fsEnter()}})})();
+// on a phone the rail covers the page's edge: a light tap on the page hides it, another tap brings it back
+(()=>{const v=$("lr-view");let t0=null;
+ v.addEventListener("pointerdown",e=>{t0=fs&&e.isPrimary?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
+ v.addEventListener("pointerup",e=>{if(!t0||!fs)return;const tap=Date.now()-t0.t<300&&Math.hypot(e.clientX-t0.x,e.clientY-t0.y)<10;t0=null;
+  const inking=$("ink-hand")&&$("ink-hand").getAttribute("aria-pressed")==="false";
+  if(tap&&!inking&&matchMedia("(max-width:820px)").matches)RAIL.classList.toggle("rl-hide")})})();
 D.addEventListener("close",fsExit);
 const hash=()=>{if(location.hash==="#notebook"){openNotes()}else{const m=/^#book-(b[0-9]{3}|h-[a-z0-9-]+)(?:@([0-9]{1,5}))?$/.exec(location.hash);if(m)openBook(m[1],+m[2]||0)}};
 window.addEventListener("hashchange",hash);hash();

@@ -73,3 +73,7 @@
 #lib-dialog #lr-rail .lib-inktools button{font-size:10px;line-height:1.15;min-height:40px;height:auto;padding:3px 0;white-space:normal;overflow:hidden}
 #lib-dialog.lr-full #lr-ink-status:not(:empty){position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:21;max-width:80vw;padding:6px 12px;border-radius:10px;background:#0f1d2cf0;color:#fff;font-size:13px;pointer-events:none}
 #lib-dialog.lr-full #lr-ink-status:empty{display:none}
+
+#lr-rail.rl-hide{opacity:0;pointer-events:none;transform:translateX(20px)}
+#lr-rail.rl-left.rl-hide{transform:translateX(-20px)}
+#lr-rail{transition:left .2s,right .2s,width .2s,opacity .2s,transform .2s}
