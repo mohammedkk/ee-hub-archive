@@ -20,3 +20,7 @@ test("a hall taken by another timetable, the duties, and the front page", () => 
   assert.deepEqual([...run([row({})], {others: [{id: "y", pub: true, title: "أخرى", rows: [row({stage: "الرابعة"})]}]})], ["hallex"]);
   const L = E.load({rows: [row({}), row({stage: "الثالثة"}), row({date: "2027-01-05", inv: [{n: "سالم ناصر جابر", e: "a@b.c"}]})]}); assert.equal(L.length, 1); assert.equal(L[0].c, 2); assert.equal(L[0].e, "a@b.c");
   const b = E.brief({all: [{id: "x", pub: true, rows: [row({}), row({date: "2027-01-05", halls: [], inv: []})]}], dept: {halls: []}, tt: {}, rolls: {}, today: "2027-01-01"}); assert.equal(b.days, 1); assert.equal(b.first, "2027-01-05"); });
+test("a missing hall comes with the halls free at that time", () => { const t = {stage: "الأولى", section: "أ", shift: "صباحي", pub: true, cells: [{d: 1, s: 0, c: "رياضيات", t: "هدى كريم", h: "1"}]};
+  const L = E.run({x: {id: "x", rows: [row({halls: [], inv: [{n: "ليلى حسن"}]})]}, dept: {halls: [{n: "1", cap: 40}, {n: "2", cap: 40}], terms: {c1: {"الأولى": ["2026-11-15", ""]}}}, tt: {t}, today: "2027-01-01"}); assert.equal(L.length, 1); assert.match(L[0].ar, /في هذا الوقت: 2$/); });
+test("a short name and the full one are one person, unless their accounts differ", () => { const L = (a, b) => E.load({rows: [row({inv: [a]}), row({date: "2027-01-05", inv: [b]})]}).length;
+  assert.equal(L({n: "سالم ناصر"}, {n: "سالم ناصر جابر", e: "a@b.c"}), 1); assert.equal(L({n: "سالم ناصر", e: "x@b.c"}, {n: "سالم ناصر جابر", e: "a@b.c"}), 2); assert.equal(L({n: "سالم ناصر"}, {n: "سالم كريم"}), 2); });

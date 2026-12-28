@@ -10,15 +10,22 @@
 window.EXCHECK = (() => {
   const C = window.CRD, T = {}, hn = s => C.norm(s).replace(/^قاعه /, ""), over = (a, b) => a.date === b.date && a.from < b.to && b.from < a.to;
   const bare = n => String(n || "").replace(/\s*\(\s*قاعة[^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim(), who = v => C.names(v.n)[0] || C.norm(bare(v.n));
-  const sameP = (a, b) => !!(a.e && a.e === b.e) || who(a) === who(b);
+  const isIn = (a, b) => who(a).includes(" ") && C.isTch({t: bare(a.n)}, "", bare(b.n)), sameP = (a, b) => (a.e && b.e ? a.e === b.e : who(a) === who(b) || isIn(a, b) || isIn(b, a));   // «سالم ناصر» is «سالم ناصر جابر» unless their accounts differ
   const mine = (w, v) => { const h = C.invHall(v.n); return h ? [h] : (w.halls || []).length === 1 ? w.halls : []; };   // the hall this invigilator is known to be in
   const day = d => (new Date(d + "T12:00:00Z").getUTCDay() + 1) % 7;   // 0 = Saturday, as in C.DAYS
   const list = r => Object.values(r.st || {}).filter(s => (s.s || "on") === "on").length;
   T.run = ({x, others = [], dept, tt = {}, rolls = {}, today}) => {
     const out = [], rows = x.rows.filter(w => w.date >= today), add = (k, w, sev, ar, en) => { if (!out.some(o => o.ar === ar && o.date === w.date)) out.push({k, date: w.date, sev, ar, en}); };
     const nm = w => `${w.c} (${[w.stage, w.shift].filter(Boolean).join(" · ")})`, days = w => Math.round((Date.parse(w.date) - Date.parse(today)) / 864e5);
+    // lectures that go on while others sit their exams: a year with exams of its own in this timetable has none
+    const own = new Set(x.rows.filter(w => !w.shift).map(w => w.stage)), ownS = new Set(x.rows.map(w => w.stage + "|" + w.shift)), terms = dept.terms || {};
+    const L = Object.values(tt).filter(t => t.pub && !own.has(t.stage) && !ownS.has(t.stage + "|" + t.shift)).flatMap(t => C.blocks(t.cells || [], (dept.slots || C.dept0.slots)[t.shift]).filter(b => b.tm).map(b => ({...b, T: t})));
+    const on = (t, d) => ["c1", "c2"].map(k => (terms[k] || {})[t.stage]).some(q => q && q[0] && d >= q[0] && (!q[1] || d <= q[1]));
+    const busy = (w, b) => b.d === day(w.date) && b.tm[0] < w.to && w.from < b.tm[1] && on(b.T, w.date);
+    // the department's halls with no lecture and no other exam then
+    const free = w => (dept.halls || []).map(h => h.n).filter(h => !L.some(b => b.h && hn(b.h) === hn(h) && busy(w, b)) && ![x, ...others.filter(o => o.id !== x.id && o.pub)].some(o => o.rows.some(b => b !== w && over(w, b) && (b.halls || []).some(q => hn(q) === hn(h)))));
     rows.forEach(w => { const near = days(w) <= 7 ? 2 : 1;
-      if (!(w.halls || []).length) add("nohall", w, near, `بلا قاعة: ${nm(w)}`, `No hall: ${nm(w)}`);
+      if (!(w.halls || []).length) { const F = free(w); add("nohall", w, near, `بلا قاعة: ${nm(w)}${F.length ? ` · القاعات الخالية في هذا الوقت: ${F.join("، ")}` : ""}`, `No hall: ${nm(w)}${F.length ? ` · halls free then: ${F.join(", ")}` : ""}`); }
       if (!(w.inv || []).length) add("noinv", w, near, `بلا مراقبين: ${nm(w)}`, `No invigilators: ${nm(w)}`);
       else (w.halls || []).filter(h => !w.inv.some(v => { const m = C.invHall(v.n); return !m || hn(m) === hn(h); })).forEach(h => add("noinv", w, near, `قاعة ${h} بلا مراقب: ${nm(w)}`, `Hall ${h} has no invigilator: ${nm(w)}`)); });
     // one sitting = the exams of the same time that share a hall: do their students fit?
@@ -32,11 +39,7 @@ window.EXCHECK = (() => {
       L.forEach((v, p) => L.slice(p + 1).forEach(u => { const p1 = mine(a, v)[0], p2 = mine(a, u)[0]; if (sameP(v, u) && p1 && p2 && hn(p1) !== hn(p2)) add("twohalls", a, 2, `${bare(v.n)} في قاعة ${p1} وقاعة ${p2} في الوقت نفسه: ${nm(a)}`, `${bare(v.n)} is in halls ${p1} and ${p2} at once: ${nm(a)}`); }));
       rows.slice(i + 1).filter(b => over(a, b)).forEach(b => L.forEach(v => (b.inv || []).filter(u => sameP(v, u)).forEach(u => { const p1 = mine(a, v), p2 = mine(b, u); if (p1.length && p2.length ? hn(p1[0]) !== hn(p2[0]) : !(a.halls || []).some(h => (b.halls || []).some(q => hn(q) === hn(h)))) add("twohalls", a, 2, `${bare(v.n)} في امتحانين بقاعتين مختلفتين: ${nm(a)}، ${nm(b)}`, `${bare(v.n)} is in two exams in different halls: ${nm(a)}, ${nm(b)}`); }))); });
     others.filter(o => o.id !== x.id && o.pub).forEach(o => o.rows.forEach(b => rows.filter(a => over(a, b)).forEach(a => { (a.halls || []).filter(h => (b.halls || []).some(q => hn(q) === hn(h))).forEach(h => add("hallex", a, 2, `قاعة ${h} محجوزة أيضاً في «${o.title}»: ${nm(a)}، ${nm(b)}`, `Hall ${h} is also used in “${o.title}”: ${nm(a)}, ${nm(b)}`)); })));
-    // lectures that go on while others sit their exams: a year with exams of its own in this timetable has none
-    const own = new Set(x.rows.filter(w => !w.shift).map(w => w.stage)), ownS = new Set(x.rows.map(w => w.stage + "|" + w.shift)), terms = dept.terms || {};
-    const L = Object.values(tt).filter(t => t.pub && !own.has(t.stage) && !ownS.has(t.stage + "|" + t.shift)).flatMap(t => C.blocks(t.cells || [], (dept.slots || C.dept0.slots)[t.shift]).filter(b => b.tm).map(b => ({...b, T: t})));
-    const on = (t, d) => ["c1", "c2"].map(k => (terms[k] || {})[t.stage]).some(q => q && q[0] && d >= q[0] && (!q[1] || d <= q[1]));
-    rows.forEach(w => L.filter(b => b.d === day(w.date) && b.tm[0] < w.to && w.from < b.tm[1] && on(b.T, w.date)).forEach(b => { const g = C.rname(b.T), at = `${b.tm[0]}–${b.tm[1]}`;
+    rows.forEach(w => L.filter(b => busy(w, b)).forEach(b => { const g = C.rname(b.T), at = `${b.tm[0]}–${b.tm[1]}`;
       if (b.h && (w.halls || []).some(h => hn(h) === hn(b.h))) add("lecture", w, 1, `قاعة ${b.h.replace(/^\s*قاعة\s+/, "")} فيها محاضرة ${b.c} (${g}) ${at}`, `Hall ${b.h} has a lecture: ${b.c} (${C.rname(b.T, 1)}) ${at}`);
       (w.inv || []).filter(v => (v.e && v.e === b.te) || (who(v).includes(" ") && C.isTch(b, v.e, bare(v.n)))).forEach(v => add("lecture", w, 1, `المراقب ${bare(v.n)} لديه محاضرة ${b.c} (${g}) ${at}`, `${bare(v.n)} has a lecture: ${b.c} (${C.rname(b.T, 1)}) ${at}`)); }));
     return out.sort((a, b) => a.date.localeCompare(b.date) || b.sev - a.sev); };
