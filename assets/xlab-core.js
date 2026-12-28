@@ -175,13 +175,13 @@ const G = {
 function run(lab) {
   const KEY = 'mhk-x-' + lab.id;
   const fresh = () => Object.assign({cords: []}, clone(lab.init()));
-  let S = fresh(), R = {}, E = lab.exps[0], rows = {}, pend = null, sel = -1, gi = 0, gsnap = [], HL = [], hlUntil = 0, done = {}, lastDraw = 0, dirty = true, saveT = 0, allOk = false;
+  let S = fresh(), R = {}, E = lab.exps[0], rows = {}, pred = {}, pend = null, sel = -1, gi = 0, gsnap = [], HL = [], hlUntil = 0, done = {}, lastDraw = 0, dirty = true, saveT = 0, allOk = false;
   const pulses = []; let speed = 1;
   const svg = $('xpanel');
   svg.setAttribute('viewBox', `0 0 ${lab.vb[0]} ${lab.vb[1]}`);
   const saved = store.get(KEY, null);
   const qe = new URLSearchParams(location.search).get('e');
-  if (saved) { if (saved.S) S = Object.assign(fresh(), saved.S); rows = saved.rows || {}; done = saved.done || {}; }
+  if (saved) { if (saved.S) S = Object.assign(fresh(), saved.S); rows = saved.rows || {}; pred = saved.pred || {}; done = saved.done || {}; }
   E = lab.exps.find(e => e.id === qe) || lab.exps.find(e => saved && e.id === saved.e) || lab.exps[0];
   if (qe && saved && saved.e !== qe) { S = fresh(); }
 
@@ -195,7 +195,10 @@ function run(lab) {
     say: (t) => { $('xnote2').textContent = tx(t); }
   };
   function allNet() { return nets(S.cords.concat(lab.fixed ? lab.fixed(S, R) : [])); }
-  function save() { clearTimeout(saveT); saveT = setTimeout(() => store.set(KEY, {S, rows, done, e: E.id}), 300); }
+  // one write waits at a time and is never pushed back: a running lab asks to save four times a second, which used to postpone the write for ever
+  const keep = () => { saveT = 0; store.set(KEY, {S, rows, pred, done, e: E.id}); };
+  function save() { if (!saveT) saveT = setTimeout(keep, 300); }
+  addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); keep(); } });
 
   /* -------- static + dynamic layers -------- */
   function renderStatic() {
@@ -258,10 +261,26 @@ function run(lab) {
     rs.forEach((r, i) => { h += `<tr><td>${i + 1}</td>`; cols.forEach((c, k) => { h += `<td>${esc(fmt(r[k][0], c.d))}</td>`; if (c.th) { const [t, m] = cellTh(c, r[k][0], r[k][1]); h += `<td>${esc(t)}</td><td>${m}</td>`; } }); h += '</tr>'; });
     $('xtab').innerHTML = h;
   }
+  /* -------- predict, then measure: the first column that theory can check --------
+     The student writes what they expect before the first reading; the reading then answers them, with the size of the gap and the
+     experiment's own theory note when it is large. Skipping is allowed, and the guess can no longer change once a reading exists. */
+  const pcol = () => (E.cols || []).findIndex(c => c.th && c.u);
+  function predict() {
+    const box = $('xpred'); if (!box) return; const k = pcol(), rs = rows[E.id] || [], p = pred[E.id]; box.hidden = k < 0 || (rs.length > 0 && typeof p !== 'number') || p === 'skip'; if (box.hidden) { box.innerHTML = ''; return; }
+    const c = E.cols[k], nm = `${esc(tx(c.h))}${c.u ? ' (' + esc(c.u) + ')' : ''}`;
+    const hit = rs.find(r => typeof r[k][0] === 'number' && isFinite(r[k][0]));   // a reading taken before the wiring is ready holds no value
+    if (hit) { const v = hit[k][0], d = Math.abs(v) > 1e-9 ? Math.abs(p - v) / Math.abs(v) * 100 : (Math.abs(p) < 1e-9 ? 0 : 100), good = d <= 10;
+      box.innerHTML = `<b>${good ? '🎯' : '🔎'} ${esc(tx(['توقعك والقياس', 'Your prediction and the reading']))}</b><p style="margin:4px 0">${nm}: ${esc(tx(['توقعت', 'you expected']))} <b dir="ltr">${esc(fmt(p, c.d))}</b>${esc(tx(['، وقرأت', ', you read']))} <b dir="ltr">${esc(fmt(v, c.d))}</b>${esc(tx(['، والفرق', ', a gap of']))} <b dir="ltr">${d > 999 ? '&gt;999' : d.toFixed(1)}%</b>.</p><p style="margin:4px 0">${good ? esc(tx(['توقع قريب من القياس.', 'A close prediction.'])) : `${esc(tx(['ما سبب الفرق؟ راجع النظرية:', 'Why the gap? Look at the theory again:']))} ${esc(tx(E.note || ''))}`}</p>`; return; }
+    if (typeof p === 'number') { box.innerHTML = `<b>🔮 ${esc(tx(['توقعك محفوظ', 'Prediction saved']))}</b>: ${nm} = <b dir="ltr">${esc(fmt(p, c.d))}</b>. ${esc(tx(['نفّذ الخطوات وسجّل أول قراءة للمقارنة.', 'Follow the steps and record the first reading to compare.']))}`; return; }
+    box.innerHTML = `<b>🔮 ${esc(tx(['توقّع قبل أن تقيس', 'Predict before you measure']))}</b><p style="margin:4px 0"><label for="xpv">${esc(tx(['كم تتوقع في أول قراءة:', 'What do you expect in the first reading:']))} ${nm}</label></p><div class="ta"><input id="xpv" type="text" inputmode="decimal" dir="ltr" autocomplete="off" style="width:110px;min-height:44px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #888"> <button type="button" class="tbtn" id="xpok">${esc(tx(['تثبيت التوقع', 'Save prediction']))}</button> <button type="button" class="tbtn ghost" id="xpno">${esc(tx(['تخطي', 'Skip']))}</button></div><p class="note" id="xpm" role="status"></p>`;
+    const num = s => { const t = String(s).trim().replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[٫,]/g, '.').replace(/−/g, '-'); return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? +t : NaN; };
+    const ok = () => { const v = num($('xpv').value); if (!isFinite(v)) { $('xpm').textContent = tx(['اكتب رقماً، مثل 12.5', 'Write a number, such as 12.5']); return; } pred[E.id] = v; save(); predict(); };
+    $('xpok').onclick = ok; $('xpv').onkeydown = e => { if (e.key === 'Enter') ok(); }; $('xpno').onclick = () => { pred[E.id] = 'skip'; save(); predict(); };
+  }
   function record() {
     const cols = E.cols || []; if (!cols.length) return;
     const r = cols.map(c => { let v = null, th = null; try { v = c.v(S, R, X); } catch (e) {} try { th = c.th ? c.th(S, R, X) : null; } catch (e) {} return [v, th]; });
-    (rows[E.id] = rows[E.id] || []).push(r); SND.play('rec'); table(); save();
+    (rows[E.id] = rows[E.id] || []).push(r); SND.play('rec'); table(); predict(); save();
     if (window.XLABR) try { window.XLABR.onRecord(rows[E.id].length); } catch (e) {}
   }
   /* -------- experiment info + guide -------- */
@@ -292,7 +311,7 @@ function run(lab) {
     if (!keep) X.reset();
     history.replaceState(null, '', location.pathname + '?e=' + E.id);
     if (window.XLABR) try { window.XLABR.onExp(); } catch (e) {}
-    info(); guide(); table(); changed();
+    info(); guide(); table(); predict(); changed();
   }
   function auto() {
     X.reset(); S.cords = (E.w || []).map(w => w.slice()); if (E.set) Object.assign(S, clone(E.set)); SND.play('plug'); changed();
@@ -367,7 +386,7 @@ function run(lab) {
   $('xzin').onclick = () => { zoom = Math.min(2.4, zoom + 0.2); applyZoom(); };
   $('xzout').onclick = () => { zoom = Math.max(1, zoom - 0.2); applyZoom(); };
   $('xrec').onclick = record;
-  $('xrst').onclick = () => { rows[E.id] = []; table(); save(); if (window.XLABR) window.XLABR.onClear(); };
+  $('xrst').onclick = () => { rows[E.id] = []; delete pred[E.id]; table(); predict(); save(); if (window.XLABR) window.XLABR.onClear(); };
   if ($('xshot')) $('xshot').onclick = () => { if (window.XLABR) { window.XLABR.snap(); SND.play('rec'); } };
   if ($('xrep')) $('xrep').onclick = () => { if (window.XLABR) window.XLABR.dialog(); };
   $('xcsv').onclick = () => {
@@ -390,10 +409,10 @@ function run(lab) {
     if (now > hlUntil && HL.length) { HL = []; dirty = true; }
     requestAnimationFrame(frame);
   }
-  function renderAll() { renderStatic(); $('xexp').innerHTML = lab.exps.map((e, i) => `<option value="${e.id}">${i + 1}. ${esc(tx(e.t))}</option>`).join(''); $('xexp').value = E.id; info(); guide(); table(); changed(); draw(); }
+  function renderAll() { renderStatic(); $('xexp').innerHTML = lab.exps.map((e, i) => `<option value="${e.id}">${i + 1}. ${esc(tx(e.t))}</option>`).join(''); $('xexp').value = E.id; info(); guide(); table(); predict(); changed(); draw(); }
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
   renderAll(); requestAnimationFrame(frame);
-  window.XLAB.cur = {preview, get speed() { return speed; }, set speed(v) { speed = Math.max(1, v | 0); },get S() { return S; }, set S(v) { S = v; changed(); }, get R() { return R; }, get E() { return E; }, selectExp, auto, gNext, gPrev, record, get rows() { return rows; }, get gi() { return gi; }, steps, X, lab, J, checklist: () => { checklist(); return [...document.querySelectorAll('#xchk li')].map(l => l.className === 'ok'); }};
+  window.XLAB.cur = {preview, get speed() { return speed; }, set speed(v) { speed = Math.max(1, v | 0); },get S() { return S; }, set S(v) { S = v; changed(); }, get R() { return R; }, get E() { return E; }, selectExp, auto, gNext, gPrev, record, get rows() { return rows; }, get pred() { return pred; }, get gi() { return gi; }, steps, X, lab, J, checklist: () => { checklist(); return [...document.querySelectorAll('#xchk li')].map(l => l.className === 'ok'); }};
 }
 
 window.XLAB = {run, UI, SND, G, nets, tx, bi, esc, clamp, fmt, store, J};

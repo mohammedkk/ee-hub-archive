@@ -9,7 +9,7 @@
   const T = o => o ? bi(esc(o.ar || o.en || ""), esc(o.en || o.ar || "")) : "";
   const days = d => d ? Math.ceil((new Date(d + "T23:59:59+03:00") - Date.now()) / 864e5) : null;
   const fmt = d => { try { return new Date(d + "T12:00:00").toLocaleDateString(en() ? "en-GB" : "ar-IQ", {day: "numeric", month: "long", year: "numeric"}); } catch (e) { return d; } };
-  const ST = {open: ["🟢 مفتوح للتقديم", "🟢 Open", "#16a34a"], running: ["🔵 جارٍ (التقديم مغلق)", "🔵 Running (entries closed)", "#2563eb"],
+  const ST = {open: ["🟢 مفتوح للتقديم", "🟢 Open", "#14713a"], running: ["🔵 جارٍ (التقديم مغلق)", "🔵 Running (entries closed)", "#2563eb"],
     check: ["🟡 راجع موعد الدورة القادمة", "🟡 Check the next round", "#b7791f"], soon: ["🟣 يُعلن قريباً", "🟣 Coming soon", "#7c3aed"], closed: ["⚪ مغلق", "⚪ Closed", "#6b7280"]};
   const load = () => fetch("/assets/challenges.json", {cache: "no-cache"}).then(r => r.json());
 
