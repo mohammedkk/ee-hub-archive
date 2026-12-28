@@ -15,7 +15,8 @@ const DAY = 864e5, MIN = 3, KEEP = {}, num = s => s.replace(/[٠-٩]/g, d => "٠
 // the text a person sees in a cell: one language, the chosen option of a list, what is typed in a box
 function text(c) {
   if (!c) return ""; const s = c.querySelector("select"), i = c.querySelector("input"); if (s) return (s.selectedOptions[0] || {}).textContent || ""; if (i) return i.type === "checkbox" || i.type === "radio" ? (c.textContent.trim() ? plain(c) : i.checked ? tx("نعم", "Yes") : tx("لا", "No")) : i.value; return plain(c); }
-function plain(c) { if (!c.querySelector("[lang],svg,style,br,small,button")) return c.textContent.trim(); const d = c.cloneNode(true); d.querySelectorAll(`[lang="${en() ? "ar" : "en"}"],svg,style,button`).forEach(x => x.remove()); d.querySelectorAll("br,small,div").forEach(x => x.before("\n")); return d.textContent.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); }
+const plain = c => plain0(c).replace(/[\u2066-\u2069]/g, "");   // without the invisible marks sitenav.js puts round values
+function plain0(c) { if (!c.querySelector("[lang],svg,style,br,small,button")) return c.textContent.trim(); const d = c.cloneNode(true); d.querySelectorAll(`[lang="${en() ? "ar" : "en"}"],svg,style,button`).forEach(x => x.remove()); d.querySelectorAll("br,small,div").forEach(x => x.before("\n")); return d.textContent.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); }
 const first = s => s.split("\n")[0].trim();
 // a moment: a written date, «منذ 3 ساعات», «متصل الآن»; null = not a date, 0 = says there is none
 function moment(s) { const t = num(first(s)); if (!t || /^[—-]$/.test(t)) return undefined; if (/لم يدخل|لم يتصل|never/i.test(t)) return 0; if (/متصل|online/i.test(t)) return Date.now();
