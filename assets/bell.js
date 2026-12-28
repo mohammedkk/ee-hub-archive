@@ -395,7 +395,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     return r;
   };
   window.MHKJoin = {judge: joinJudge, label: classLabel};
-  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
+  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], srs: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
   /* ---------- seen once, gone ----------
      Whatever the open panel showed is seen: the count goes to zero, and when the panel is closed the item does not come back, on this device
      or on the person's other devices (users/{uid}/bell/seen in the site project, short keys only). A newer message, request or mark
@@ -427,7 +427,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -620,7 +620,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // a coming lab lecture with a preparation task in the simulators (exam/attendance.js), until this student finishes it
     const prepOf = async docs => { const PQ = "mhk-ppc:" + eu.uid, sig = docs.map(x => x.ref.parent.parent.id + x.data().status).sort().join(","), pc = ls.get(PQ, null);
       const show = L => { SRC.prp = L.map(i => ({...i, nw: !ls.get("mhk-prp:" + i.key, 0)})); merge("prp"); };
-      if (pc && pc.sig === sig && Date.now() - pc.t < 20 * 60e3 && !/^\/exam\/(attendance|booking)/.test(location.pathname)) return show(pc.L);
+      if (pc && pc.sig === sig && Date.now() - pc.t < 20 * 60e3 && !/^\/exam\/(attendance|booking|tasks)/.test(location.pathname)) return show(pc.L);
       const d = new Date(), now = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), out = [];
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, q = await c.collection("lectures").where("status", "==", "plan").get();
         for (const x of q.docs) { const L = x.data(), t = (L.exps || []).filter(e => (e.lab === "fund" && +e.i <= 15) || (e.lab === "dig" && +e.i <= 27)); if (!t.length || L.date < now) continue;
@@ -632,6 +632,11 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           const b = await c.collection("rounds").doc(x.id).collection("by").doc(eu.uid).get(), v = b.exists ? b.data() : null, at = v && r.slots[v.k] ? t0(r.slots[v.k].s) : 0; if (v && (at < n0 || at > n0 + 864e5)) continue;
           const key = (v ? "bd:" : "bk:") + x.id, w = at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(at)) : "";
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: v ? n0 : t0(r.at), em: v ? "⏰" : "🗓️", title: v ? (en() ? `Your lab booking: board ${v.b}` : `موعد حجزك في المختبر: اللوحة ${v.b}`) : (en() ? "Lab board booking is open" : "فُتح حجز لوحات المختبر"), body: [r.title, w].filter(Boolean).join(" · "), url: "/exam/booking.html"}); } } catch (e) {} }));
+      // an assignment not handed in yet and an unanswered course survey (exam/tasks.js)
+      await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, [T, V] = await Promise.all([c.collection("tasks").where("open", "==", true).get(), c.collection("svy").where("open", "==", true).get()]);
+        for (const x of T.docs) { const t = x.data(), due = t0(t.due); if (due < Date.now() || (await x.ref.collection("sub").doc(eu.uid).get()).exists) continue; const soon = due - Date.now() < 864e5, key = (soon ? "hwd:" : "hw:") + x.id;   // told when posted, and again on the last day
+          out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: soon ? due - 864e5 : t0(t.at), em: soon ? "⏰" : "📝", title: soon ? (en() ? `Due within a day: ${t.title}` : `موعد التسليم خلال يوم: ${t.title}`) : (en() ? `New assignment: ${t.title}` : `واجب جديد: ${t.title}`), body: new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(due)), url: "/exam/tasks.html"}); }
+        for (const x of V.docs) { if ((await x.ref.collection("done").doc(eu.uid).get()).exists) continue; const key = "sv:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(x.data().at), em: "📊", title: en() ? "Your opinion of the course, without a name" : "رأيك في المادة دون اسم", body: x.data().title, url: "/exam/tasks.html"}); } } catch (e) {} }));
       // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
         for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
@@ -985,9 +990,12 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     offBar();
     auth.onAuthStateChanged(async u => {
       if (!u && was) wipeKept(); was = !!u;
-      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
+      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.srs = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
       if (!u) { placeBell(); waitCard(); return; }
       const em = low(u.email); if (firebase.firestore) loadSeen(u);
+      // self-test questions whose review day has come (assets/review.js): from this device's copy, no read, one item a day
+      { const d = Math.floor((Date.now() + 108e5) / 864e5), n = Object.values(ls.get("mhk-srs:" + u.uid, {}).m || {}).filter(e => e[1] <= d).length;
+        if (n) { SRC.srs = [{key: "srs:" + d, nw: true, at: d * 864e5 - 108e5, em: "🔁", title: en() ? `Questions to review today: ${n}` : `أسئلة موعد مراجعتها اليوم: ${n}`, body: en() ? "From the self-test questions you missed." : "من أسئلة «اختبر نفسك» التي أخطأت فيها.", url: "/quiz.html#review"}]; merge("srs"); } }
       // the sign-up and verification video, once per account on this device: for an account made in the last 7 days,
       // or one that is not yet a verified student or teacher (no role card kept on this device)
       try { const gk = "mhk-guide:" + u.uid, made = u.metadata && u.metadata.creationTime ? Date.parse(u.metadata.creationTime) : 0;

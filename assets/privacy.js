@@ -12,7 +12,7 @@
     const d = firebase.app().firestore(), em = low(u.email), me = d.collection("users").doc(u.uid); let x = null, xu = null;
     try { const a = firebase.app("exam"); xu = a.auth().currentUser; x = a.firestore(); } catch (e) {}
     const one = r => r.get().then(s => s.exists ? [[s.id, s.data()]] : []), many = q => q.get().then(s => s.docs.map(k => [k.id, k.data()]));
-    const parts = [["الحساب في البوابة", () => one(me)], ["تقدّمي في المختبرات", () => many(me.collection("progress"))], ["ملاحظاتي", () => many(me.collection("notes"))], ["وقت استخدام المحاكيات", () => many(me.collection("usage"))],
+    const parts = [["الحساب في البوابة", () => one(me)], ["تقدّمي في المختبرات", () => many(me.collection("progress"))], ["ملاحظاتي", () => many(me.collection("notes"))], ["وقت استخدام المحاكيات", () => many(me.collection("usage"))], ["قائمة المراجعة الذكية", () => many(me.collection("review"))],
       ["توثيق الهاتف", () => one(d.collection("phones").doc(u.uid))], ["الرصيد", () => one(d.collection("credits").doc(em))]];
     if (x && xu) parts.push(["الملف الشخصي", () => one(x.collection("profiles").doc(xu.uid))], ["الرقم الجامعي", () => one(x.collection("profilePrivate").doc(xu.uid))], ["سجل التوثيق", () => one(x.collection("approved").doc(em))],
       ["درجات الامتحانات", () => many(x.collection("examResults").doc(xu.uid).collection("r"))], ["درجات الاختبارات الورقية", () => many(x.collection("paperMarks").doc(em).collection("r"))]);

@@ -21,6 +21,7 @@ const MENU = [
     ["/curriculum.html", "المناهج", "Curricula"],
     ["/quiz.html", "الاختبارات", "Quizzes"],
     ["/exam/me.html", "امتحانات المختبر", "Lab exams"],
+    ["/exam/tasks.html", "الواجبات واستبيان المادة", "Assignments and course survey"],
     ["/exam/attendance.html", "سجل حضور المختبر", "Lab attendance"],
     ["/exam/devices.html", "سجل أجهزة المختبر", "Lab equipment"],
     ["/exam/safety.html", "اختبار السلامة المختبرية", "Lab safety test"],
@@ -543,7 +544,7 @@ if (typeof document !== "undefined") {
   addEventListener("hashchange",mountSupport);
   updates(); presence();
   // the owner's preview goes on over pages that do not load it themselves (the hub)
-  try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=cb1841e9"; document.head.appendChild(s); } } catch (e) {}
+  try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=253cc484"; document.head.appendChild(s); } } catch (e) {}
 }
 // screen readers and the keyboard: a field takes the name of the label beside it; a box that scrolls sideways can be reached with Tab
 if (typeof document !== "undefined") { let n = 0; const name = root => {

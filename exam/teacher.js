@@ -1347,7 +1347,7 @@ function drawRows(list, weight) {
   const lkv = T.sess.cfg && T.sess.cfg.lk || 0; let nt = $("s-lk"); if (!nt) { nt = document.createElement("p"); nt.id = "s-lk"; nt.className = "msg"; $("s-rows").closest(".tblw").before(nt); } nt.innerHTML = T.sess.mode === "on" ? GUARD.teacher.note(list, lkv) : ""; nt.hidden = !nt.innerHTML;
   const seats = {}; list.forEach(r => { if (r.board) seats[r.board] = (seats[r.board] || 0) + 1; });
   const seat = r => !r.board ? "" : `<br><span class="tag${seats[r.board] > 1 ? " bad" : ""}">📍 ${bi("لوحة", "Board")} ${esc(r.board)}${seats[r.board] > 1 ? " · " + bi("مكررة", "repeated") : ""}</span>`;
-  const more = r => { const s = T.sess; if (s.mode !== "on") return ""; const cap = s.newRules ? 30 : 5, x = r.extra || 0;
+  const more = r => { const s = T.sess; if (s.mode !== "on") return ""; const cap = (s.newRules ? 30 : 5) + (s.xt ? s.xt(r.uid) : 0), x = r.extra || 0;
     return (x ? `<br><small>⏱️ +${x} ${bi("د", "min")}</small>` : "") + (s.cfg && s.cfg.status === "running" && r.ids && !r.done && x + 5 <= cap ? `<br><button class="btn ghost" type="button" data-more="${esc(r.uid)}" style="min-height:34px;padding:3px 10px;margin-top:4px">⏱️ ${bi("تمديد 5 دقائق", "+5 min")}</button>` : ""); };
   $("s-rows").innerHTML = list.map((r, i) => `<tr data-u="${esc(r.uid || "")}"><td>${i + 1}</td><td><b>${esc(r.name)}</b>${seat(r)}${T.sess.mode === "on" ? GUARD.teacher.tags(r, list, lkv) : ""}</td><td>${esc(r.stage)}</td><td>${st(r)}${more(r)}</td><td>${r.answered}/${r.n || "—"}</td><td>${r.exits ? `<span class="tag ${r.exits > 0 ? "bad" : ""}">${esc(r.exits)}</span>` : 0}${T.sess.mode === "on" ? GUARD.teacher.logBtn(r) : ""}</td><td>${r.score != null ? esc(r.score) + "/" + esc(r.total) : "—"}${r.nP != null ? `<br><small>${bi("ع", "P")} ${r.sP}/${r.nP} · ${bi("ن", "T")} ${r.sT}/${r.nT}</small>` : ""}${seeBtn(r)}</td><td>${markCell(r)}</td><td>${pracCell(r)}</td></tr>`).join("")
     || `<tr><td colspan="9">${bi("لم يدخل أي طالب بعد.", "No students yet.")}</td></tr>`;
@@ -1544,9 +1544,16 @@ function openOnline(sid) {
     T.sess.cfg = ex; syncGroup();
     if (!admInit) { admInit = true;   // off until the teacher ticks it; an exam that already has an admission code keeps it on every device
       if (ex.status !== "ended") admRef.get().then(a => { if (a.exists && T.sess === sess) { sess.admit = a.data().code; head(); } }).catch(() => {}); }
-    head(); ctlOnline(ref, ex); regrade();
+    head(); ctlOnline(ref, ex); regrade(); extraTime();
   }));
-  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); regrade(); }));
+  // extra time set beforehand for chosen students of the section (classes/{cid}/meta/extra, exam/section.js): given once, as each of them joins
+  let XT = null, xtAsked = false; const xtDone = new Set();
+  const extraTime = () => { if (!ex || !ex.classId || ex.status === "ended") return;
+    if (!xtAsked) { xtAsked = true; T.db.collection("classes").doc(ex.classId).collection("meta").doc("extra").get().then(d => { XT = (d.data() || {}).m || {}; extraTime(); }).catch(() => {}); }
+    if (XT) sess.xt = u => X.extraMin(ex.dur, XT[u]);
+    if (XT) atts.forEach(a => { const m = X.extraMin(ex.dur, XT[a.uid]); if (!m || a.done || a.extra != null || xtDone.has(a.uid)) return; xtDone.add(a.uid);
+      ref.collection("att").doc(a.uid).update({extra: m}).catch(() => xtDone.delete(a.uid)); }); };
+  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); regrade(); extraTime(); }));
   const t = setInterval(() => {
     if (!ex || T.sess.code !== sid) return clearInterval(t);
     rotate();
