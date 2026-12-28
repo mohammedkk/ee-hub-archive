@@ -184,6 +184,108 @@
 0,
 "إضافة فرع على التوازي تقلل المقاومة المكافئة، فيزداد التيار المسحوب من المصدر.",
 "A parallel branch lowers the equivalent resistance, so the supply delivers more current."
+],
+[
+"مصباح مكتوب عليه 220 V و100 W. مقاومته وهو يعمل نحو:",
+"A lamp is marked 220 V, 100 W. Its resistance while lit is about:",
+[
+"484 Ω",
+"2.2 Ω",
+"22 Ω",
+"220 Ω"
+],
+0,
+"R = V²/P = 48400/100. وهو بارد تكون مقاومته أقل بكثير.",
+"R = V²/P = 48400/100. Cold, its resistance is much lower."
+],
+[
+"مقاومتان 2 kΩ و3 kΩ على التوالي مع 10 V. الجهد على 3 kΩ:",
+"2 kΩ and 3 kΩ are in series across 10 V. The voltage on the 3 kΩ is:",
+[
+"6 V",
+"4 V",
+"5 V",
+"3.3 V"
+],
+0,
+"10 × 3/(2 + 3) = 6 V.",
+"10 × 3/(2 + 3) = 6 V."
+],
+[
+"لماذا لا تُقاس المقاومة بالأوميتر والدائرة مغذاة؟",
+"Why not measure resistance with an ohmmeter while the circuit is powered?",
+[
+[
+"لأن جهد الدائرة يفسد القراءة وقد يتلف الجهاز",
+"The circuit's voltage spoils the reading and may damage the meter"
+],
+[
+"لأن المقاومة تختفي",
+"The resistance disappears"
+],
+[
+"لأن القراءة أبطأ فقط",
+"It is only slower"
+],
+[
+"لا مانع من ذلك",
+"There is no problem"
+]
+],
+0,
+"الأوميتر يمرر تياره الخاص ويحسب المقاومة منه. افصل المصدر وارفع أحد طرفي المقاومة.",
+"An ohmmeter supplies its own current and works from it. Disconnect the supply and lift one end of the resistor."
+],
+[
+"مكثفان 10 µF و10 µF على التوالي. السعة المكافئة:",
+"Two 10 µF capacitors in series give:",
+[
+"5 µF",
+"20 µF",
+"10 µF",
+"100 µF"
+],
+0,
+"المكثفات على التوالي تُحسب كالمقاومات على التوازي.",
+"Capacitors in series combine like resistors in parallel."
+],
+[
+"القيمة الفعالة (RMS) لجيبية قمتها 311 V نحو:",
+"The RMS value of a sine with a 311 V peak is about:",
+[
+"220 V",
+"311 V",
+"155 V",
+"440 V"
+],
+0,
+"311 ÷ √2 ≈ 220.",
+"311 ÷ √2 ≈ 220."
+],
+[
+"قانون كيرشوف للتيار (KCL) ينص على:",
+"Kirchhoff's current law (KCL) states that:",
+[
+[
+"مجموع التيارات الداخلة إلى العقدة يساوي الخارجة منها",
+"Current into a node equals current out of it"
+],
+[
+"مجموع الجهود في حلقة صفر",
+"Voltages round a loop sum to zero"
+],
+[
+"التيار يتناسب مع الجهد",
+"Current is proportional to voltage"
+],
+[
+"القدرة ثابتة في كل عنصر",
+"Every element has equal power"
+]
+],
+0,
+"مجموع الجهود في الحلقة هو قانون KVL.",
+"The loop-voltage rule is KVL."
 ]
 ],
 "py": [
@@ -328,6 +430,111 @@
 1,
 "نضع الكود المحتمل للخطأ داخل try، ونعالج الخطأ في except.",
 "Put risky code in try and handle the error in except."
+],
+[
+"ماذا يطبع print(\"3\" + \"4\")؟",
+"What does print(\"3\" + \"4\") output?",
+[
+"34",
+"7",
+[
+"خطأ",
+"An error"
+],
+"\"7\""
+],
+0,
+"العامل + مع النصوص يلصقها. للجمع الحسابي حوّلها بـ int().",
+"With strings, + joins them. Convert with int() to add numbers."
+],
+[
+"ماذا تعطي len([5, [6, 7], 8])؟",
+"What does len([5, [6, 7], 8]) return?",
+[
+"3",
+"4",
+"2",
+"26"
+],
+0,
+"القائمة الداخلية تُحسب عنصراً واحداً.",
+"The inner list counts as one element."
+],
+[
+"كيف تضيف عنصراً إلى آخر قائمة a؟",
+"How do you add an item to the end of a list a?",
+[
+"a.append(x)",
+"a.add(x)",
+"a.push(x)",
+"a + x"
+],
+0,
+"add للمجموعات (set)، وpush ليست في بايثون.",
+"add belongs to sets, and Python has no push."
+],
+[
+"الفهرس a[-1] يعطي:",
+"a[-1] gives:",
+[
+[
+"آخر عنصر",
+"The last item"
+],
+[
+"أول عنصر",
+"The first item"
+],
+[
+"خطأ دائماً",
+"Always an error"
+],
+[
+"القائمة معكوسة",
+"The list reversed"
+]
+],
+0,
+"الفهارس السالبة تُعدّ من النهاية.",
+"Negative indexes count from the end."
+],
+[
+"من القاموس d، كيف تقرأ مفتاحاً قد يكون غير موجود دون خطأ؟",
+"How do you read a key that may be missing from a dictionary d without an error?",
+[
+"d.get(\"k\")",
+"d[\"k\"]",
+"d.k",
+"d(\"k\")"
+],
+0,
+"الدالة get تعيد None أو القيمة البديلة التي تحددها، أما d[\"k\"] فيعطي KeyError.",
+"get returns None or a default you choose; d[\"k\"] raises KeyError."
+],
+[
+"لماذا تُكتب الملفات داخل with open(...) as f؟",
+"Why open files with \"with open(...) as f\"?",
+[
+[
+"ليُغلق الملف تلقائياً حتى عند حدوث خطأ",
+"The file closes by itself, even after an error"
+],
+[
+"ليُقرأ أسرع",
+"It reads faster"
+],
+[
+"ليُشفَّر الملف",
+"It encrypts the file"
+],
+[
+"لأن open لا تعمل بدونها",
+"open fails without it"
+]
+],
+0,
+"الملف المفتوح دون إغلاق قد يفقد آخر ما كُتب فيه.",
+"A file left open may lose the last data written to it."
 ]
 ],
 "logic": [
@@ -494,6 +701,134 @@
 0,
 "عندما يكون المدخلان متساويين يصبح المخرج (A·A)̅ = A̅.",
 "With both inputs equal, the output is (A·A)̅ = A̅."
+],
+[
+"خرج بوابة NOR بمدخلين يساوي 1 فقط عندما:",
+"A two-input NOR gate outputs 1 only when:",
+[
+[
+"كلا المدخلين 0",
+"Both inputs are 0"
+],
+[
+"كلا المدخلين 1",
+"Both inputs are 1"
+],
+[
+"أحد المدخلين 1",
+"One input is 1"
+],
+[
+"دائماً",
+"Always"
+]
+],
+0,
+"NOR هي عكس OR، وOR تعطي 0 فقط عندما تكون كل المداخل 0.",
+"NOR is the inverse of OR, and OR gives 0 only when every input is 0."
+],
+[
+"العدد الثنائي 1011 يساوي بالعشري:",
+"Binary 1011 in decimal is:",
+[
+"11",
+"13",
+"9",
+"22"
+],
+0,
+"8 + 0 + 2 + 1 = 11.",
+"8 + 0 + 2 + 1 = 11."
+],
+[
+"A + A̅ يساوي:",
+"A + A̅ equals:",
+[
+"1",
+"0",
+"A",
+"A̅"
+],
+0,
+"أحد الحدين يساوي 1 دائماً.",
+"One of the two terms is always 1."
+],
+[
+"A · A̅ يساوي:",
+"A · A̅ equals:",
+[
+"0",
+"1",
+"A",
+"A̅"
+],
+0,
+"لا يمكن أن يكون A ومتممه 1 في الوقت نفسه.",
+"A and its complement can never both be 1."
+],
+[
+"كم بوابة NAND تكفي لبناء بوابة AND؟",
+"How many NAND gates make an AND gate?",
+[
+"2",
+"1",
+"3",
+"4"
+],
+0,
+"NAND ثم NAND ثانية موصولة كعاكس.",
+"One NAND, then a second one wired as an inverter."
+],
+[
+"كم بوابة NAND بمدخلين تلزم لبناء XOR بأقل عدد؟",
+"What is the least number of two-input NAND gates that makes an XOR?",
+[
+"4",
+"2",
+"3",
+"6"
+],
+0,
+"الدائرة المعروفة لـ XOR تستعمل أربع بوابات NAND، أي شريحة 7400 واحدة.",
+"The standard XOR circuit uses four NAND gates, exactly one 7400 chip."
+],
+[
+"ما مغذيات شريحة 7400 ذات 14 طرفاً؟",
+"Which pins power the 14-pin 7400 chip?",
+[
+[
+"14 = VCC و7 = GND",
+"14 = VCC and 7 = GND"
+],
+[
+"1 = VCC و14 = GND",
+"1 = VCC and 14 = GND"
+],
+[
+"7 = VCC و14 = GND",
+"7 = VCC and 14 = GND"
+],
+[
+"8 = VCC و1 = GND",
+"8 = VCC and 1 = GND"
+]
+],
+0,
+"عكس القطبين يتلف الشريحة، لذلك يُفحص التوصيل قبل تشغيل المصدر.",
+"Reversing them destroys the chip, so check the wiring before switching on."
+],
+[
+"A + A̅·B يُبسَّط إلى:",
+"A + A̅·B simplifies to:",
+[
+"A + B",
+"A·B",
+"A",
+"B"
+],
+0,
+"A + A̅B = (A + A̅)(A + B) = A + B.",
+"A + A̅B = (A + A̅)(A + B) = A + B."
 ]
 ],
 "dig": [
@@ -705,6 +1040,107 @@
 0,
 "SOP تجمع حدود الضرب (minterms) للصفوف التي مخرجها 1، وPOS تُبنى من صفوف الـ 0.",
 "SOP sums the minterms of rows with output 1; POS uses the 0 rows."
+],
+[
+"خرج المقارن الرقمي (comparator) يخبرك:",
+"A digital comparator tells you:",
+[
+[
+"هل A أكبر من B أو يساويه أو أصغر منه",
+"Whether A is greater than, equal to or less than B"
+],
+[
+"مجموع A وB",
+"The sum of A and B"
+],
+[
+"متمم A",
+"The complement of A"
+],
+[
+"عدد الآحاد",
+"The number of 1s"
+]
+],
+0,
+"شريحة 7485 تقارن عددين كل منهما 4 بتات.",
+"The 7485 chip compares two 4-bit numbers."
+],
+[
+"فك التشفير 3 إلى 8 (decoder) له كم خرج فعّال في كل مرة؟",
+"How many outputs of a 3-to-8 decoder are active at a time?",
+[
+"1",
+"3",
+"8",
+"4"
+],
+0,
+"كل تركيبة دخل تختار خرجاً واحداً.",
+"Each input combination selects one output."
+],
+[
+"الفرق بين الدائرة التوافقية والتتابعية:",
+"How do combinational and sequential circuits differ?",
+[
+[
+"التتابعية لها ذاكرة",
+"Sequential circuits have memory"
+],
+[
+"التوافقية تحتاج ساعة دائماً",
+"Combinational ones always need a clock"
+],
+[
+"التتابعية بلا مداخل",
+"Sequential ones have no inputs"
+],
+[
+"لا فرق",
+"There is no difference"
+]
+],
+0,
+"خرج التوافقية يعتمد على الدخل الحالي وحده.",
+"A combinational output depends on the present inputs alone."
+],
+[
+"قلاب JK عندما J = K = 1 ومع كل نبضة ساعة:",
+"A JK flip-flop with J = K = 1, at each clock pulse:",
+[
+[
+"ينعكس خرجه",
+"Toggles"
+],
+[
+"يبقى كما هو",
+"Holds"
+],
+[
+"يصبح 0",
+"Resets to 0"
+],
+[
+"يصبح 1",
+"Sets to 1"
+]
+],
+0,
+"هذه الحالة تُستعمل لبناء العدادات.",
+"This mode is used to build counters."
+],
+[
+"عداد من 4 قلابات يعدّ كم حالة كحد أقصى؟",
+"A counter of 4 flip-flops has at most how many states?",
+[
+"16",
+"4",
+"8",
+"15"
+],
+0,
+"2⁴ = 16 حالة، من 0 إلى 15.",
+"2⁴ = 16 states, from 0 to 15."
 ]
 ],
 "elec2": [
@@ -885,6 +1321,132 @@
 1,
 "يُشحن متسعان بالتتابع فيصل الخرج إلى ضعف القيمة العظمى للمدخل تقريباً.",
 "Two capacitors charge in turn, giving about twice the input peak."
+],
+[
+"منحنى الحمل (load line) لترانزستور يقطع محور الجهد عند:",
+"A transistor's DC load line meets the voltage axis at:",
+[
+"VCC",
+"VBE",
+"VCC/2",
+"0.7 V"
+],
+0,
+"هناك التيار صفر فيظهر كل جهد المصدر على VCE.",
+"There the current is zero, so the whole supply appears as VCE."
+],
+[
+"لماذا توضع نقطة التشغيل Q قرب منتصف خط الحمل؟",
+"Why place the Q-point near the middle of the load line?",
+[
+[
+"لأكبر تأرجح للإشارة دون قص",
+"For the largest swing without clipping"
+],
+[
+"لأقل تيار",
+"For the lowest current"
+],
+[
+"لزيادة β",
+"To raise β"
+],
+[
+"ليبقى الترانزستور مطفأً",
+"To keep the transistor off"
+]
+],
+0,
+"قربها من القطع أو الإشباع يقص أحد نصفي الموجة مبكراً.",
+"Close to cut-off or saturation, one half of the wave clips early."
+],
+[
+"في انحياز مقسم الجهد، ما فائدة مقاومة الباعث RE؟",
+"In voltage-divider bias, what does the emitter resistor RE do?",
+[
+[
+"تثبّت نقطة التشغيل مع تغير الحرارة وβ",
+"Holds the Q-point against heat and β changes"
+],
+[
+"تزيد كسب الجهد",
+"Raises voltage gain"
+],
+[
+"تعزل المصدر",
+"Isolates the supply"
+],
+[
+"تعكس الطور",
+"Inverts the phase"
+]
+],
+0,
+"زيادة التيار ترفع جهد الباعث فيقل VBE ويعود التيار.",
+"More current raises the emitter voltage, which lowers VBE and pulls the current back."
+],
+[
+"رفع مكثف الباعث CE من مكبر الباعث المشترك يؤدي إلى:",
+"Removing the emitter bypass capacitor CE from a common-emitter amplifier:",
+[
+[
+"انخفاض كسب الجهد",
+"Lowers the voltage gain"
+],
+[
+"ارتفاع كسب الجهد",
+"Raises the voltage gain"
+],
+[
+"توقف المكبر تماماً",
+"Stops the amplifier"
+],
+[
+"عكس الطور مرتين",
+"Inverts twice"
+]
+],
+0,
+"تظهر RE أمام الإشارة فتعمل تغذية عكسية سالبة.",
+"RE is now seen by the signal and gives negative feedback."
+],
+[
+"β = 100 وتيار القاعدة 20 µA. تيار المجمع في المنطقة الفعالة:",
+"With β = 100 and a 20 µA base current, the active-region collector current is:",
+[
+"2 mA",
+"0.2 mA",
+"20 mA",
+"5 mA"
+],
+0,
+"IC = β·IB = 100 × 20 µA.",
+"IC = β·IB = 100 × 20 µA."
+],
+[
+"زيادة مكثف التنعيم بعد المقوّم تؤدي إلى:",
+"A larger smoothing capacitor after a rectifier:",
+[
+[
+"تموّج أقل",
+"Reduces the ripple"
+],
+[
+"تموّج أكبر",
+"Increases the ripple"
+],
+[
+"تردد أعلى",
+"Raises the frequency"
+],
+[
+"جهد قمة أعلى من المصدر",
+"Lifts the peak above the supply"
+]
+],
+0,
+"التموّج يتناسب عكسياً مع السعة، لكن تيار الدايودات النبضي يزداد.",
+"Ripple varies inversely with capacitance, though the diodes' current pulses grow."
 ]
 ],
 "ctrl": [
@@ -1076,6 +1638,139 @@
 0,
 "step للخطوة، bode للاستجابة الترددية، rlocus للمحل الهندسي، nyquist لمخطط نايكويست.",
 "step for the step response; bode, rlocus and nyquist for the others."
+],
+[
+"نظام G(s) = 10/(2s + 1). ثابت زمنه وكسبه الساكن:",
+"For G(s) = 10/(2s + 1), the time constant and DC gain are:",
+[
+[
+"2 s و10",
+"2 s and 10"
+],
+[
+"10 s و2",
+"10 s and 2"
+],
+[
+"0.5 s و10",
+"0.5 s and 10"
+],
+[
+"1 s و5",
+"1 s and 5"
+]
+],
+0,
+"الصيغة القياسية K/(τs + 1).",
+"The standard form is K/(τs + 1)."
+],
+[
+"بعد 4 ثوابت زمنية تصل استجابة الرتبة الأولى إلى نحو:",
+"After four time constants a first-order response reaches about:",
+[
+"98%",
+"63%",
+"90%",
+"50%"
+],
+0,
+"1 − e⁻⁴ ≈ 0.98، وهو معيار الاستقرار 2%.",
+"1 − e⁻⁴ ≈ 0.98, the 2% settling criterion."
+],
+[
+"تقليل نسبة التخميد ζ في نظام رتبة ثانية:",
+"Lowering the damping ratio ζ of a second-order system:",
+[
+[
+"يزيد التجاوز",
+"Increases the overshoot"
+],
+[
+"يلغي التجاوز",
+"Removes the overshoot"
+],
+[
+"يغيّر الكسب الساكن",
+"Changes the DC gain"
+],
+[
+"لا يؤثر",
+"Has no effect"
+]
+],
+0,
+"عند ζ = 1 يختفي التجاوز، وعند ζ = 0 يتذبذب النظام باستمرار.",
+"At ζ = 1 the overshoot is gone; at ζ = 0 the system oscillates forever."
+],
+[
+"ما وظيفة الحد التفاضلي D في متحكم PID؟",
+"What does the D term of a PID controller do?",
+[
+[
+"يقلل التجاوز بالاستجابة لسرعة تغير الخطأ",
+"Reduces overshoot by acting on the error's rate of change"
+],
+[
+"يلغي الخطأ المستقر",
+"Removes steady-state error"
+],
+[
+"يخفض الضوضاء",
+"Lowers noise"
+],
+[
+"يزيد زمن التأخير",
+"Adds delay"
+]
+],
+0,
+"لكنه يكبّر ضوضاء القياس، لذلك يُضاف له مرشح.",
+"It amplifies measurement noise, so it is usually filtered."
+],
+[
+"الخطأ المستقر لنظام من النوع 1 مع دخل درجة (step):",
+"A type 1 system's steady-state error to a step input is:",
+[
+[
+"صفر",
+"Zero"
+],
+[
+"لا نهائي",
+"Infinite"
+],
+"1/(1 + Kp)",
+"1/Kv"
+],
+0,
+"المكامل في المسار الأمامي يلغي خطأ الدرجة، و1/Kv هو خطأ دخل المنحدر.",
+"The integrator in the forward path removes it; 1/Kv is the ramp error."
+],
+[
+"التغذية العكسية السالبة ذات الحلقة G وH دالتها المغلقة:",
+"Negative feedback with G and H has the closed-loop function:",
+[
+"G/(1 + GH)",
+"G/(1 − GH)",
+"GH",
+"1 + GH"
+],
+0,
+"الإشارة السالبة تخص التغذية الموجبة.",
+"The minus sign belongs to positive feedback."
+],
+[
+"هامش الطور (phase margin) يُقرأ عند التردد الذي يكون فيه الكسب:",
+"The phase margin is read at the frequency where the gain is:",
+[
+"0 dB",
+"−180 dB",
+"20 dB",
+"−3 dB"
+],
+0,
+"هامش الطور = 180° + طور النظام عند ذلك التردد.",
+"Phase margin = 180° + the phase at that frequency."
 ]
 ],
 "fpga": [
@@ -1280,6 +1975,156 @@
 0,
 "SDA للبيانات وSCL للساعة، ولكل جهاز عنوان على الناقل.",
 "SDA carries data and SCL the clock; each device has an address."
+],
+[
+"ما الفرق بين = و&lt;= داخل always في Verilog؟",
+"How do = and &lt;= differ inside a Verilog always block?",
+[
+[
+"الأول ينفذ بالتسلسل، والثاني يحدّث الكل معاً في نهاية الخطوة",
+"= runs in order; &lt;= updates everything together at the end of the step"
+],
+[
+"لا فرق",
+"There is no difference"
+],
+[
+"الثاني للمقارنة فقط",
+"&lt;= is only a comparison"
+],
+[
+"الأول أسرع دائماً",
+"= is always faster"
+]
+],
+0,
+"استعمال = في منطق متزامن قد يعطي نتيجة تختلف عن المحاكاة.",
+"Using = in clocked logic can make hardware and simulation disagree."
+],
+[
+"ما الذي يُنفذ المنطق التوافقي داخل FPGA؟",
+"What implements combinational logic inside an FPGA?",
+[
+[
+"جداول البحث (LUT)",
+"Look-up tables (LUTs)"
+],
+[
+"المعالج فقط",
+"Only a processor"
+],
+[
+"ذاكرة خارجية",
+"External memory"
+],
+[
+"المرحلات",
+"Relays"
+]
+],
+0,
+"كل LUT يخزن جدول الحقيقة لدالة صغيرة.",
+"Each LUT stores the truth table of a small function."
+],
+[
+"ساعة 50 MHz نريد منها 1 Hz بعداد يعكس الخرج. يعكس كل:",
+"To get 1 Hz from 50 MHz with a counter that toggles its output, toggle every:",
+[
+[
+"25,000,000 نبضة",
+"25,000,000 pulses"
+],
+[
+"50,000,000 نبضة",
+"50,000,000 pulses"
+],
+[
+"1,000 نبضة",
+"1,000 pulses"
+],
+[
+"50 نبضة",
+"50 pulses"
+]
+],
+0,
+"الدورة تحتاج عكسين، فكل عكس بعد نصف ثانية.",
+"A full period needs two toggles, one every half second."
+],
+[
+"نسيان else في always @(*) يؤدي إلى:",
+"Leaving out else in always @(*) usually creates:",
+[
+[
+"مزلاج (latch) غير مقصود",
+"An unintended latch"
+],
+[
+"عداد",
+"A counter"
+],
+[
+"خطأ ترجمة دائماً",
+"Always a compile error"
+],
+[
+"ساعة إضافية",
+"An extra clock"
+]
+],
+0,
+"الخرج يجب أن يحتفظ بقيمته عندما لا يُحدَّد، فيبني المترجم مزلاجاً.",
+"An output with no assigned value must hold, so the tool builds a latch."
+],
+[
+"لماذا نمرر إشارة خارجية عبر قلابين متتاليين؟",
+"Why pass an external signal through two flip-flops in a row?",
+[
+[
+"لتقليل خطر عدم الاستقرار (metastability)",
+"To reduce the risk of metastability"
+],
+[
+"لمضاعفة ترددها",
+"To double its frequency"
+],
+[
+"لزيادة الجهد",
+"To raise its voltage"
+],
+[
+"لعكسها مرتين",
+"To invert it twice"
+]
+],
+0,
+"الإشارة غير متزامنة مع الساعة وقد تتغير لحظة الحافة.",
+"The signal is not tied to the clock and may change right at the edge."
+],
+[
+"ما ملف القيود (XDC أو UCF أو QSF) في المشروع؟",
+"What is the constraints file (XDC, UCF or QSF) for?",
+[
+[
+"يربط المنافذ بأطراف الشريحة ويحدد التوقيت",
+"It ties ports to chip pins and sets timing"
+],
+[
+"يحتوي شفرة المحاكاة",
+"It holds the simulation code"
+],
+[
+"يخزن النتائج",
+"It stores the results"
+],
+[
+"يعرّف الترخيص",
+"It holds the licence"
+]
+],
+0,
+"طرف خاطئ في هذا الملف يعني أن الـ LED لا يستجيب مع أن الشفرة صحيحة.",
+"One wrong pin here and the LED does nothing, even with correct code."
 ]
 ],
 "ard": [
@@ -1484,6 +2329,144 @@
 0,
 "في Uno يكون SDA على A4 وSCL على A5، وهذا يوفر أرجلاً كثيرة.",
 "On the Uno, SDA is A4 and SCL is A5, saving many pins."
+],
+[
+"ماذا تعيد analogRead() عند 2.5 V على Uno (المرجع 5 V)؟",
+"What does analogRead() return for 2.5 V on an Uno (5 V reference)?",
+[
+[
+"نحو 512",
+"About 512"
+],
+[
+"نحو 127",
+"About 127"
+],
+"2.5",
+[
+"نحو 1023",
+"About 1023"
+]
+],
+0,
+"2.5 ÷ 5 × 1023 ≈ 512.",
+"2.5 ÷ 5 × 1023 ≈ 512."
+],
+[
+"لماذا توضع مقاومة على التوالي مع LED؟",
+"Why put a resistor in series with an LED?",
+[
+[
+"لتحديد التيار",
+"To limit the current"
+],
+[
+"لزيادة الإضاءة",
+"To make it brighter"
+],
+[
+"لتخزين الشحنة",
+"To store charge"
+],
+[
+"لتغيير اللون",
+"To change the colour"
+]
+],
+0,
+"مع 5 V وLED أحمر، 220 Ω تعطي نحو 14 mA.",
+"With 5 V and a red LED, 220 Ω gives about 14 mA."
+],
+[
+"ما عيب delay(5000) في برنامج يقرأ زراً؟",
+"What is wrong with delay(5000) in a program that reads a button?",
+[
+[
+"لا يُقرأ الزر طوال 5 ثوانٍ",
+"The button is not read for 5 seconds"
+],
+[
+"يتلف الزر",
+"It damages the button"
+],
+[
+"يزيد التيار",
+"It raises the current"
+],
+[
+"لا عيب فيه",
+"Nothing"
+]
+],
+0,
+"البديل هو millis() أو المقاطعة.",
+"Use millis() or an interrupt instead."
+],
+[
+"كم يمكن لطرف رقمي في Uno أن يعطي من تيار بأمان؟",
+"How much current can a Uno digital pin safely supply?",
+[
+[
+"نحو 20 mA",
+"About 20 mA"
+],
+"1 A",
+"500 mA",
+"2 A"
+],
+0,
+"الحد الأقصى المطلق 40 mA، لذلك يُشغَّل المحرك بترانزستور أو مشغّل.",
+"The absolute maximum is 40 mA, so drive a motor through a transistor or driver."
+],
+[
+"لماذا يجب توصيل GND المشترك بين Arduino ومصدر خارجي؟",
+"Why must an Arduino share GND with an external supply?",
+[
+[
+"ليكون للإشارات مرجع واحد",
+"So the signals have one reference"
+],
+[
+"لزيادة الجهد",
+"To raise the voltage"
+],
+[
+"لحماية الحاسوب فقط",
+"Only to protect the PC"
+],
+[
+"ليس ضرورياً",
+"It is not needed"
+]
+],
+0,
+"بدونه لا تعرف الدائرة الأخرى مستوى 0 و1 لإشارتك.",
+"Without it, the other circuit cannot tell your 0 from your 1."
+],
+[
+"ما نتيجة اختلاف سرعة Serial.begin(9600) عن شاشة Serial Monitor؟",
+"What happens if Serial.begin(9600) does not match the Serial Monitor speed?",
+[
+[
+"تظهر رموز غير مفهومة",
+"Garbled characters appear"
+],
+[
+"يتلف المنفذ",
+"The port is damaged"
+],
+[
+"يتوقف البرنامج",
+"The program stops"
+],
+[
+"تُصحح السرعة تلقائياً",
+"The speed corrects itself"
+]
+],
+0,
+"المستقبل يقرأ البتات في أوقات خاطئة.",
+"The receiver samples the bits at the wrong times."
 ]
 ],
 "esp": [
@@ -1712,6 +2695,156 @@
 0,
 "ويتصل عبر I2C أو SPI، بخلاف DHT22 الذي يقيس الحرارة والرطوبة فقط بخط واحد.",
 "It talks I2C or SPI; the DHT22 measures only temperature and humidity on one wire."
+],
+[
+"لماذا لا يُوصل خرج حساس 5 V مباشرة بطرف ESP32؟",
+"Why not wire a 5 V sensor output straight to an ESP32 pin?",
+[
+[
+"لأن الأطراف تتحمل 3.3 V فقط",
+"The pins are rated for 3.3 V only"
+],
+[
+"لأن القراءة أبطأ",
+"It reads more slowly"
+],
+[
+"لأن الحساس يتلف",
+"The sensor is damaged"
+],
+[
+"لا مانع",
+"There is no problem"
+]
+],
+0,
+"استعمل مقسم جهد أو محوّل مستوى.",
+"Use a voltage divider or a level shifter."
+],
+[
+"دقة ADC الافتراضية في ESP32:",
+"The default ESP32 ADC resolution is:",
+[
+[
+"12 بت (0–4095)",
+"12 bits (0–4095)"
+],
+[
+"10 بت (0–1023)",
+"10 bits (0–1023)"
+],
+[
+"8 بت (0–255)",
+"8 bits (0–255)"
+],
+[
+"16 بت",
+"16 bits"
+]
+],
+0,
+"لكن الاستجابة غير خطية قرب الطرفين، فتحتاج معايرة.",
+"It is not linear near the ends, so calibrate it."
+],
+[
+"أي أطراف ADC تتعطل عند تشغيل Wi-Fi في ESP32 الأصلي؟",
+"On the original ESP32, which ADC pins cannot be read while Wi-Fi is on?",
+[
+[
+"أطراف ADC2",
+"ADC2 pins"
+],
+[
+"أطراف ADC1",
+"ADC1 pins"
+],
+[
+"كلها",
+"All of them"
+],
+[
+"لا شيء",
+"None"
+]
+],
+0,
+"وحدة Wi-Fi تستعمل ADC2، فاختر أطراف 32 إلى 39.",
+"The Wi-Fi driver uses ADC2, so choose pins 32 to 39."
+],
+[
+"في MQTT، ما وظيفة الوسيط (broker)؟",
+"In MQTT, what does the broker do?",
+[
+[
+"يستلم الرسائل ويوزعها على المشتركين",
+"Receives messages and passes them to subscribers"
+],
+[
+"يقيس الحرارة",
+"Measures temperature"
+],
+[
+"يبرمج اللوحة",
+"Programs the board"
+],
+[
+"يغذي الأجهزة",
+"Powers the devices"
+]
+],
+0,
+"الناشر والمشترك لا يعرف أحدهما الآخر، يجمعهما اسم الموضوع (topic).",
+"Publisher and subscriber do not know each other; the topic name links them."
+],
+[
+"لماذا لا تُكتب كلمة مرور Wi-Fi داخل شفرة تنشرها؟",
+"Why keep the Wi-Fi password out of code you publish?",
+[
+[
+"لأن أي قارئ للشفرة يدخل شبكتك",
+"Anyone who reads it can join your network"
+],
+[
+"لأنها تبطئ البرنامج",
+"It slows the program"
+],
+[
+"لأن المترجم يرفضها",
+"The compiler rejects it"
+],
+[
+"لا مشكلة",
+"It does not matter"
+]
+],
+0,
+"ضعها في ملف منفصل لا يُرفع، أو استعمل صفحة إعداد على اللوحة.",
+"Put it in a separate file you do not upload, or use a setup page on the board."
+],
+[
+"ماذا يفعل مؤقت المراقبة (watchdog)؟",
+"What does a watchdog timer do?",
+[
+[
+"يعيد تشغيل اللوحة إذا تجمّد البرنامج",
+"Restarts the board if the program hangs"
+],
+[
+"يقيس الوقت الحقيقي",
+"Keeps real time"
+],
+[
+"يحمي من السرقة",
+"Prevents theft"
+],
+[
+"يسرّع المعالج",
+"Speeds up the processor"
+]
+],
+0,
+"البرنامج يجب أن يصفّره بانتظام، فإذا توقف أُعيد التشغيل.",
+"The program must reset it regularly; when it stops, the board restarts."
 ]
 ],
 "comp": [
@@ -1902,6 +3035,158 @@
 0,
 "الأسطر الفارغة تتحرك عند إضافة نص، فيختل التنسيق.",
 "Blank lines move when text is added, so the layout breaks."
+],
+[
+"ماذا يفعل الاختصار Ctrl + Z؟",
+"What does Ctrl + Z do?",
+[
+[
+"يتراجع عن آخر إجراء",
+"Undoes the last action"
+],
+[
+"يعيد الإجراء",
+"Repeats the action"
+],
+[
+"يغلق الملف",
+"Closes the file"
+],
+[
+"يحذف السطر",
+"Deletes the line"
+]
+],
+0,
+"والاختصار Ctrl + Y يعيد ما تراجعت عنه.",
+"Ctrl + Y brings back what you undid."
+],
+[
+"ماذا تعطي الدالة =AVERAGE(4,6,8)؟",
+"What does =AVERAGE(4,6,8) return?",
+[
+"6",
+"18",
+"8",
+"4"
+],
+0,
+"المجموع 18 على عدد القيم 3.",
+"The sum, 18, divided by 3 values."
+],
+[
+"تكتب =A1*2 في B1 ثم تنسخها إلى B2. ماذا تصبح؟",
+"You type =A1*2 in B1 and copy it to B2. What does it become?",
+[
+"=A2*2",
+"=A1*2",
+"=B1*2",
+"=A1*3"
+],
+0,
+"المرجع النسبي يتحرك مع الخلية. لتثبيته تُكتب $A$1.",
+"A relative reference moves with the cell. Write $A$1 to fix it."
+],
+[
+"أي دالة تعدّ الخلايا التي تحقق شرطاً؟",
+"Which function counts the cells that meet a condition?",
+[
+"COUNTIF",
+"COUNT",
+"SUM",
+"MAX"
+],
+0,
+"مثال: =COUNTIF(B2:B31,\">=50\") يعدّ الناجحين.",
+"For example =COUNTIF(B2:B31,\">=50\") counts the passes."
+],
+[
+"ظهرت ##### في خلية Excel. ما السبب الشائع؟",
+"An Excel cell shows #####. What is the usual cause?",
+[
+[
+"العمود أضيق من القيمة",
+"The column is too narrow"
+],
+[
+"خطأ في الصيغة",
+"A formula error"
+],
+[
+"الملف تالف",
+"The file is damaged"
+],
+[
+"الخلية فارغة",
+"The cell is empty"
+]
+],
+0,
+"وسّع العمود فتظهر القيمة.",
+"Widen the column and the value appears."
+],
+[
+"ماذا يعني الخطأ #DIV/0! في Excel؟",
+"What does the Excel error #DIV/0! mean?",
+[
+[
+"قسمة على صفر أو على خلية فارغة",
+"Division by zero or by an empty cell"
+],
+[
+"اسم دالة خاطئ",
+"A wrong function name"
+],
+[
+"العمود ضيق",
+"A narrow column"
+],
+[
+"مرجع محذوف",
+"A deleted reference"
+]
+],
+0,
+"اسم الدالة الخاطئ يعطي #NAME? والمرجع المحذوف يعطي #REF!.",
+"A wrong name gives #NAME? and a deleted reference gives #REF!."
+],
+[
+"في PowerPoint، بأي مفتاح يبدأ العرض من الشريحة الأولى؟",
+"In PowerPoint, which key starts the show from the first slide?",
+[
+"F5",
+"F1",
+"Esc",
+"F12"
+],
+0,
+"والاختصار Shift + F5 يبدأ من الشريحة الحالية.",
+"Shift + F5 starts from the current slide."
+],
+[
+"لماذا تحفظ التقرير بصيغة PDF قبل إرساله؟",
+"Why save a report as PDF before sending it?",
+[
+[
+"ليبقى التنسيق نفسه على كل جهاز",
+"The layout stays the same on every device"
+],
+[
+"ليصبح تعديله أسهل",
+"It becomes easier to edit"
+],
+[
+"لتعمل الصيغ الحسابية",
+"The formulas keep working"
+],
+[
+"لأنه لا يُفتح إلا في Word",
+"It opens only in Word"
+]
+],
+0,
+"ملف Word قد يتغير شكله إذا اختلفت الخطوط أو إصدار البرنامج.",
+"A Word file can shift if the fonts or the program version differ."
 ]
 ],
 "phys": [
@@ -2080,6 +3365,173 @@
 0,
 "الانجراف بسبب المجال، والانتشار (Diffusion) بسبب اختلاف تركيز الحاملات.",
 "Drift is driven by a field; diffusion by a difference in carrier concentration."
+],
+[
+"ما فجوة الطاقة للسيليكون عند حرارة الغرفة تقريباً؟",
+"What is silicon's band gap at room temperature, roughly?",
+[
+"1.1 eV",
+"0.1 eV",
+"5.5 eV",
+"11 eV"
+],
+0,
+"الجرمانيوم نحو 0.67 eV، والماس نحو 5.5 eV.",
+"Germanium is about 0.67 eV and diamond about 5.5 eV."
+],
+[
+"تطعيم السيليكون بالبورون (ثلاثي التكافؤ) ينتج:",
+"Doping silicon with boron (trivalent) gives:",
+[
+[
+"نوع P",
+"P-type"
+],
+[
+"نوع N",
+"N-type"
+],
+[
+"موصلاً فائقاً",
+"A superconductor"
+],
+[
+"عازلاً",
+"An insulator"
+]
+],
+0,
+"البورون تنقصه رابطة واحدة فتنشأ فجوة.",
+"Boron is one bond short, which leaves a hole."
+],
+[
+"تيار الانتشار سببه:",
+"Diffusion current is caused by:",
+[
+[
+"فرق تركيز الحاملات",
+"A difference in carrier concentration"
+],
+[
+"المجال الكهربائي",
+"An electric field"
+],
+[
+"الضوء فقط",
+"Light only"
+],
+[
+"المجال المغناطيسي",
+"A magnetic field"
+]
+],
+0,
+"تنتقل الحاملات من التركيز العالي إلى المنخفض، أما المجال الكهربائي فيسبب تيار الانجراف.",
+"Carriers move from high to low concentration; an electric field causes drift current instead."
+],
+[
+"ماذا يحدث لمنطقة الاستنزاف عند الانحياز العكسي؟",
+"What happens to the depletion region under reverse bias?",
+[
+[
+"تتسع",
+"It widens"
+],
+[
+"تضيق",
+"It narrows"
+],
+[
+"تختفي",
+"It disappears"
+],
+[
+"لا تتغير",
+"It does not change"
+]
+],
+0,
+"الجهد العكسي يسحب الحاملات بعيداً عن الوصلة.",
+"Reverse voltage pulls the carriers away from the junction."
+],
+[
+"الجهد الحراري VT = kT/q عند 300 K يساوي نحو:",
+"The thermal voltage VT = kT/q at 300 K is about:",
+[
+"26 mV",
+"0.7 V",
+"1.1 V",
+"2.6 mV"
+],
+0,
+"يدخل هذا الجهد في معادلة الدايود الأسية.",
+"It appears in the exponential diode equation."
+],
+[
+"في التوازن الحراري، حاصل الضرب n·p يساوي:",
+"At thermal equilibrium, the product n·p equals:",
+[
+"ni²",
+"ni",
+"2ni",
+[
+"صفر",
+"Zero"
+]
+],
+0,
+"قانون فعل الكتلة: إذا زاد أحد النوعين بالتطعيم نقص الآخر.",
+"The mass-action law: when doping raises one carrier type, the other falls."
+],
+[
+"لون ضوء الـ LED يحدده أساساً:",
+"The colour of an LED is set mainly by:",
+[
+[
+"فجوة الطاقة للمادة",
+"The material's band gap"
+],
+[
+"قيمة التيار",
+"The current"
+],
+[
+"لون الغلاف فقط",
+"The case colour only"
+],
+[
+"طول الأطراف",
+"The lead length"
+]
+],
+0,
+"طاقة الفوتون تساوي تقريباً فجوة الطاقة، وE = hc/λ.",
+"The photon's energy is roughly the band gap, and E = hc/λ."
+],
+[
+"أين يقع مستوى فيرمي في مادة من نوع N؟",
+"Where is the Fermi level in an N-type material?",
+[
+[
+"أقرب إلى حزمة التوصيل",
+"Closer to the conduction band"
+],
+[
+"أقرب إلى حزمة التكافؤ",
+"Closer to the valence band"
+],
+[
+"في منتصف الفجوة تماماً",
+"Exactly mid-gap"
+],
+[
+"تحت حزمة التكافؤ",
+"Below the valence band"
+]
+],
+0,
+"كثرة الإلكترونات ترفع مستوى فيرمي، وفي نوع P ينزل نحو حزمة التكافؤ.",
+"More electrons raise it; in P-type it moves down towards the valence band."
 ]
 ],
 "mach2": [
@@ -2273,6 +3725,170 @@
 0,
 "عكس الاثنين معاً يُبقي الاتجاه كما هو لأن العزم ∝ Φ·Ia.",
 "Reversing both keeps the direction, since torque ∝ Φ·Ia."
+],
+[
+"القوة الدافعة العكسية في محرك DC تساوي:",
+"The back EMF of a DC motor equals:",
+[
+"V − Ia·Ra",
+"V + Ia·Ra",
+"Ia·Ra",
+"V·Ia"
+],
+0,
+"هبوط الجهد على مقاومة المنتِج يُطرح من جهد المصدر.",
+"The armature-resistance drop is taken from the supply voltage."
+],
+[
+"عزم محرك DC يتناسب مع:",
+"The torque of a DC motor is proportional to:",
+[
+"Φ·Ia",
+"Φ·N",
+"V/Ia",
+"N²"
+],
+0,
+"T = K·Φ·Ia، أما Φ·N فيعطي القوة الدافعة.",
+"T = K·Φ·Ia, while Φ·N gives the EMF."
+],
+[
+"مولد توازي لا يبني جهداً عند التشغيل. أي سبب محتمل؟",
+"A shunt generator does not build up voltage. Which cause is possible?",
+[
+[
+"فقدان المغناطيسية المتبقية",
+"Loss of residual magnetism"
+],
+[
+"السرعة أعلى قليلاً من المقننة",
+"Speed slightly above rated"
+],
+[
+"الحمل مفصول",
+"The load is disconnected"
+],
+[
+"مقاومة المجال صغيرة",
+"Low field resistance"
+]
+],
+0,
+"يحتاج بناء الجهد إلى مغناطيسية متبقية ومقاومة مجال أقل من الحرجة واتجاه مجال صحيح.",
+"Build-up needs residual flux, field resistance below the critical value, and the right field polarity."
+],
+[
+"ماذا يحدث إذا انقطعت دائرة المجال لمحرك توازي بلا حمل؟",
+"What happens if a shunt motor loses its field while unloaded?",
+[
+[
+"ترتفع سرعته إلى حد خطر",
+"Its speed rises dangerously"
+],
+[
+"يتوقف بهدوء",
+"It stops gently"
+],
+[
+"ينعكس اتجاهه",
+"It reverses"
+],
+[
+"لا شيء",
+"Nothing"
+]
+],
+0,
+"السرعة تتناسب عكسياً مع الفيض، فإذا بقيت المغناطيسية المتبقية فقط ارتفعت بشدة.",
+"Speed varies inversely with flux; with only residual flux left, it climbs steeply."
+],
+[
+"لماذا يُصنع قلب المنتِج من صفائح رقيقة معزولة؟",
+"Why is the armature core built from thin insulated laminations?",
+[
+[
+"لتقليل خسائر التيارات الدوامية",
+"To cut eddy-current loss"
+],
+[
+"لتقليل الوزن فقط",
+"Only to save weight"
+],
+[
+"لزيادة مقاومة الملفات",
+"To raise winding resistance"
+],
+[
+"لتقليل الضوضاء فقط",
+"Only to cut noise"
+]
+],
+0,
+"الصفائح تقطع مسار التيارات الدوامية داخل الحديد.",
+"The laminations break up the eddy-current paths in the iron."
+],
+[
+"مولد DC سداسي الأقطاب بلف تموّجي (wave). عدد المسارات المتوازية:",
+"A six-pole DC generator with a wave winding has how many parallel paths?",
+[
+"2",
+"6",
+"3",
+"12"
+],
+0,
+"اللف التموّجي مساران دائماً، واللف الانطباقي (lap) مساراته بعدد الأقطاب.",
+"A wave winding always has two paths; a simple lap winding has as many as the poles."
+],
+[
+"أي محرك DC تبقى سرعته أقرب إلى الثبات مع تغير الحمل؟",
+"Which DC motor keeps the steadiest speed as the load changes?",
+[
+[
+"التوازي",
+"Shunt"
+],
+[
+"التوالي",
+"Series"
+],
+[
+"كلاهما بالتساوي",
+"Both equally"
+],
+[
+"لا أحد منهما",
+"Neither"
+]
+],
+0,
+"فيض محرك التوازي شبه ثابت، أما محرك التوالي فتهبط سرعته كثيراً مع الحمل.",
+"A shunt motor's flux is almost constant, while a series motor slows sharply under load."
+],
+[
+"كفاءة المحرك هي:",
+"A motor's efficiency is:",
+[
+[
+"القدرة الميكانيكية الخارجة ÷ الكهربائية الداخلة",
+"Mechanical power out ÷ electrical power in"
+],
+[
+"الكهربائية الداخلة ÷ الميكانيكية الخارجة",
+"Electrical power in ÷ mechanical power out"
+],
+[
+"العزم ÷ السرعة",
+"Torque ÷ speed"
+],
+[
+"الجهد ÷ التيار",
+"Voltage ÷ current"
+]
+],
+0,
+"والفرق بينهما هو الخسائر: النحاس والحديد والاحتكاك.",
+"The difference is the losses: copper, iron and friction."
 ]
 ],
 "elec3": [
@@ -2439,6 +4055,185 @@
 0,
 "إذا طُلب تغير أسرع منه تتشوه الإشارة وتصبح مثلثية.",
 "Ask for faster change and the output distorts into a triangle."
+],
+[
+"مكبر عاكس فيه Rf = 100 kΩ وR1 = 10 kΩ ودخله 0.2 V. الخرج:",
+"An inverting amplifier has Rf = 100 kΩ, R1 = 10 kΩ and a 0.2 V input. Its output is:",
+[
+"−2 V",
+"+2 V",
+"−20 V",
+"+2.2 V"
+],
+0,
+"الكسب −100/10 = −10، و−10 × 0.2 = −2 V.",
+"The gain is −100/10 = −10, and −10 × 0.2 = −2 V."
+],
+[
+"ما معنى «الأرضي الافتراضي» في المكبر العاكس؟",
+"What does \"virtual ground\" mean in an inverting amplifier?",
+[
+[
+"جهد الطرف العاكس يقارب الصفر دون توصيله بالأرض",
+"The inverting input sits near 0 V without being tied to ground"
+],
+[
+"الطرف العاكس موصول بالأرض بسلك",
+"The inverting input is wired to ground"
+],
+[
+"الخرج صفر",
+"The output is zero"
+],
+[
+"المصدر مفصول",
+"The supply is off"
+]
+],
+0,
+"التغذية العكسية السالبة تساوي بين جهدي الطرفين، والطرف الآخر على الأرض.",
+"Negative feedback makes the two inputs equal, and the other one is grounded."
+],
+[
+"كسب مكبر تابع الجهد (voltage follower):",
+"The gain of a voltage follower is:",
+[
+"1",
+"0",
+"−1",
+[
+"لا نهائي",
+"Infinite"
+]
+],
+0,
+"يُستعمل للعزل: مقاومة دخل عالية وخرج منخفضة.",
+"It is used as a buffer: high input and low output resistance."
+],
+[
+"خرج دائرة مكامل دخلها موجة مربعة:",
+"An integrator fed with a square wave gives:",
+[
+[
+"موجة مثلثة",
+"A triangle wave"
+],
+[
+"نبضات حادة",
+"Sharp spikes"
+],
+[
+"موجة مربعة",
+"A square wave"
+],
+[
+"DC فقط",
+"DC only"
+]
+],
+0,
+"تكامل القيمة الثابتة خط مائل. أما المفاضل فيعطي نبضات حادة عند الحواف.",
+"The integral of a constant is a ramp. A differentiator gives spikes at the edges."
+],
+[
+"لماذا يُستعمل قادح شميت (Schmitt trigger) بدل المقارن العادي؟",
+"Why use a Schmitt trigger instead of a plain comparator?",
+[
+[
+"لأن له عتبتين فلا يتذبذب مع الضوضاء",
+"Its two thresholds stop noise from toggling it"
+],
+[
+"لأن كسبه 1",
+"Its gain is 1"
+],
+[
+"لأنه لا يحتاج مصدراً",
+"It needs no supply"
+],
+[
+"لأنه يكبّر الجيبية دون تشويه",
+"It amplifies sines without distortion"
+]
+],
+0,
+"الفرق بين العتبتين يسمى التباطؤ (hysteresis).",
+"The gap between the thresholds is the hysteresis."
+],
+[
+"عند تردد القطع لمرشح من الرتبة الأولى يكون الكسب:",
+"At a first-order filter's cut-off frequency the gain is:",
+[
+[
+"أقل بـ 3 dB من كسب التمرير",
+"3 dB below the pass-band gain"
+],
+[
+"صفراً",
+"Zero"
+],
+[
+"النصف تماماً (−6 dB)",
+"Exactly half (−6 dB)"
+],
+[
+"أعلى بـ 3 dB",
+"3 dB higher"
+]
+],
+0,
+"أي 0.707 من الكسب الأصلي.",
+"That is 0.707 of the pass-band gain."
+],
+[
+"مؤقت 555 في الوضع اللامستقر (astable) يعطي:",
+"A 555 timer in astable mode gives:",
+[
+[
+"موجة مستطيلة مستمرة",
+"A continuous rectangular wave"
+],
+[
+"نبضة واحدة لكل قدح",
+"One pulse per trigger"
+],
+[
+"جيبية نقية",
+"A pure sine"
+],
+[
+"DC ثابتاً",
+"Steady DC"
+]
+],
+0,
+"نبضة واحدة لكل قدح هي الوضع أحادي الاستقرار (monostable).",
+"One pulse per trigger is the monostable mode."
+],
+[
+"مكبر القدرة من الصنف B بترانزستورين يعاني عند الصفر من:",
+"A two-transistor class B power amplifier suffers near zero from:",
+[
+[
+"تشوه العبور",
+"Crossover distortion"
+],
+[
+"كسب لا نهائي",
+"Infinite gain"
+],
+[
+"تذبذب 50 Hz",
+"50 Hz oscillation"
+],
+[
+"لا شيء",
+"Nothing"
+]
+],
+0,
+"كل ترانزستور يحتاج نحو 0.7 V ليوصل. انحياز بسيط (الصنف AB) يعالج ذلك.",
+"Each transistor needs about 0.7 V to conduct. A small bias (class AB) cures it."
 ]
 ],
 "mach3": [
@@ -2605,6 +4400,170 @@
 0,
 "أي اختلاف يسبب تياراً عالياً وصدمة ميكانيكية لحظة الربط.",
 "Any mismatch causes a current surge and a mechanical jolt when the breaker closes."
+],
+[
+"محرك حثي رباعي الأقطاب على 50 Hz يدور بسرعة 1440 rpm. الانزلاق:",
+"A 4-pole induction motor on 50 Hz runs at 1440 rpm. Its slip is:",
+[
+"4%",
+"6%",
+"0.4%",
+"96%"
+],
+0,
+"(1500 − 1440) ÷ 1500 = 0.04.",
+"(1500 − 1440) ÷ 1500 = 0.04."
+],
+[
+"تردد تيار الدوّار لمحرك حثي على 50 Hz عند انزلاق 4%:",
+"The rotor current frequency of a 50 Hz induction motor at 4% slip is:",
+[
+"2 Hz",
+"50 Hz",
+"48 Hz",
+"4 Hz"
+],
+0,
+"fr = s·f = 0.04 × 50 = 2 Hz.",
+"fr = s·f = 0.04 × 50 = 2 Hz."
+],
+[
+"التشغيل ستار–دلتا يقلل تيار البدء من الخط إلى نحو:",
+"Star–delta starting cuts the starting line current to about:",
+[
+[
+"الثلث",
+"One third"
+],
+[
+"النصف",
+"One half"
+],
+[
+"الربع",
+"One quarter"
+],
+[
+"لا يغيّره",
+"No change"
+]
+],
+0,
+"وعزم البدء ينخفض إلى الثلث أيضاً، لذلك لا يناسب الأحمال الثقيلة.",
+"Starting torque also falls to a third, so it does not suit heavy loads."
+],
+[
+"محول 220/22 V. كم تيار الثانوي إذا كان تيار الابتدائي 1 A (مثالي)؟",
+"An ideal 220/22 V transformer draws 1 A on the primary. The secondary current is:",
+[
+"10 A",
+"0.1 A",
+"1 A",
+"22 A"
+],
+0,
+"القدرة ثابتة: 220 × 1 = 22 × 10.",
+"Power is conserved: 220 × 1 = 22 × 10."
+],
+[
+"لماذا يُجرى اختبار الدائرة القصيرة بجهد منخفض؟",
+"Why is the short-circuit test done at low voltage?",
+[
+[
+"لأن جهداً صغيراً يكفي لإمرار التيار المقنن",
+"A small voltage already drives rated current"
+],
+[
+"لزيادة خسائر الحديد",
+"To raise the iron loss"
+],
+[
+"لأن الأجهزة لا تقيس أكثر",
+"The meters cannot read more"
+],
+[
+"لتغيير نسبة التحويل",
+"To change the turns ratio"
+]
+],
+0,
+"الجهد الكامل على ثانوي مقصور يعطي تياراً مدمراً.",
+"Full voltage into a shorted secondary would drive a destructive current."
+],
+[
+"متى تكون كفاءة المحول أعلى ما يمكن؟",
+"When is a transformer's efficiency highest?",
+[
+[
+"عندما تتساوى خسائر النحاس والحديد",
+"When copper loss equals iron loss"
+],
+[
+"بلا حمل",
+"At no load"
+],
+[
+"عند أكبر حمل زائد",
+"At the greatest overload"
+],
+[
+"عندما تكون خسائر الحديد صفراً",
+"When iron loss is zero"
+]
+],
+0,
+"خسائر النحاس تتغير مع مربع التيار، وخسائر الحديد شبه ثابتة.",
+"Copper loss follows the square of the current while iron loss is nearly constant."
+],
+[
+"محرك تزامني مُثار إثارة زائدة (over-excited) يعمل كأنه:",
+"An over-excited synchronous motor behaves like:",
+[
+[
+"مكثف: يعطي قدرة غير فعالة",
+"A capacitor: it supplies reactive power"
+],
+[
+"ملف: يستهلك قدرة غير فعالة",
+"An inductor: it absorbs reactive power"
+],
+[
+"مقاومة فقط",
+"A pure resistor"
+],
+[
+"مولد DC",
+"A DC generator"
+]
+],
+0,
+"لذلك يُستعمل لتحسين معامل القدرة.",
+"That is why it is used to improve power factor."
+],
+[
+"ماذا يحدد تردد مولد تزامني معزول عن الشبكة؟",
+"What sets the frequency of a stand-alone synchronous generator?",
+[
+[
+"سرعة الدوران وعدد الأقطاب",
+"Speed and number of poles"
+],
+[
+"تيار المجال",
+"Field current"
+],
+[
+"حجم الحمل فقط",
+"Load size only"
+],
+[
+"مقطع الأسلاك",
+"Wire size"
+]
+],
+0,
+"f = N·P ÷ 120، أما تيار المجال فيضبط الجهد.",
+"f = N·P ÷ 120, while field current sets the voltage."
 ]
 ],
 "comm": [
@@ -2771,6 +4730,134 @@
 0,
 "دايود ومتسعة ومقاومة يتبعون قمم الموجة المضمَّنة.",
 "A diode, capacitor and resistor follow the peaks of the modulated wave."
+],
+[
+"مستقبل سوبرهيتروداين بتردد وسيط 455 kHz مولَّف على 1000 kHz (المذبذب أعلى). تردد المذبذب:",
+"A 455 kHz IF superhet is tuned to 1000 kHz with the oscillator above. The oscillator runs at:",
+[
+"1455 kHz",
+"545 kHz",
+"1000 kHz",
+"455 kHz"
+],
+0,
+"f_LO = f_RF + f_IF = 1000 + 455.",
+"f_LO = f_RF + f_IF = 1000 + 455."
+],
+[
+"التردد الصوري (image) للمستقبل نفسه:",
+"The image frequency of that same receiver is:",
+[
+"1910 kHz",
+"1455 kHz",
+"910 kHz",
+"545 kHz"
+],
+0,
+"fRF + 2·fIF = 1000 + 910، ويزيله مرشح دخل الـ RF قبل الخلاط.",
+"fRF + 2·fIF = 1000 + 910; the RF input filter removes it before the mixer."
+],
+[
+"في غلاف AM: Vmax = 3 V وVmin = 1 V. معامل التضمين:",
+"An AM envelope has Vmax = 3 V and Vmin = 1 V. The modulation index is:",
+[
+"0.5",
+"0.33",
+"3",
+"2"
+],
+0,
+"m = (3 − 1) ÷ (3 + 1) = 0.5.",
+"m = (3 − 1) ÷ (3 + 1) = 0.5."
+],
+[
+"ما ميزة SSB على AM الكامل؟",
+"What does SSB gain over full AM?",
+[
+[
+"نصف عرض الحزمة وقدرة أقل",
+"Half the bandwidth and less power"
+],
+[
+"مستقبل أبسط",
+"A simpler receiver"
+],
+[
+"عرض حزمة أكبر",
+"More bandwidth"
+],
+[
+"لا تحتاج مذبذباً في المستقبل",
+"No oscillator in the receiver"
+]
+],
+0,
+"الحامل والنطاق الثاني لا يحملان معلومات إضافية، لكن المستقبل يحتاج BFO.",
+"The carrier and the other side-band add no information, but the receiver needs a BFO."
+],
+[
+"بقاعدة كارسون: انحراف FM ‏75 kHz وأعلى تردد صوت 15 kHz. عرض الحزمة نحو:",
+"By Carson's rule, 75 kHz FM deviation with 15 kHz audio needs about:",
+[
+"180 kHz",
+"90 kHz",
+"150 kHz",
+"30 kHz"
+],
+0,
+"B = 2(Δf + fm) = 2(75 + 15).",
+"B = 2(Δf + fm) = 2(75 + 15)."
+],
+[
+"ما سبب التحميل الزائد للميل في تضمين دلتا؟",
+"What causes slope overload in delta modulation?",
+[
+[
+"الإشارة تتغير أسرع من Δ·fs",
+"The signal changes faster than Δ·fs"
+],
+[
+"الخطوة أكبر من اللازم",
+"The step is too large"
+],
+[
+"الإشارة ثابتة",
+"The signal is constant"
+],
+[
+"عدد البتات كبير",
+"Too many bits"
+]
+],
+0,
+"الخطوة الكبيرة جداً تسبب العكس: ضوضاء حبيبية على الأجزاء المستوية.",
+"Too large a step causes the opposite: granular noise on the flat parts."
+],
+[
+"كم بتاً يحمل كل رمز في QPSK؟",
+"How many bits does each QPSK symbol carry?",
+[
+"2",
+"1",
+"4",
+"8"
+],
+0,
+"أربعة أطوار = 2² فيحمل كل رمز بتين.",
+"Four phases = 2², so two bits per symbol."
+],
+[
+"صوت يُعاين 8000 مرة في الثانية بـ 8 بتات لكل عينة. معدل البت:",
+"Speech sampled 8000 times a second at 8 bits per sample gives:",
+[
+"64 kb/s",
+"8 kb/s",
+"1 kb/s",
+"128 kb/s"
+],
+0,
+"8000 × 8 = 64000 بت في الثانية، وهي قناة الهاتف الرقمية القياسية.",
+"8000 × 8 = 64,000 bits per second, the standard digital telephone channel."
 ]
 ],
 "net": [
@@ -2925,6 +5012,170 @@
 0,
 "الأجهزة الخاصة تصل إلى الإنترنت عبر NAT في الموجّه.",
 "Private hosts reach the internet through NAT on the router."
+],
+[
+"كم عنوان جهاز قابل للاستعمال في شبكة /24؟",
+"How many usable host addresses are in a /24 network?",
+[
+"254",
+"256",
+"255",
+"24"
+],
+0,
+"256 ناقص عنوان الشبكة وعنوان البث.",
+"256 minus the network and broadcast addresses."
+],
+[
+"ما عدد العناوين القابلة للاستعمال في /30؟",
+"How many usable addresses are in a /30?",
+[
+"2",
+"4",
+"6",
+"30"
+],
+0,
+"لذلك تُستعمل للوصلة بين راوترين.",
+"That suits a link between two routers."
+],
+[
+"ماذا يفعل DNS؟",
+"What does DNS do?",
+[
+[
+"يحوّل اسم الموقع إلى عنوان IP",
+"Turns a name into an IP address"
+],
+[
+"يوزع عناوين IP على الأجهزة",
+"Hands out IP addresses"
+],
+[
+"يشفّر الاتصال",
+"Encrypts the connection"
+],
+[
+"يقيس السرعة",
+"Measures speed"
+]
+],
+0,
+"توزيع العناوين وظيفة DHCP.",
+"Handing out addresses is DHCP's job."
+],
+[
+"على أي عنوان يعتمد السويتش لتوجيه الإطار؟",
+"Which address does a switch use to forward a frame?",
+[
+[
+"عنوان MAC",
+"MAC address"
+],
+[
+"عنوان IP",
+"IP address"
+],
+[
+"رقم المنفذ TCP",
+"TCP port"
+],
+[
+"اسم الجهاز",
+"Host name"
+]
+],
+0,
+"السويتش يعمل في الطبقة الثانية ويتعلم مكان كل عنوان MAC.",
+"A switch works at layer 2 and learns where each MAC address is."
+],
+[
+"ما الفرق بين TCP وUDP؟",
+"How do TCP and UDP differ?",
+[
+[
+"TCP يؤكد الوصول ويعيد الإرسال، وUDP لا يفعل",
+"TCP confirms delivery and resends; UDP does not"
+],
+[
+"UDP أبطأ دائماً",
+"UDP is always slower"
+],
+[
+"TCP بلا أرقام منافذ",
+"TCP has no port numbers"
+],
+[
+"لا فرق",
+"There is no difference"
+]
+],
+0,
+"لذلك يناسب UDP الصوت والفيديو المباشر.",
+"UDP therefore suits live voice and video."
+],
+[
+"ما فائدة VLAN؟",
+"What is a VLAN for?",
+[
+[
+"تقسيم السويتش الواحد إلى شبكات منفصلة منطقياً",
+"Splitting one switch into separate logical networks"
+],
+[
+"زيادة سرعة الإنترنت",
+"Speeding up the internet"
+],
+[
+"إطالة الكيبل",
+"Extending the cable"
+],
+[
+"استبدال الراوتر",
+"Replacing the router"
+]
+],
+0,
+"والاتصال بين VLAN وأخرى يحتاج راوتراً أو سويتش طبقة ثالثة.",
+"Traffic between VLANs needs a router or a layer-3 switch."
+],
+[
+"ما أقصى طول قياسي لوصلة Ethernet نحاسية (Cat5e/Cat6 بسرعة 1 Gb/s)؟",
+"What is the standard maximum length of a copper Ethernet link (Cat5e/Cat6 at 1 Gb/s)?",
+[
+"100 m",
+"10 m",
+"500 m",
+"1 km"
+],
+0,
+"للمسافات الأطول يُستعمل سويتش وسيط أو ألياف ضوئية.",
+"For more distance, use a switch in between or optical fibre."
+],
+[
+"جهاز حصل على العنوان 169.254.x.x تلقائياً. ماذا يعني؟",
+"A PC has given itself a 169.254.x.x address. What does it mean?",
+[
+[
+"لم يصل إلى خادم DHCP",
+"It could not reach a DHCP server"
+],
+[
+"الاتصال سليم",
+"The connection is fine"
+],
+[
+"العنوان عام",
+"The address is public"
+],
+[
+"كلمة المرور خاطئة فقط",
+"Only the password is wrong"
+]
+],
+0,
+"هذا عنوان محلي ذاتي (APIPA)، فافحص الكيبل وخادم DHCP.",
+"It is a self-assigned link-local address, so check the cable and the DHCP server."
 ]
 ],
 "cpp": [
@@ -3068,8 +5319,8 @@
 "The destructor runs when the object ends; its name starts with ~."
 ],
 [
-"ما وظيفة #include <iostream>؟",
-"What does #include <iostream> do?",
+"ما وظيفة #include &lt;iostream&gt;؟",
+"What does #include &lt;iostream&gt; do?",
 [
 [
 "تضمين مكتبة الإدخال والإخراج لاستخدام cin وcout",
@@ -3091,6 +5342,173 @@
 0,
 "بدونها لا يعرف المترجم cout وcin.",
 "Without it the compiler does not know cout or cin."
+],
+[
+"ماذا يطبع cout &lt;&lt; 7 % 3; ؟",
+"What does cout &lt;&lt; 7 % 3; print?",
+[
+"1",
+"2",
+"2.33",
+"0"
+],
+0,
+"باقي قسمة 7 على 3.",
+"It is the remainder of 7 divided by 3."
+],
+[
+"كيف تحصل على 3.5 من int a = 7, b = 2;؟",
+"With int a = 7, b = 2; how do you get 3.5?",
+[
+"(double)a / b",
+"a / b",
+"(double)(a / b)",
+"a % b"
+],
+0,
+"التحويل قبل القسمة. أما (double)(a / b) فيقسم أولاً فيعطي 3.",
+"Convert before dividing. (double)(a / b) divides first and gives 3."
+],
+[
+"كم مرة على الأقل تُنفَّذ حلقة do … while؟",
+"A do … while loop runs at least how many times?",
+[
+[
+"مرة واحدة",
+"Once"
+],
+[
+"صفر",
+"Zero"
+],
+[
+"مرتين",
+"Twice"
+],
+[
+"حسب الشرط فقط",
+"It depends only on the condition"
+]
+],
+0,
+"الشرط يُفحص بعد التنفيذ، أما while فقد لا تُنفَّذ أبداً.",
+"The condition is checked after the body; a while loop may never run."
+],
+[
+"ماذا يحدث إذا نسيت break في إحدى حالات switch؟",
+"What happens if you leave out break in a switch case?",
+[
+[
+"يستمر التنفيذ في الحالة التالية",
+"Execution falls into the next case"
+],
+[
+"خطأ ترجمة دائماً",
+"Always a compile error"
+],
+[
+"يتوقف البرنامج",
+"The program stops"
+],
+[
+"تُعاد الحالة نفسها",
+"The same case repeats"
+]
+],
+0,
+"يسمى ذلك fall-through.",
+"This is called fall-through."
+],
+[
+"في int a[5]; ماذا يحدث عند الكتابة في a[5]؟",
+"With int a[5]; what happens if you write to a[5]?",
+[
+[
+"سلوك غير معرّف: خارج حدود المصفوفة",
+"Undefined behaviour: outside the array"
+],
+[
+"تكبر المصفوفة تلقائياً",
+"The array grows"
+],
+[
+"تُكتب في a[0]",
+"It writes to a[0]"
+],
+[
+"خطأ ترجمة دائماً",
+"Always a compile error"
+]
+],
+0,
+"الفهارس المسموحة 0 إلى 4، والمترجم لا يفحص الحدود.",
+"Valid indexes are 0 to 4, and C++ does not check the bounds."
+],
+[
+"ماذا تعطي &amp;x؟",
+"What does &amp;x give?",
+[
+[
+"عنوان x في الذاكرة",
+"The address of x in memory"
+],
+[
+"قيمة x",
+"The value of x"
+],
+[
+"ضعف x",
+"Twice x"
+],
+[
+"نوع x",
+"The type of x"
+]
+],
+0,
+"والعامل * على مؤشر يعطي القيمة المخزونة في العنوان.",
+"Applying * to a pointer gives the value stored at that address."
+],
+[
+"عضو private في صنف يمكن الوصول إليه مباشرة من:",
+"A private member of a class can be reached directly from:",
+[
+[
+"دوال الصنف نفسه وأصدقائه",
+"The class's own functions and its friends"
+],
+[
+"أي مكان في البرنامج",
+"Anywhere in the program"
+],
+[
+"main فقط",
+"main only"
+],
+[
+"الأصناف المشتقة دائماً",
+"Derived classes, always"
+]
+],
+0,
+"الأصناف المشتقة تصل إلى protected لا إلى private.",
+"Derived classes can reach protected members, not private ones."
+],
+[
+"ما ناتج 5 > 3 &amp;&amp; 2 > 4 ؟",
+"What is 5 > 3 &amp;&amp; 2 > 4?",
+[
+"false (0)",
+"true (1)",
+"2",
+[
+"خطأ ترجمة",
+"A compile error"
+]
+],
+0,
+"العامل &amp;&amp; يحتاج الشرطين صحيحين معاً، والثاني خاطئ.",
+"&amp;&amp; needs both conditions to be true, and the second is false."
 ]
 ],
 "wiring": [
