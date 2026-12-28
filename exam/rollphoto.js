@@ -23,26 +23,29 @@ P.isHead = t => P.clean(norm(t)).split(" ").some(w => HEAD.has(w));
 const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 async function gray(file) {
   let bm; try { bm = await createImageBitmap(file, {imageOrientation: "from-image"}); } catch (e) { bm = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { ok(i); setTimeout(() => URL.revokeObjectURL(u), 5000); }; i.onerror = () => no(new Error("image")); i.src = u; }); }
-  const k = Math.min(2, 2400 / Math.max(bm.width, bm.height)), c = canvas(Math.round(bm.width * k), Math.round(bm.height * k)), x = c.getContext("2d", {willReadFrequently: true}); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(bm, 0, 0, c.width, c.height);
+  const k = Math.min(2, 2800 / Math.max(bm.width, bm.height)), c = canvas(Math.round(bm.width * k), Math.round(bm.height * k)), x = c.getContext("2d", {willReadFrequently: true}); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(bm, 0, 0, c.width, c.height);
   const d = x.getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
   return {g, w: c.width, h: c.height};
 }
 // ink = darker than its surroundings, so shadows and uneven light do not matter; flat = the same picture with the light evened out
 function ink({g, w, h}) {
-  const W = w + 1, I = new Float64Array(W * (h + 1)), r = Math.max(12, Math.round(w / 50)), b = new Uint8Array(w * h), flat = new Uint8Array(w * h);
+  const W = w + 1, I = new Float64Array(W * (h + 1)), r = Math.max(12, Math.round(w / 50)), b = new Uint8Array(w * h), soft = new Uint8Array(w * h), flat = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { s += g[y * w + x]; I[(y + 1) * W + x + 1] = I[y * W + x + 1] + s; } }
-  for (let y = 0; y < h; y++) { const a = Math.max(0, y - r), z = Math.min(h, y + r + 1); for (let x = 0; x < w; x++) { const l = Math.max(0, x - r), q = Math.min(w, x + r + 1), m = (I[z * W + q] - I[a * W + q] - I[z * W + l] + I[a * W + l]) / ((z - a) * (q - l)), v = g[y * w + x]; b[y * w + x] = v < m * 0.86 ? 1 : 0; flat[y * w + x] = Math.min(255, v / (m + 1) * 245); } }
-  return {b, flat};
+  for (let y = 0; y < h; y++) { const a = Math.max(0, y - r), z = Math.min(h, y + r + 1); for (let x = 0; x < w; x++) { const l = Math.max(0, x - r), q = Math.min(w, x + r + 1), m = (I[z * W + q] - I[a * W + q] - I[z * W + l] + I[a * W + l]) / ((z - a) * (q - l)), v = g[y * w + x]; b[y * w + x] = v < m * 0.86 ? 1 : 0; soft[y * w + x] = v < m * 0.94 ? 1 : 0; flat[y * w + x] = Math.min(255, v / (m + 1) * 245); } }
+  return {b, soft, flat};   // soft also holds faint, thin ruling
 }
-// the ruled table is the biggest connected piece of ink; its four corners
+// every dot grows by one pixel each way, so a thin line broken by the camera is one piece again
+function thick(b, w, h) { const o = new Uint8Array(w * h); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const p = y * w + x; if (b[p]) o[p] = o[p - 1] = o[p + 1] = o[p - w] = o[p + w] = o[p - w - 1] = o[p - w + 1] = o[p + w - 1] = o[p + w + 1] = 1; } return o; }
+// the ruled table is one connected piece of ink. A desk, a pen or a shadow may be bigger, so the largest pieces are all returned, by their
+// four corners, and the one that is really a grid is taken (table)
 function corners(b, w, h) {
-  const seen = new Uint8Array(w * h), st = new Int32Array(w * h); let best = null;
+  const seen = new Uint8Array(w * h), st = new Int32Array(w * h), all = [];
   for (let s = 0; s < b.length; s++) { if (!b[s] || seen[s]) continue; let n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; const c = {tl: [1e9], tr: [-1e9], br: [-1e9], bl: [1e9]}; st[n++] = s; seen[s] = 1;
     while (n) { const p = st[--n], x = p % w, y = (p - x) / w, a = x + y, d = x - y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (a < c.tl[0]) c.tl = [a, x, y]; if (a > c.br[0]) c.br = [a, x, y]; if (d > c.tr[0]) c.tr = [d, x, y]; if (d < c.bl[0]) c.bl = [d, x, y];
       for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (b[q] && !seen[q]) { seen[q] = 1; st[n++] = q; } } }
-    const A = (x1 - x0) * (y1 - y0); if (!best || A > best.A) best = {A, W: x1 - x0, H: y1 - y0, c}; }
-  return best && best.W > w * 0.3 && best.H > h * 0.12 ? ["tl", "tr", "br", "bl"].map(k => best.c[k].slice(1)) : null;
+    const W = x1 - x0, H = y1 - y0; if (W > w * 0.15 && H > h * 0.12) all.push({A: W * H, c}); }
+  return all.sort((a, b) => b.A - a.A).slice(0, 8).map(z => ["tl", "tr", "br", "bl"].map(k => z.c[k].slice(1)));
 }
 // straighten: the four corners become an upright rectangle
 function warp(g, w, h, q) {
@@ -53,16 +56,27 @@ function warp(g, w, h, q) {
 }
 // ruling = places where ink fills most of a strip; near ones are one line. A strip of ±2 pixels forgives a slight bend
 function rules(n, len, at, part) { const L = []; for (let i = 0; i < n; i++) { let c = 0; for (let j = 0; j < len; j += 2) if (at(i, j) || (i > 1 && at(i - 2, j)) || (i < n - 2 && at(i + 2, j))) c++; if (c * 2 > len * part) { const p = L[L.length - 1]; if (p && i - p[1] < 5) p[1] = i; else L.push([i, i]); } } return L; }
+// the upright lines may lean a little after straightening (the paper was not flat): each is tried at several leans. [left end, right end]
+function upLines(Z, w, h) { const F = new Float32Array(w), S = new Int16Array(w), s = Math.max(4, Math.round(w * 0.012)); for (let x = 0; x < w; x++) for (let k = -4; k <= 4; k++) { const d = k * s / 4; let c = 0; for (let y = 0; y < h; y += 2) { const X = Math.round(x + d * (y / h - 0.5)); if (X < 1 || X >= w - 1) continue; const p = y * w + X; if (Z[p] || Z[p - 1] || Z[p + 1]) c++; } c = c * 2 / h; if (c > F[x]) { F[x] = c; S[x] = d; } }
+  const L = []; for (let x = 0; x < w; x++) { if (F[x] < 0.62) continue; const p = L[L.length - 1]; if (p && x - p.x < w * 0.012) { if (F[x] > p.f) Object.assign(p, {x, f: F[x], d: S[x]}); } else L.push({x, f: F[x], d: S[x]}); }
+  return L.map(l => { const e = Math.ceil(Math.abs(l.d) / 2); return [l.x - e, l.x + e]; }); }
 function table(P0) {
-  const {b} = ink(P0), q = corners(b, P0.w, P0.h); if (!q) return null;
-  const T = warp(P0.g, P0.w, P0.h, q), {b: B, flat} = ink(T), {w, h} = T; if (w < 100 || h < 60) return null;
-  const V = rules(w, h, (x, y) => B[y * w + x], 0.55); if (!V.length || V[0][0] > w * 0.02) V.unshift([0, 0]); if (V[V.length - 1][1] < w * 0.98) V.push([w - 1, w - 1]);
+  let best = null; const {b, soft} = ink(P0); for (const m of [b, thick(soft, P0.w, P0.h)]) for (const q of corners(m, P0.w, P0.h)) { const T = grid(P0, q); if (T && (!best || T.n > best.n * 1.1)) best = T; } return best;
+}
+function grid(P0, q) {
+  const T = warp(P0.g, P0.w, P0.h, q), {b: B, soft: Z, flat} = ink(T), {w, h} = T; if (w < 100 || h < 60) return null;
+  const V = upLines(Z, w, h); if (!V.length || V[0][0] > w * 0.02) V.unshift([0, 0]); if (V[V.length - 1][1] < w * 0.98) V.push([w - 1, w - 1]);
   const cols = []; for (let i = 0; i + 1 < V.length; i++) { const x0 = V[i][1] + 3, x1 = V[i + 1][0] - 2, cw = x1 - x0; if (cw < w * 0.025) continue;
-    const R = rules(h, cw, (y, x) => B[y * w + x0 + x], 0.72); if (!R.length || R[0][0] > h * 0.02) R.unshift([0, 0]); if (R[R.length - 1][1] < h * 0.98) R.push([h - 1, h - 1]);
+    const R = rules(h, cw, (y, x) => Z[y * w + x0 + x], 0.75); if (!R.length || R[0][0] > h * 0.02) R.unshift([0, 0]); if (R[R.length - 1][1] < h * 0.98) R.push([h - 1, h - 1]);
     const cells = []; for (let j = 0; j + 1 < R.length; j++) { const y0 = R[j][1] + 2, y1 = R[j + 1][0] - 1; if (y1 - y0 < 12) continue; let l = cw, r = 0; for (let x = 2; x < cw - 2; x++) { let c = 0; for (let y = y0 + 2; y < y1 - 2; y++) c += B[y * w + x0 + x]; if (c > 1) { if (x < l) l = x; r = x; } } cells.push({x0, y0, x1, y1, ink: Math.max(0, r - l)}); }
     const s = cells.map(c => c.ink).sort((a, b) => a - b); cols.push({cells, wide: s[s.length >> 1] || 0, x0, x1}); }
   const most = Math.max(0, ...cols.map(c => c.cells.length)); if (most < 3) return null;
-  return {flat, w, h, cols: cols.reverse()};   // right to left, as the list is read
+  // a real list has rows of one height in several columns; a desk's grain or a shadow has not
+  const H = cols.flatMap(c => c.cells.map(z => z.y1 - z.y0)).sort((a, b) => a - b), mid = H[H.length >> 1];
+  // a line too faint to be seen leaves two rows in one cell: it is cut back into rows of the usual height
+  cols.forEach(c => { c.cells = c.cells.flatMap(z => { const k = Math.round((z.y1 - z.y0) / mid); return k < 2 || k > 15 || z.y1 - z.y0 < mid * 1.7 ? [z] : Array.from({length: k}, (_, i) => ({...z, y0: Math.round(z.y0 + (z.y1 - z.y0) * i / k), y1: Math.round(z.y0 + (z.y1 - z.y0) * (i + 1) / k)})); }); });
+  const even = H.filter(v => Math.abs(v - mid) < mid * 0.3).length * (cols.length > 1 ? 1 : 0.2);
+  return {flat, w, h, n: even, cols: cols.reverse()};   // right to left, as the list is read
 }
 function crop(T, c, pad, k) { const cw = c.x1 - c.x0, ch = c.y1 - c.y0, a = canvas(cw + pad * 2, ch + pad * 2), x = a.getContext("2d"), im = x.createImageData(cw, ch); for (let y = 0, j = 0; y < ch; y++) for (let i = 0; i < cw; i++, j += 4) { const v = T.flat[(c.y0 + y) * T.w + c.x0 + i]; im.data[j] = im.data[j + 1] = im.data[j + 2] = v; im.data[j + 3] = 255; }
   x.fillStyle = "#fff"; x.fillRect(0, 0, a.width, a.height); x.putImageData(im, pad, pad); if (k === 1) return a; const z = canvas(Math.round(a.width * k), Math.round(a.height * k)), t = z.getContext("2d"); t.imageSmoothingQuality = "high"; t.drawImage(a, 0, 0, z.width, z.height); return z; }
@@ -81,14 +95,27 @@ function fill(L) { if (L.length < 5) return L; const y = l => (l.bbox.y0 + l.bbo
   return out; }
 const row = (t, conf, img) => { const n = P.clean(t), w = n.split(" ").length, k = P.check(n); return {n, img, tips: k.filter(x => x.tip), bad: conf < 75 || w < 2 || k.length > 0}; };
 
+// quarter turns to the right
+function turn({g, w, h}, k) { if (!k) return {g, w, h}; const W = k % 2 ? h : w, H = k % 2 ? w : h, o = new Uint8Array(W * H); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = k === 1 ? h - 1 - y : k === 2 ? w - 1 - x : y, Y = k === 1 ? x : k === 2 ? h - 1 - y : w - 1 - x; o[Y * W + X] = g[y * w + x]; } return {g: o, w: W, h: H}; }
+// how well the middle of the page reads in Arabic: the share of its words that are common names or heading words, and how many there are
+async function reads(W, G) { const {flat} = ink(G), F = {flat, w: G.w, h: G.h}, c = {x0: Math.round(G.w * 0.08), x1: Math.round(G.w * 0.92), y0: Math.round(G.h * 0.35), y1: Math.round(G.h * 0.6)}, {data} = await W.recognize(crop(F, c, 8, Math.min(1, 1300 / (c.x1 - c.x0)))), w = norm(P.clean(data.text)).split(" ").filter(x => x.length > 2), hit = w.filter(x => NAMES.has(x) || HEAD.has(x)).length; return {hit, part: w.length ? hit / w.length : 0}; }
+const nameCol = T => { const m = Math.max(...T.cols.map(c => c.cells.length)); let col = 0; T.cols.forEach((c, i) => { if (c.cells.length >= m * 0.6 && c.wide > T.cols[col].wide || T.cols[col].cells.length < m * 0.6) col = i; }); return col; };
+// the same for a ruled table: six cells of the column that looks like the names
+async function readsT(W, T) { const L = T.cols[nameCol(T)].cells.filter(c => c.ink >= 20), S = [...new Set([0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map(p => L[Math.floor(p * L.length)]).filter(Boolean))]; let hit = 0, n = 0; for (const c of S) { if (c.y1 - c.y0 > (c.x1 - c.x0) * 1.2) continue; const {data} = await W.recognize(crop(T, c, 12, Math.max(0.5, Math.min(4, 64 / (c.y1 - c.y0))))), w = norm(P.clean(data.text)).split(" ").filter(x => x.length > 2); n += w.length; hit += w.filter(x => NAMES.has(x) || HEAD.has(x)).length; } return {hit, part: n ? hit / n : 0}; }
+// the page as it should be read: kept as it is when it reads well; otherwise the turn that reads best, if it is clearly better
+async function upright(W, G) { const L = [0, 1, 3, 2].map(k => { const g = turn(G, k); return {k, G: g, T: k === 2 ? 0 : table(g)}; }), any = L.some(z => z.T); if (!L[0].T) { await W.setParameters({tessedit_pageseg_mode: "6"}); const r = await reads(W, G); if (r.hit >= 6 && r.part >= 0.45) return L[0]; }   // an unruled list, upright
+  L[3].T = L[0].T ? table(L[3].G) : null; let best = null;
+  for (const z of L) { if (any && !z.T) continue; await W.setParameters({tessedit_pageseg_mode: z.T ? "7" : "6"}); const r = z.T ? await readsT(W, z.T) : await reads(W, z.G); z.n = r.hit * r.part; if (!best || z.n > (best.k ? best.n : best.n * 1.3 + 0.5)) best = z; if (r.hit >= 5 && r.part >= 0.6) break; }
+  return best; }
+
 P.read = async (file, step, want) => {
-  step && step(0, 0); const [G, W] = await Promise.all([gray(file).catch(() => { throw new Error("image"); }), reader()]), T = table(G), rows = [];
+  step && step(0, 0); const [G0, W] = await Promise.all([gray(file).catch(() => { throw new Error("image"); }), reader()]), up = await upright(W, G0), G = up.G, T = up.T, rows = [];
   if (T) {
-    let col = want; if (col == null || !T.cols[col]) { const m = Math.max(...T.cols.map(c => c.cells.length)); col = 0; T.cols.forEach((c, i) => { if (c.cells.length >= m * 0.6 && c.wide > T.cols[col].wide || T.cols[col].cells.length < m * 0.6) col = i; }); }
+    const col = want != null && T.cols[want] ? want : nameCol(T);
     const cells = T.cols[col].cells; await W.setParameters({tessedit_pageseg_mode: "7"});
     for (let i = 0; i < cells.length; i++) { step && step(i + 1, cells.length); const c = cells[i]; if (c.ink < 20) continue;
-      const data = await careful(W, T, c); if (P.isHead(data.text)) continue; const r = row(data.text, data.confidence, crop(T, c, 0, 1).toDataURL("image/jpeg", 0.8)); if (r.n) rows.push(r); }
-    if (rows.length) return {rows, cols: T.cols.length, col};
+      const data = await careful(W, T, c); if (!i && P.isHead(data.text)) continue; rows.push(row(data.text, data.confidence, crop(T, c, 0, 1).toDataURL("image/jpeg", 0.8))); }   // an unread cell stays, empty and marked, beside its picture: no student is dropped in silence
+    if (rows.length) return {rows, cols: T.cols.length, col, turn: up.k};
   }
   const {flat} = ink(G), F = {flat, w: G.w, h: G.h}; await W.setParameters({tessedit_pageseg_mode: "4"}); step && step(1, 1);
   const {data} = await W.recognize(crop(F, {x0: 0, y0: 0, x1: G.w, y1: G.h}, 0, 1), {}, {blocks: true, text: true});
@@ -96,7 +123,7 @@ P.read = async (file, step, want) => {
   for (let i = 0; i < L.length; i++) { step && step(i + 1, L.length); const l = L[i], x = l.bbox; if (P.isHead(l.text)) continue;
     const c = {x0: Math.max(0, x.x0 - 4), y0: Math.max(0, x.y0 - 4), x1: Math.min(G.w, x.x1 + 4), y1: Math.min(G.h, x.y1 + 4)}; let d = l; if (doubt(l) >= 22) { const t = await careful(W, F, c); if (doubt(t) < doubt(l)) d = t; }
     const r = row(d.text, d.confidence, crop(F, c, 0, 1).toDataURL("image/jpeg", 0.8)); if (r.n) rows.push(r); }
-  return {rows, cols: 0, col: 0};
+  return {rows, cols: 0, col: 0, turn: up.k};
 };
 
 /* ---------- a real Excel file (.xlsx), right to left, written here without a library ---------- */

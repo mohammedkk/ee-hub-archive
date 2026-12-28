@@ -73,9 +73,12 @@ C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >=
 // "2:30–4:30" → ["14:30", "16:30"]: an hour before 7 is in the afternoon
 C.times = t => { const m = String(t || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/); if (!m) return null; const f = (h, i) => String(+h < 7 ? +h + 12 : +h).padStart(2, "0") + ":" + i, a = f(m[1], m[2]); let b = f(m[3], m[4]); if (b <= a) b = String(+m[3] + 12).padStart(2, "0") + ":" + m[4]; return [a, b]; };
 // the people named in a timetable cell («م.م سالم + م.م هدى»), without their titles
-C.names = t => String(t || "").split(/\+|،|\n/).map(x => norm(x.replace(/^\s*(?:[أام]\s*\.\s*)*(?:[دمأا]\s*[.\s]\s*)?/, ""))).filter(Boolean);
+C.names = t => String(t || "").replace(/\([^)]*\)/g, "").split(/\+|،|\n/).map(x => norm(x.replace(/^\s*(?:[أام]\s*\.\s*)*(?:[دمأا]\s*[.\s]\s*)?/, ""))).filter(Boolean);
 // is this teacher in the cell: by the linked email, or by a name of two words or more that lies inside theirs, in order from the first
 C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = norm(String(name || "").replace(/^.*[:：]/, "")).split(" "); return C.names(c.t).some(n => { const w = n.split(" "); return w.length > 1 && w[0] === W[0] && w.every(x => W.includes(x)); }); };
+// an invigilator's hall is written beside the name: «سالم ناصر (قاعة 2)»; without it they are for all the row's halls
+C.invHall = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1] || "";
+C.invOf = (r, em, name) => (r.inv || []).filter(v => (v.e && v.e === em) || (!v.e && C.isTch({t: v.n}, em, name)));
 // lectures of following hours joined: [{d, s, n hours, c, t, te, h, k, tm: [from, to]}]
 C.blocks = (cells, slots) => { const out = []; [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = C.times((slots || [])[c.s]); if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
 // clashes in the weekly timetables: the same teacher, hall or section at the same time of the same study
