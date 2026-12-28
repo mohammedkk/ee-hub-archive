@@ -811,8 +811,17 @@
     drawCard(prof, p, false);
     ["me-body", "me-sub", "me-qrjoin", "me-level", "team-root"].forEach(id => { const e = $(id); if (e) e.hidden = true; });
     document.querySelectorAll(".own-only,#a-phone").forEach(e => e.hidden = true);
-    team.innerHTML = "";
+    team.innerHTML = ""; staffPanel(p, id);
     prof.insertAdjacentHTML("beforeend", `<p><a class="btn ghost" href="/account.html">← ${bi("صفحتي", "My page")}</a></p>`);
+  }
+
+  // the department's coordinator (or the developer) edits a student's account on the student's own page (exam/crd-student.js)
+  async function staffPanel(p) {
+    const own = X.isAdmin(ME); if (window.MHKV || !/^(stu|sub)$/.test(p.role || "") || !(own || (MYP && +MYP.crd))) return;
+    const box = document.createElement("div"); box.id = "pf-staff"; prof.append(box);
+    const get = s => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); });
+    try { if (!window.CRD) await get("/exam/crd-core.js"); if (!window.CRDSTU) await get("/exam/crd-student.js");
+      await CRDSTU.panel(box, {db, u: ME, p, owner: own, done: () => { const c = prof.querySelector(":scope>.card,:scope>div>.card"), t = document.createElement("div"); if (c) c.remove(); prof.prepend(t); drawCard(t, p, false); }}); } catch (e) { console.warn("staff", e.code || e); }
   }
 
   async function start() {
