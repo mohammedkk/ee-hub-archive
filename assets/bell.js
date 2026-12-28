@@ -43,14 +43,18 @@ window.MHKRoster = window.MHKRoster || (() => {
     for (let i = 0; i < L.length; i += 10) await Promise.all(L.slice(i, i + 10).map(e => db.collection("classInv").doc(e).collection("c").doc(c.id)
       .set({did: key, rid, name: c.name || "", subjectName: c.subjectName || "", teacher: c.teacher || "", by, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => n++, e2 => console.warn("invite", e2.code || e2))));
     return n; };
-  const pull = async (db, c, key, by) => { if (!key) return null;
-    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => null)))).filter(Boolean); if (!L.length) return null;
+  const pull = async (db, c, key, by) => { if (!key) return null; let failed = false;
+    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => { failed = true; return null; })))).filter(Boolean); if (!L.length) return null;
     const ms = x => x.at && x.at.toMillis ? x.at.toMillis() : 0, top = Math.max(...L.map(ms)), old = (await ref(db, c.id).get()).data() || {}; if ((old.off || 0) >= top) return null;
-    const names = [...(old.names || [])], have = new Set(names.map(norm)); let added = 0, invited = 0;
+    // a student the coordinator moved out of the section leaves its list too: only names the official list itself had brought (offN), never the
+    // teacher's own, and only when every official list was read
+    const now = new Set([].concat(...L.map(x => x.names || [])).map(norm)), out = new Set(failed ? [] : (old.offN || []).filter(k => !now.has(k)));
+    const names = (old.names || []).filter(n => !out.has(norm(n))), have = new Set(names.map(norm)), mine = new Set((old.names || []).map(norm)); let added = 0, invited = 0;
+    const offN = [...now].filter(k => k && (!mine.has(k) || (old.offN || []).includes(k))).slice(0, 300);
     L.forEach(x => (x.names || []).forEach(n => { const k = norm(n); if (k && !have.has(k) && names.length < 300) { have.add(k); names.push(n); added++; } }));
-    await ref(db, c.id).set({names, off: top, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
+    await ref(db, c.id).set({names, off: top, offN: failed ? [...new Set([...(old.offN || []), ...offN])].slice(0, 300) : offN, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
     for (const x of L) if (ms(x) > (old.off || 0) && !(x.cls || []).includes(c.id)) invited += await invite(db, c, key, x.rid, x.ems || [], by);
-    return {added, invited, total: names.length}; };
+    return {added, invited, removed: out.size, total: names.length}; };
   // members: [{id, name, status}] → which listed names are held, and what to do with each request
   const plan = (list, members) => { const held = {}, ask = {}, out = {};
     members.forEach(m => { const r = match(m.name, list); out[m.id] = r; if (r.hit == null) return; if (m.status === "approved") held[r.hit] = m.id; else if (m.status === "pending") (ask[r.hit] = ask[r.hit] || []).push(m.id); });

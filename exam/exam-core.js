@@ -179,10 +179,13 @@ X.qrPng = (text, title, sub, file) => {
   document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 300);
 };
 X.dlBtn = (cls) => `<button class="${cls || "btn ghost"}" type="button" data-qrdl>⬇️ ${X.bi("تنزيل الباركود", "Download QR")}</button>`;
+// the code reader (127 KB) is fetched only when something is to be scanned; it is on the offline list, so it works with no internet too
+let qrLib = null;
+X.needQR = () => window.jsQR ? Promise.resolve() : (qrLib = qrLib || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/lib/jsQR.min.js"; s.onload = ok; s.onerror = () => { qrLib = null; s.remove(); no(new Error("qr reader")); }; document.head.appendChild(s); }));
 // X.scanFile(file) → the text of the QR in a picture, or "" (tries several sizes and inverted codes)
 X.scanFile = async file => {
   const url = URL.createObjectURL(file), im = new Image();
-  try { im.src = url; await im.decode(); const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true});
+  try { await X.needQR(); im.src = url; await im.decode(); const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true});
     for (const max of [900, 1600, 500, 2400]) { const r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.round(im.naturalWidth * r); c.height = Math.round(im.naturalHeight * r);
       g.drawImage(im, 0, 0, c.width, c.height); const x = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, {inversionAttempts: "attemptBoth"}); if (x && x.data) return x.data; }
     return ""; } catch (e) { return ""; } finally { URL.revokeObjectURL(url); }
@@ -195,6 +198,7 @@ X.picBtn = (onText, onFail, cls) => { const l = document.createElement("label");
 
 // camera QR scanner: calls onText(text) for each code found; returns a stop() function
 X.scanner = async (video, onText) => {
+  await X.needQR();
   const st = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
   video.srcObject = st; video.setAttribute("playsinline", ""); await video.play();
   const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true}); let on = true, last = "", lastT = 0, n = 0;
