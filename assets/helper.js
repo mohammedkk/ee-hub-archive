@@ -107,7 +107,8 @@ html:not([data-lang=en]) #mhk-help [lang=en],html[data-lang=en] #mhk-help [lang=
   // a button pressed 4 times within 8 seconds while nothing on the page changes. Not in simulators (switches are pressed often) or exams
   if (!/^\/(vlab|sim)\//.test(location.pathname) && !EXAM) {
     let el = null, n = 0, t0 = 0, mo = null; const reset = () => { if (mo) mo.disconnect(); mo = null; el = null; n = 0; };
-    addEventListener("click", e => { const b = e.target.closest && e.target.closest("button,a.btn,a.tbtn,[role=button]"); if (!b || b.closest("#mhk-help") || b.disabled) return reset();
+    addEventListener("click", e => { if (!e.isTrusted) return;   // the page pressing its own buttons (lists loading themselves) is nobody struggling
+      const b = e.target.closest && e.target.closest("button,a.btn,a.tbtn,[role=button]"); if (!b || b.closest("#mhk-help") || b.disabled) return reset();
       const now = Date.now(); if (b !== el || now - t0 > 8000) { reset(); el = b; t0 = now; n = 1; const url = location.href; mo = new MutationObserver(() => reset()); mo.observe(document.body, {childList: true, subtree: true, attributes: true, characterData: true}); addEventListener("hashchange", reset, {once: true}); addEventListener("scroll", reset, {once: true}); return; }
       if (++n >= 4) { reset(); note("stuck"); } }, true);
   }
