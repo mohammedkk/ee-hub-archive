@@ -572,7 +572,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('dzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   $('dzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
-  if (XM) xmStart(d);
+  // the exam page (exam/sim.js) takes a step back and removes one cord through this
+  if (XM) { xmStart(d); XM.api.edit = {get cords() { return cords; }, get sel() { return selCord; }, get pick() { return pick; }, sig: () => JSON.stringify(S.tb), off: () => (S.power ? (warn(), 0) : 1), snd, set: c => { cords = c; selCord = -1; pick = null; draw(); save(); }}; XM.track(); }
   renderAll(); requestAnimationFrame(tick);
 });
 

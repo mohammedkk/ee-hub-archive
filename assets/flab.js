@@ -757,7 +757,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('fzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); P.style.width = (100 * viewK) + '%'; };
   $('fzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); P.style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
-  if (XM) xmStart(d);
+  // the exam page (exam/sim.js) takes a step back and removes one cord through this
+  if (XM) { xmStart(d); XM.api.edit = {get cords() { return cords; }, get sel() { return selCord; }, get pick() { return pick; }, sig: () => '', off: () => (live() ? (warn(), 0) : 1), snd, set: c => { cords = c; selCord = -1; pick = null; dirty = true; draw(); save(); }}; XM.track(); }
   renderAll(); gReset(); requestAnimationFrame(tick);
 });
 
