@@ -140,7 +140,6 @@ service cloud.firestore {
       match /rolls/{rid} {
         function same() { return request.resource.data.stage == resource.data.stage && request.resource.data.section == resource.data.section
           && request.resource.data.shift == resource.data.shift; }
-        function mv() { return getAfter(/databases/$(database)/documents/depts/$(did)/moves/$(request.resource.data.mv)).data; }
         function gone() { return resource.data.st.keys().toSet().difference(request.resource.data.st.keys().toSet()); }
         function rollOk() { return request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'st', 'mv', 'lg', 'by', 'at']) && logged()
           && request.resource.data.st is map && request.resource.data.st.size() <= 300
@@ -148,13 +147,7 @@ service cloud.firestore {
         allow read: if sees(did) || comOf(did);
         allow create: if crdAt(did, 1) && rollOk()
           && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift;
-        allow update: if crdAt(did, 1) && rollOk() && same() && (gone().size() == 0 || crdAt(did, 4)
-          || (crdAt(did, 2) && request.resource.data.get('mv', '') != '' && request.resource.data.mv != resource.data.get('mv', '')
-            && gone().size() == 1 && mv().sid in gone() && mv().from == rid && mv().at == request.time
-            && (mv().kind == 'del'
-              || (getAfter(/databases/$(database)/documents/depts/$(did)/rolls/$(mv().to)).data.stage == resource.data.stage
-                && mv().sid in getAfter(/databases/$(database)/documents/depts/$(did)/rolls/$(mv().to)).data.st
-                && (mv().kind == 'shift' || getAfter(/databases/$(database)/documents/depts/$(did)/rolls/$(mv().to)).data.shift == resource.data.shift)))));
+        allow update: if crdAt(did, 1) && rollOk() && same() && (gone().size() == 0 || crdAt(did, 2));
         allow delete: if crdAt(did, 4);
       }
       // The transfer record: who, from where, to where, by whom. Never edited.

@@ -105,7 +105,7 @@ VIEW.home = el => {
     wait && ["cases", `${wait} طلب ينتظر ردك.`, `${wait} request(s) waiting.`], ...examTodo(), ...rolls().filter(r => !(S.tt[r.id] || {}).pub).slice(0, 3).map(r => ["tt", `لم يُنشر الجدول الأسبوعي: ${C.rname(r)}.`, `Timetable not published: ${C.rname(r, 1)}.`])].filter(Boolean);
   el.innerHTML = `<div class="kpis">${kpi(s.students, "طالب في القوائم", "students listed", "rolls")}${kpi(rolls().length, "شعبة", "sections", "rolls")}${kpi(wait, "طلب بانتظار الرد", "requests waiting", "cases")}${kpi(s.tt, "جدول أسبوعي منشور", "timetables published", "tt")}${kpi(s.exams, "جدول امتحاني منشور", "exam timetables", "exams")}</div>
     ${todo.length ? card(`<h2>${bi("المطلوب الآن", "To do now")}</h2>${todo.map(t => `<p><button type="button" class="lnk" data-go="${t[0]}">${bi(esc(t[1]), esc(t[2]))}</button></p>`).join("")}`) : ""}
-    ${card(`<h2>${S.dep ? bi("صلاحيات وكيل المقرر", "The deputy's permissions") : bi("صلاحيات مقرر القسم", "The coordinator's permissions")}</h2><ul style="margin:0;padding-inline-start:22px">${(S.dep ? ROLE_PERMS.of("dep").perms.map(x => [x[2], x[3]]) : C.LEVELS[0].perks).map(x => `<li style="margin:6px 0">${bi(...x)}</li>`).join("")}</ul>`)}`;
+    ${card(`<h2>${S.dep ? bi("صلاحيات وكيل المقرر", "The deputy's permissions") : bi("صلاحيات مقرر القسم", "The coordinator's permissions")}</h2><ul style="margin:0;padding-inline-start:22px">${(S.dep ? ROLE_PERMS.of("dep").perms.map(x => [x[2], x[3]]) : C.LEVELS[0].perks).map((x, i) => `<li style="margin:6px 0"><b>${i + 1}.</b> ${bi(...x)}</li>`).join("")}</ul>`)}`;
   el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { S.tab = b.dataset.go; draw(); });
 };
 

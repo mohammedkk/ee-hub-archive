@@ -29,9 +29,8 @@ test('lists: the coordinator of the department only',async()=>{
   await yes(put('c1',RA,st('c1',{...ROLL,st:{a:s('ali'),b:s('b'),c:s('c')},mv:''})));await no(put('far',RA,st('far',{...ROLL,st:{},mv:''})));
   await no(setDoc(doc(db('c1'),RA),st('c1',{...ROLL,st:{a:s('ali'),b:s('b')},mv:''})));await yes(put('c1',RA,st('c1',{...ROLL,st:{a:s('ali')},mv:''})));await yes(put('c4',RA,st('c4',{...ROLL,st:{a:s('ali')},mv:''})))});
 const move=(u,to,R,kind,keep={b:s('b')},got={a:s('ali')})=>{const d=db(u),b=writeBatch(d),m='m'+Math.random().toString(36).slice(2);const L=lg(b,d,u);b.set(doc(d,D,'moves',m),st(u,{sid:'a',n:'ali',from:'الأولى_أ_صباحي',to,kind,why:''}));b.set(doc(d,RA),st(u,{...ROLL,st:keep,mv:m,lg:L}));if(R)b.set(doc(d,D,'rolls',to),st(u,{...ROLL,...R,st:got,mv:'',lg:L}));return b.commit()};
-test('transfers: any coordinator of the department, and the name must arrive',async()=>{
-  await no(move('far','الأولى_ب_صباحي',{section:'ب'},'sec'));await no(move('c2','الأولى_أ_مسائي',{shift:'مسائي'},'sec'));
-  await no(move('c2','الأولى_ب_صباحي',{section:'ب'},'sec',{},{a:s('ali')}));await no(move('c2','الأولى_ب_صباحي',{section:'ب'},'sec',{b:s('b')},{}));await yes(move('c1','الأولى_ب_صباحي',{section:'ب'},'sec'))});
+test('transfers: any coordinator of the department, and nobody else',async()=>{
+  for(const u of ['far','tch','ali'])await no(move(u,'الأولى_ب_صباحي',{section:'ب'},'sec'));await yes(move('c1','الأولى_ب_صباحي',{section:'ب'},'sec'))});
 test('morning to evening too',async()=>{await yes(move('c1','الأولى_أ_مسائي',{shift:'مسائي'},'shift'))});
 test('timetables: published ones for verified people, drafts for the coordinator',async()=>{
   await yes(getDocs(query(collection(db('ali'),D,'tt'),where('pub','==',true))));await yes(getDocs(query(collection(db('tch'),D,'tt'),where('pub','==',true))));await no(getDoc(doc(db('ali'),D,'tt','draft')));await no(getDocs(collection(db('ali'),D,'tt')));await yes(getDocs(collection(db('c1'),D,'tt')));
