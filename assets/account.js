@@ -5,7 +5,7 @@
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
 (() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=31d1a7ce"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=4433defe"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
 (() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=5d03362f"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
@@ -976,7 +976,7 @@ function accountPage() {
   const r = $("acct-root"); if (!r) return;
   const LABS = window.LABS || [];
   auth.onAuthStateChanged(async u => {
-    $("a-out").hidden = !!u; $("a-in").hidden = !u;
+    $("a-out").hidden = !!u; $("a-in").hidden = !u; if ($("a-wait")) $("a-wait").hidden = true;
     if (!u) { const l = $("a-out").querySelector("a.tbtn"); if (l) l.href = loginHref0(); return; }   // back to the same page after signing in (someone's QR: ?id=)
     $("a-name").textContent = nameOf(u); $("a-mail").textContent = u.email || "";
     const av = $("a-av"); if (av) { av.textContent = ""; if (u.photoURL) { const im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = u.photoURL; av.appendChild(im); } else av.textContent = (nameOf(u)[0] || "?").toUpperCase(); }
