@@ -57,6 +57,7 @@ const MENU = [
   {ar: "ℹ️ حول التطبيق", en: "ℹ️ About", about: true, items: [
     ["/credit/#pay", "💳 آلية الدفع وشحن الرصيد", "💳 Payment and top-up"],
     ["/credit/#balance", "🔋 رصيدي المتبقي", "🔋 My remaining credit"],
+    ["/privacy/", "🔒 الخصوصية وبيانات المستخدمين", "🔒 Privacy and user data"],
     ["#about-app", "🔄 إصدار التطبيق وتحديثه", "🔄 App version and update"]]}
 ];
 const bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e}</span>`;
@@ -350,8 +351,8 @@ const LEVEL_MIN = [0, 300, 900, 1800, 3000];   // students
 const levelMins = role => (role === "tch" ? [0, 300, 900, 1800] : LEVEL_MIN);   // teachers have four levels: new, active (5 h), advanced (15 h), distinguished (30 h)
 const PLUS_MIN = 60;   // one evaluation point (Plus) from a teacher = an hour on the total (assets/merit.js; the rules hold the same number)
 const LEVELS = {
-  stu: [["◽", "طالب جديد", "New student", "#64748b"], ["🌱", "طالب نشِط", "Active student", "#16a34a"], ["⚡", "طالب متقدّم", "Advanced student", "#2563eb"], ["🔷", "طالب خبير", "Expert student", "#7c3aed"], ["👑", "طالب مميّز", "Distinguished student", "#c58a00"]],
-  tch: [["◽", "أستاذ جديد", "New teacher", "#64748b"], ["🌱", "أستاذ نشِط", "Active teacher", "#16a34a"], ["⚡", "أستاذ متقدّم", "Advanced teacher", "#2563eb"], ["👑", "أستاذ مميّز", "Distinguished teacher", "#c58a00"]]
+  stu: [["◽", "طالب جديد", "New student", "#64748b"], ["🌱", "طالب نشِط", "Active student", "#15803d"], ["⚡", "طالب متقدّم", "Advanced student", "#2563eb"], ["🔷", "طالب خبير", "Expert student", "#7c3aed"], ["👑", "طالب مميّز", "Distinguished student", "#c58a00"]],
+  tch: [["◽", "أستاذ جديد", "New teacher", "#64748b"], ["🌱", "أستاذ نشِط", "Active teacher", "#15803d"], ["⚡", "أستاذ متقدّم", "Advanced teacher", "#2563eb"], ["👑", "أستاذ مميّز", "Distinguished teacher", "#c58a00"]]
 };
 // what each student level adds (each level keeps the ones below it); a teacher's are in exam/role-perms.js
 const PERKS = [[],

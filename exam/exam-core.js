@@ -180,7 +180,9 @@ X.qrPng = (text, title, sub, file) => {
 };
 X.dlBtn = (cls) => `<button class="${cls || "btn ghost"}" type="button" data-qrdl>⬇️ ${X.bi("تنزيل الباركود", "Download QR")}</button>`;
 // X.scanFile(file) → the text of the QR in a picture, or "" (tries several sizes and inverted codes)
+const needQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/lib/jsQR.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 X.scanFile = async file => {
+  await needQR();
   const url = URL.createObjectURL(file), im = new Image();
   try { im.src = url; await im.decode(); const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true});
     for (const max of [900, 1600, 500, 2400]) { const r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.round(im.naturalWidth * r); c.height = Math.round(im.naturalHeight * r);
@@ -195,6 +197,7 @@ X.picBtn = (onText, onFail, cls) => { const l = document.createElement("label");
 
 // camera QR scanner: calls onText(text) for each code found; returns a stop() function
 X.scanner = async (video, onText) => {
+  await needQR();
   const st = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
   video.srcObject = st; video.setAttribute("playsinline", ""); await video.play();
   const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true}); let on = true, last = "", lastT = 0, n = 0;

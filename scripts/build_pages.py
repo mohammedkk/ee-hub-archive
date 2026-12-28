@@ -256,6 +256,30 @@ def page(path, title, desc, body, ld, crumbs, extra_head=""):
 """
 
 
+def privacy_page():
+    sec = lambda a, e, items: f"<h2>{bi(a, e)}</h2><ul>" + "".join(f"<li>{bi(x, y)}</li>" for x, y in items) + "</ul>"
+    body = f"""<h1>{bi('الخصوصية وبيانات المستخدمين', 'Privacy and user data')}</h1>
+<p>{bi('توضّح هذه الصفحة ما تحفظه البوابة عنك، ومن يراه، وكيف تأخذ نسخة منه أو تطلب حذفه.', 'What the portal keeps about you, who sees it, and how to take a copy of it or ask for it to be deleted.')}</p>
+<div class="card" id="pv"><h2 style="margin-top:0">{bi('بياناتي', 'My data')}</h2><div id="pv-act"><p>…</p></div></div>
+""" + sec('ما الذي نحفظه', 'What is kept', [
+        ('بيانات الحساب: الاسم والبريد الإلكتروني والصورة، ورقم الهاتف لمن وثّقه.', 'Account: name, email and photo, and the phone number of those who verified one.'),
+        ('الملف الشخصي: الجامعة والكلية والقسم والمرحلة والشعبة ونوع الدراسة والرقم الجامعي.', 'Profile: university, college, department, year, section, study and university number.'),
+        ('نشاطك: تقدّمك في المختبرات وملاحظاتك ووقت الاستخدام وآخر ظهور، ورسائلك داخل البوابة.', 'Activity: lab progress, notes, time of use and last visit, and your messages inside the portal.'),
+        ('الامتحانات والحضور: إجاباتك ودرجاتك والصور التي تلتقطها داخل الامتحان وسجل حضورك.', 'Exams and attendance: your answers, marks, the pictures you take inside an exam, and your attendance.')]) + sec('من يراها', 'Who sees it', [
+        ('درجات الامتحانات يراها أستاذ المادة ومطور البوابة، ودرجات السعي يراها أيضاً مقرر القسم واللجنة الامتحانية. لا يراها زملاؤك.', 'Exam marks are seen by the course teacher and the developer; coursework marks also by the department coordinator and the exam committee. Other students do not see them.'),
+        ('ملفك الشخصي يظهر لمستخدمي البوابة المسجّلين. الرقم الجامعي ورقم الهاتف لا يظهران فيه.', 'Your profile is visible to signed-in users. The university number and the phone number are not shown on it.'),
+        ('لا تُباع البيانات ولا تُعطى لجهات إعلانية.', 'Data is not sold or given to advertisers.')]) + sec('الخدمات التي نستخدمها', 'Services used', [
+        ('تُحفظ البيانات في خدمة Firebase التابعة لشركة Google، ويُستضاف الموقع على GitHub Pages.', 'Data is stored in Google Firebase; the site is hosted on GitHub Pages.'),
+        ('تُستخدم Google Analytics لمعرفة عدد الزيارات والصفحات الأكثر استخداماً.', 'Google Analytics counts visits and the most used pages.'),
+        ('يُحفظ جزء من بياناتك على جهازك لتعمل البوابة دون إنترنت. مسح بيانات الموقع من المتصفح يزيله من الجهاز.', 'Some of your data is kept on your device so the portal works offline. Clearing the site data in the browser removes it from the device.')]) + sec('الحذف', 'Deletion', [
+        ('عند طلب الحذف يراجع المطور الطلب ثم يحذف الحساب وبياناته.', 'When you ask, the developer reviews the request and then deletes the account and its data.'),
+        ('قد تبقى درجات الامتحانات الرسمية لدى الأستاذ لأنها جزء من سجل المادة.', "Official exam marks may stay with the teacher as part of the course's record.")]) + f"""
+<p>{bi('للاستفسار:', 'Questions:')} <a href="mailto:mhmdhmazahkut@gmail.com" dir="ltr">mhmdhmazahkut@gmail.com</a></p>
+<script defer src="/assets/privacy.js?v={ver('assets/privacy.js')}"></script>"""
+    return page("privacy/", "الخصوصية وبيانات المستخدمين | بوابة الهندسة الكهربائية", "ما تحفظه بوابة الهندسة الكهربائية عن المستخدم ومن يراه، وتنزيل نسخة من البيانات وطلب حذف الحساب.", body, None,
+                [("الرئيسية", "Home", "/"), ("الخصوصية", "Privacy", None)])
+
+
 def vlink(t, v):
     return "https://www.youtube.com/watch?v=" + v[0] + (("&list=" + t["pl"]) if t.get("pl") else "")
 
@@ -579,7 +603,6 @@ def account_page(teach):
 </div></div>
 <script>window.LABS={json.dumps(labs, ensure_ascii=False)};</script>
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
-<script defer src="/exam/lib/jsQR.min.js"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
 <script defer src="/exam/labexps.js?v={ver('exam/labexps.js')}"></script>
@@ -621,7 +644,7 @@ def credit_page():
 <script defer src="/assets/credit.js?v={ver('assets/credit.js')}"></script>"""
     return page("credit/", "الدفع والرصيد | Payment and credit – بوابة الهندسة الكهربائية", "How to pay, top up and check the credit for the simulators.", body, None,
                 [("الرئيسية", "Home", "/"), ("الدفع والرصيد", "Payment and credit", None)], f"""<link rel="stylesheet" href="/exam/exam.css?v={ver('exam/exam.css')}">
-<style>#ex-acct{{display:none}}.cr-t{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}}.cr-t a{{flex:1 1 200px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--bg)}}.cr-t a[aria-current]{{background:var(--cu);border-color:var(--cu);color:#fff}}.cr-p{{display:flex;gap:10px;flex-wrap:wrap}}.cr-p button{{flex:1 1 130px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.6}}.cr-p button[aria-pressed=true]{{border-color:var(--cu)}}.cr-p b{{font-size:1.4em;display:block}}#cr-root .card{{margin:0 0 14px}}#cr-root h2{{margin-top:0}}.cr-n{{font-size:3em;font-weight:700;line-height:1.2}}.cr-bar{{height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0}}.cr-bar i{{display:block;height:100%;background:var(--cu)}}#cr-code{{letter-spacing:2px;text-transform:uppercase}}</style>
+<style>#ex-acct{{display:none}}.cr-t{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}}.cr-t a{{flex:1 1 200px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--bg)}}.cr-t a[aria-current]{{background:var(--cu);border-color:var(--cu);color:var(--onc,#fff)}}.cr-p{{display:flex;gap:10px;flex-wrap:wrap}}.cr-p button{{flex:1 1 130px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.6}}.cr-p button[aria-pressed=true]{{border-color:var(--cu)}}.cr-p b{{font-size:1.4em;display:block}}#cr-root .card{{margin:0 0 14px}}#cr-root h2{{margin-top:0}}.cr-n{{font-size:3em;font-weight:700;line-height:1.2}}.cr-bar{{height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0}}.cr-bar i{{display:block;height:100%;background:var(--cu)}}#cr-code{{letter-spacing:2px;text-transform:uppercase}}</style>
 """)
 
 
@@ -644,7 +667,7 @@ def writing_page():
 
 def timetable_page():
     body = f"""<div id="tt-root"><div class="card"><p>⏳</p></div></div>
-<style>.tg-tabs{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}}.tg-tabs button{{flex:1 1 180px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}}.tg-tabs button[aria-selected=true]{{background:var(--cu);border-color:var(--cu);color:#fff}}.tg-row{{display:flex;gap:8px;flex-wrap:wrap}}.tg-step{{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}}</style>
+<style>.tg-tabs{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}}.tg-tabs button{{flex:1 1 180px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}}.tg-tabs button[aria-selected=true]{{background:var(--cu);border-color:var(--cu);color:var(--onc,#fff)}}.tg-row{{display:flex;gap:8px;flex-wrap:wrap}}.tg-step{{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}}</style>
 <script defer src="/assets/schedule.js?v={ver('assets/schedule.js')}"></script>
 <script>addEventListener("DOMContentLoaded",()=>MHKSched.page(document.getElementById("tt-root")))</script>"""
     return page("timetable/", "جدول المحاضرات | Lecture timetable – بوابة الهندسة الكهربائية", "A lecture timetable opened from its QR code.", body, None,
@@ -1053,7 +1076,7 @@ def del003_page():
 
 def write_sw(teach):
     arts = load_articles()
-    pages = ["/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
+    pages = ["/", "/privacy/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
     assets = [f"/assets/credit.js?v={ver('assets/credit.js')}", f"/assets/sub.css?v={ver('assets/sub.css')}", f"/assets/account.js?v={ver('assets/account.js')}", f"/assets/bell.js?v={ver('assets/bell.js')}", f"/assets/link.js?v={ver('assets/link.js')}", f"/assets/db.js?v={ver('assets/db.js')}", f"/assets/helper.js?v={ver('assets/helper.js')}", f"/assets/alerts.js?v={ver('assets/alerts.js')}", f"/assets/app.js?v={ver('assets/app.js')}", "/assets/app.js", f"/assets/sitenav.js?v={ver('assets/sitenav.js')}", f"/assets/challenges.js?v={ver('assets/challenges.js')}", "/assets/challenges.json", f"/assets/writing-academic.js?v={ver('assets/writing-academic.js')}", f"/assets/writing-guide.js?v={ver('assets/writing-guide.js')}", f"/assets/vlab-engine.js?v={ver('assets/vlab-engine.js')}", f"/assets/vlab-logic.js?v={ver('assets/vlab-logic.js')}", f"/assets/mlab.js?v={ver('assets/mlab.js')}", f"/assets/clab.js?v={ver('assets/clab.js')}", f"/assets/dlab.js?v={ver('assets/dlab.js')}", f"/assets/flab.js?v={ver('assets/flab.js')}", f"/assets/nlab.js?v={ver('assets/nlab.js')}", f"/assets/xlab-core.js?v={ver('assets/xlab-core.js')}", f"/assets/xlab-report.js?v={ver('assets/xlab-report.js')}", f"/assets/schem.js?v={ver('assets/schem.js')}"] + [f"/assets/{x[1]}.js?v={ver('assets/' + x[1] + '.js')}" for x in XLABS if x[1]] + [
               f"/assets/search-index.json?v={ver('assets/search-index.json')}", "/manifest.webmanifest",
               "/icons/favicon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/qr-android.svg", "/icons/qr-ios.svg", FONT_CSS] + FB_SDK
@@ -1169,6 +1192,7 @@ def main():
     (ROOT / "writing").mkdir(exist_ok=True); (ROOT / "writing" / "index.html").write_text(writing_page(), encoding="utf-8")
     (ROOT / "timetable").mkdir(exist_ok=True); (ROOT / "timetable" / "index.html").write_text(timetable_page(), encoding="utf-8")
     (ROOT / "credit").mkdir(exist_ok=True); (ROOT / "credit" / "index.html").write_text(credit_page(), encoding="utf-8")
+    (ROOT / "privacy").mkdir(exist_ok=True); (ROOT / "privacy" / "index.html").write_text(privacy_page(), encoding="utf-8")
     (ROOT / "teachers").mkdir(exist_ok=True); (ROOT / "teachers" / "index.html").write_text(teachers_page(), encoding="utf-8")
     (ROOT / "team").mkdir(exist_ok=True); (ROOT / "team" / "index.html").write_text(team_page(), encoding="utf-8")
     # Course list on the home page points at the lab pages.
@@ -1184,7 +1208,7 @@ def main():
     if (ROOT / "hub" / "index.html").exists():
         urls += [("hub/", "0.9", "weekly")] + [("hub/" + q.name + "/", "0.8", "weekly") for q in sorted((ROOT / "hub").iterdir()) if q.is_dir() and (q / "index.html").exists()]
     if (ROOT / "sim" / "advanced.html").exists(): urls.append(("sim/advanced.html", "0.7", "monthly"))
-    urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
+    urls.append(("privacy/", "0.3", "yearly")); urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
     if (ROOT / "projects" / "index.html").exists(): urls.append(("projects/", "0.8", "weekly"))   # the project bank
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"  <url><loc>{SITE}/{u}</loc><lastmod>{TODAY}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n" for u, p, f in urls) + "</urlset>\n"

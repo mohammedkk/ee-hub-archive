@@ -134,5 +134,15 @@ if (/^\/(?:labs|sim|vlab)\//.test(location.pathname)) {
 
 /* The portal's one main menu (assets/sitenav.js), on every page that has the app shell. */
 if (!window.SiteNav && !document.querySelector('script[src^="/assets/sitenav.js"]')) {
-  const s = document.createElement("script"); s.src = "/assets/sitenav.js?v=d12b8840"; document.head.append(s);
+  const s = document.createElement("script"); s.src = "/assets/sitenav.js?v=d3ff10b0"; document.head.append(s);
 }
+/* Fields drawn with their name in a separate <label> (simulators, calculators): tie the two together, so screen readers say the name
+   and a tap on the name reaches the field. */
+(() => {
+  let n = 0;
+  const SEL = "input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea";
+  const name = e => { if (e.labels && e.labels.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.title) return;
+    let p = e; for (let k = 0; k < 3 && p && p.parentElement; k++) { let s = p.previousElementSibling; while (s) { if (s.matches("label:not([for]),.lb,.lab,b,span,th") && !s.querySelector(SEL) && s.textContent.trim()) { s.id = s.id || "fl" + ++n; e.setAttribute("aria-labelledby", s.id); if (s.tagName === "LABEL") { e.id = e.id || "ff" + n; s.htmlFor = e.id; } return; } s = s.previousElementSibling; } p = p.parentElement; if (p.querySelectorAll(SEL).length > 1) break; } };
+  const all = () => document.querySelectorAll(SEL).forEach(name);
+  if (document.readyState === "complete") all(); else addEventListener("load", all); setTimeout(all, 900); addEventListener("focusin", e => { if (e.target.matches && e.target.matches(SEL)) name(e.target); });
+})();

@@ -1381,20 +1381,46 @@ async function expected() {   // [{uid, name}] of everyone who should sit this e
   if (S.exp && !S.exp.length) S.exp = null;
   return S.exp;
 }
+// quality of each question, as large exam systems report it: facility = share of the marks earned on it; discrimination = correlation
+// between the mark on the question and the mark on the rest of the paper. With few papers the second says nothing, so it waits for 10.
+const ITEM_MIN = 10;
+function itemStats(Q) {
+  return Object.entries(Q).map(([id, k], i) => { const n = k.n, w = k.q.pt || 1, xs = k.xy.map(p => +p[0] || 0), ys = k.xy.map(p => +p[1] || 0), m = a => a.reduce((x, y) => x + y, 0) / n, mx = m(xs), my = m(ys);
+    let c = 0, vx = 0, vy = 0; xs.forEach((x, j) => { c += (x - mx) * (ys[j] - my); vx += (x - mx) ** 2; vy += (ys[j] - my) ** 2; });
+    const f = Math.round(mx / w * 100), d = n >= ITEM_MIN && vx > 1e-9 && vy > 1e-9 ? Math.round(c / Math.sqrt(vx * vy) * 100) : null;
+    const v = n < ITEM_MIN ? "few" : d != null && d < 0 ? "bad" : f <= 5 ? "bad" : d != null && d < 20 ? "weak" : f >= 95 ? "easy" : "good";
+    return {id, q: k.q, x: k.q.x, n, f, d, v}; }).sort((a, b) => ["bad", "weak", "easy", "few", "good"].indexOf(a.v) - ["bad", "weak", "easy", "few", "good"].indexOf(b.v) || a.f - b.f);
+}
+const ITEM_V = {bad: ["🔴 راجع السؤال أو مفتاح إجابته", "Check the question or its key"], weak: ["🟠 تمييز ضعيف", "Weak discrimination"], easy: ["🟡 سهل جداً", "Very easy"], few: ["⚪ الأوراق قليلة", "Too few papers"], good: ["🟢 جيد", "Good"]};
+function itemsHTML(L, S) {
+  if (!L.length) return ""; const en = !ar(), o = (v, a, e) => `<option value="${v}">${en ? e : a}</option>`, sel = (id, a, e, h) => `<label style="flex:1 1 150px">${bi(a, e)} <select id="${id}">${o("", "الكل", "All")}${h}</select></label>`;
+  return `<details${S.itemsOpen ? " open" : ""} id="s-items"><summary>🔬 ${bi("تحليل جودة الأسئلة", "Question quality")} (${L.length})</summary>
+    <p class="lead" style="margin:6px 0">${bi(`السهولة: نسبة الدرجات التي حصل عليها الطلاب في السؤال. التمييز: هل يصيب فيه المتفوقون أكثر من غيرهم، ويُحسب بعد ${ITEM_MIN} أوراق على الأقل.`, `Facility: the share of the marks earned on the question. Discrimination: whether stronger students do better on it, worked out from ${ITEM_MIN} papers or more.`)}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${sel("si-v", "الحكم", "Verdict", Object.entries(ITEM_V).map(([k, v]) => o(k, v[0], v[1])).join(""))}${sel("si-f", "السهولة", "Facility", o("0-34", "صعب: 0–34%", "Hard: 0–34%") + o("35-65", "متوسط: 35–65%", "Medium: 35–65%") + o("66-94", "سهل: 66–94%", "Easy: 66–94%") + o("95-100", "سهل جداً: 95–100%", "Very easy: 95–100%"))}${sel("si-d", "التمييز", "Discrimination", o("-100--1", "سالب", "Negative") + o("0-19", "ضعيف جداً: 0–19", "Very weak: 0–19") + o("20-29", "ضعيف: 20–29", "Weak: 20–29") + o("30-49", "كافٍ: 30–49", "Adequate: 30–49") + o("50-100", "جيد جداً: 50 فأكثر", "Very good: 50+"))}</div>
+    <div style="overflow-x:auto" tabindex="0"><table class="tbl"><thead><tr><th>${bi("السؤال", "Question")}</th><th>${bi("التجربة", "Exp.")}</th><th>${bi("الأوراق", "Papers")}</th><th>${bi("السهولة", "Facility")}</th><th>${bi("التمييز", "Discrimination")}</th><th>${bi("الحكم", "Verdict")}</th></tr></thead><tbody id="si-rows"></tbody></table></div></details>`;
+}
+function itemsUI(L, S) {
+  if (!$("si-rows")) return; const F = S.itemF = S.itemF || {}, inR = (v, r) => { const m = /^(-?\d+)-(-?\d+)$/.exec(r); return v != null && v >= +m[1] && v <= +m[2]; };
+  const draw = () => { const R = L.filter(i => (!F.v || i.v === F.v) && (!F.f || inR(i.f, F.f)) && (!F.d || inR(i.d, F.d)));
+    $("si-rows").innerHTML = R.map(i => `<tr><td style="min-width:220px">${X.rtlHTML(i.q.t || "")}</td><td>${esc(i.x == null ? "" : i.x)}</td><td>${i.n}</td><td dir="ltr">${i.f}%</td><td dir="ltr">${i.d == null ? "–" : i.d}</td><td>${bi(...ITEM_V[i.v])}</td></tr>`).join("") || `<tr><td colspan="6">${bi("لا توجد أسئلة بهذه الفلاتر.", "No questions match these filters.")}</td></tr>`; };
+  ["v", "f", "d"].forEach(k => { const e = $("si-" + k); if (!e) return; e.value = F[k] || ""; e.onchange = () => { F[k] = e.value; draw(); }; }); draw();
+}
 async function drawStats(list, weight) {
   const box = $("s-stats"), S = T.sess, exp = await expected(); if (T.sess !== S || !box) return;
   const M = list.filter(r => !r.securityHold && r.mark != null && r.total), pct = r => r.score / r.total * 100, avg = M.length ? M.reduce((a, r) => a + r.mark, 0) / M.length : 0, f = x => +x.toFixed(2);
   const here = new Set(list.map(r => r.uid).filter(Boolean)), names = new Set(list.map(r => r.name)), away = exp ? exp.filter(x => !(x.uid && here.has(x.uid)) && !names.has(x.name)) : []; S.away = away;
   const out = exp && S.mode === "off" ? list.filter(r => r.uid && !exp.some(x => x.uid === r.uid)) : [];
   const b = T.banks[(S.cfg || {}).bank], Q = {};
-  if (b) { const km = keyMap(b); M.forEach(r => (r.ids || []).forEach(id => { const q = km[id]; if (!q) return; const k = Q[id] = Q[id] || {n: 0, ok: 0, q}; k.n++; if (X.gradeOne(q, (r.ans || {})[id])) k.ok++; })); }
+  if (b) { const km = keyMap(b); M.forEach(r => (r.ids || []).forEach(id => { const q = km[id]; if (!q) return; const k = Q[id] = Q[id] || {n: 0, ok: 0, q, xy: []}, g = X.gradeOne(q, (r.ans || {})[id]); k.n++; if (g) k.ok++; k.xy.push([g, r.score - g]); })); }
+  const items = itemStats(Q);
   const hard = Object.values(Q).filter(k => k.n >= 2 && k.ok / k.n < .5).sort((x, y) => x.ok / x.n - y.ok / y.n || y.n - x.n).slice(0, 5);
   const t = (a, e, v) => `<div><span>${bi(a, e)}</span><b>${v}</b></div>`;
   box.innerHTML = !list.length && !exp ? "" : `<div class="meta" style="margin:10px 0">${exp ? t("دخلوا", "Entered", `${exp.length - away.length} / ${exp.length}`) : t("دخلوا", "Entered", list.length)}${t("سلّموا", "Submitted", list.filter(r => r.done).length)}${M.length ? t("المعدل", "Average", `${f(avg)} / ${weight}`) + t("أعلى درجة", "Highest", f(Math.max(...M.map(r => r.mark)))) + t("أدنى درجة", "Lowest", f(Math.min(...M.map(r => r.mark)))) + t("نسبة النجاح", "Pass rate", Math.round(M.filter(r => weight ? r.mark / weight >= .5 : pct(r) >= 50).length / M.length * 100) + "%") : ""}</div>
     ${away.length ? `<details${S.awayOpen ? " open" : ""} id="s-away"><summary>🚫 ${bi(`لم يدخلوا (${away.length})`, `Not here (${away.length})`)}</summary><p class="lead" style="margin:6px 0">${away.map(x => esc(x.name)).join("، ")}</p></details>` : ""}
     ${out.length ? `<p class="msg err">⚠️ ${bi("نتائج من خارج قائمة الطلبة: ", "Results from outside the list: ")}${out.map(r => esc(r.name)).join("، ")}</p>` : ""}
-    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}</div>`).join("")}</details>` : ""}`;
-  [["s-away", "awayOpen"], ["s-hard", "hardOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
+    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}`;
+  itemsUI(items, S);
+  [["s-away", "awayOpen"], ["s-hard", "hardOpen"], ["s-items", "itemsOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
 }
 // one student's paper: each question, the answer given and the right one
 function seeAnswers(r) {
