@@ -579,6 +579,7 @@ def account_page(teach):
 <div class="ml-lab" hidden><h3 style="margin:14px 0 4px">🧪 {bi('ملاحظات المختبرات', 'Lab notes')}</h3><div id="a-notes"></div></div>
 <div class="ta" style="margin-top:10px"><a class="tbtn ghost" href="/library.html#refs">📚 {bi('المكتبة الرئيسية', 'Main library')}</a><a class="tbtn ghost" href="/library.html#notebook">📝 {bi('دفتر الملاحظات', 'Notebook')}</a></div></div>
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
+<div id="dep-notes"></div>
 </div></div>
 <script>window.LABS={json.dumps(labs, ensure_ascii=False)};</script>
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
@@ -586,6 +587,8 @@ def account_page(teach):
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
 <script defer src="/exam/labexps.js?v={ver('exam/labexps.js')}"></script>
 <script defer src="/exam/role-perms.js?v={ver('exam/role-perms.js')}"></script>
+<script defer src="/exam/dept-notes.js?v={ver('exam/dept-notes.js')}"></script>
+<script defer src="/exam/problems.js?v={ver('exam/problems.js')}"></script>
 <script defer src="/exam/me.js?v={ver('exam/me.js')}"></script>
 <script defer src="/exam/profile-lists.js?v={ver('exam/profile-lists.js')}"></script>
 <script defer src="/assets/combo.js?v={ver('assets/combo.js')}"></script>
@@ -878,7 +881,7 @@ def course_refs():
     return f"""<h2 id="refs">{bi('مراجع المقررات الدراسية', 'Course references')}</h2>
 <p class="sub">{bi('افتح المرجع داخل قارئ المكتبة، واكتب أو ظلّل أو سطّر ملاحظاتك الخاصة بعد تسجيل الدخول. النسخ غير المتاحة أو التي تحتاج ترخيصاً لا تُفتح خارج الموقع. المصادر المفتوحة تخضع لترخيصها الأصلي. الكتب المؤشَّرة بعبارة «PDF داخل الموقع» يمكن حفظها على جهازك لقراءتها والكتابة عليها بلا إنترنت، وتُرسل كتابتك إلى حسابك عند عودة الاتصال.', 'Open references in the library reader and sign in to write, highlight and underline privately. Unavailable or unlicensed copies do not redirect elsewhere. Open references retain their original licenses. Books marked “PDF on this site” can be saved on your device to read and annotate offline; your notes reach your account when the connection returns.')}</p>
 <div class="ta"><button id="lib-notes" class="tbtn" type="button">📝 {bi("سجل ملاحظاتك", "My reading notebook")}</button></div>
-<h3>{bi("مراجع محمية حسب الصلاحيات الحالية", "Protected references — existing permissions")}</h3><div id="lib-protected" class="ta"></div>
+<details class="lb-man" id="lib-pbox"><summary style="cursor:pointer"><h3 style="display:inline">🔒 {bi("ملازم المختبرات الافتراضية المحمية", "Protected virtual lab manuals")}</h3> <span class="lb-k" id="lib-pn"></span></summary><p class="note" style="margin:6px 0">{bi("تُفتح بحساب معتمد لديه صلاحية القراءة.", "They open for an approved account with permission to read them.")}</p><div id="lib-protected"></div></details>
 <link rel="stylesheet" href="/assets/library-reader.css?v={ver('assets/library-reader.css')}">
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
@@ -886,9 +889,9 @@ def course_refs():
 <script defer src="/assets/library-store.js?v={ver('assets/library-store.js')}"></script><script defer src="/assets/library-search.js?v={ver('assets/library-search.js')}"></script>
 <script defer src="/assets/library-reader.js?v={ver('assets/library-reader.js')}"></script>
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
-<section id="lx" style="border:2px solid #1465a9;border-radius:14px;padding:14px;margin:12px 0" data-v="{json.loads((ROOT / 'scripts' / 'library_index.json').read_text())['v']}"><h3 style="margin:0 0 4px">🔎 {bi('البحث داخل نصوص جميع الكتب', 'Search inside all the books')}</h3>
-<p class="note" style="margin:0 0 8px">{bi('اكتب مصطلحاً بالعربية أو الإنكليزية، فتظهر الكتب والصفحات التي ورد فيها. تُطبَّق عليه خيارات التصفية الموجودة أدناه.', 'Type a term in English or Arabic to see the books and pages that contain it. The filters below apply to it.')}</p>
-<form id="lx-f" role="search" style="display:flex;gap:8px;flex-wrap:wrap"><input id="lx-q" type="search" list="lx-d" maxlength="80" autocomplete="off" enterkeyhint="search" aria-label="البحث داخل نصوص جميع الكتب · Search inside all the books" placeholder="transformer · المحولة · power factor" style="flex:1 1 220px;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit"><datalist id="lx-d"></datalist><button class="tbtn" type="submit">{bi('بحث', 'Search')}</button></form><p id="lx-m" class="note" role="status" aria-live="polite" style="margin:8px 0 0"></p><ol id="lx-r"></ol></section>
+<section id="lx" data-all="{json.loads((ROOT / 'scripts' / 'library_index.json').read_text())['all']}" style="border:2px solid #1465a9;border-radius:14px;padding:14px;margin:12px 0" data-v="{json.loads((ROOT / 'scripts' / 'library_index.json').read_text())['v']}"><h3 style="margin:0 0 4px">🔎 {bi('البحث داخل نصوص جميع الكتب', 'Search inside all the books')}</h3>
+<p class="note" style="margin:0 0 8px">{bi('اكتب مصطلحاً بالعربية أو الإنكليزية، فتظهر الكتب والصفحات التي ورد فيها. تُطبَّق عليه خيارات تصفية المراجع الموجودة أدناه.', 'Type a term in English or Arabic to see the books and pages that contain it. The filters below apply to it.')}</p>
+<form id="lx-f" role="search" style="display:flex;gap:8px;flex-wrap:wrap"><input id="lx-q" type="search" list="lx-d" maxlength="80" autocomplete="off" enterkeyhint="search" aria-label="البحث داخل نصوص جميع الكتب · Search inside all the books" placeholder="transformer · المحولة · power factor" style="flex:1 1 220px;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit"><datalist id="lx-d"></datalist><button class="tbtn" type="submit">{bi('بحث', 'Search')}</button></form><p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0"><button type="button" class="tbtn ghost" id="lx-off" hidden></button><span id="lx-offm" class="note" role="status" aria-live="polite" style="margin:0"></span></p><p id="lx-m" class="note" role="status" aria-live="polite" style="margin:8px 0 0"></p><ol id="lx-r"></ol></section>
 <input id="lb-q" type="search" placeholder="🔎 ابحث باسم المقرر أو الكتاب أو المؤلف أو الرمز · Search course, book, author or code" style="width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit;margin:6px 0 10px">
 <div class="lb-f" id="lb-fy" role="group" aria-label="المرحلة الدراسية">{"".join(f'<button type="button" class="tbtn ghost" data-v="{v}" aria-pressed="{"true" if not v else "false"}">{bi(a, e)}</button>' for v, a, e in [("", "كل المراحل", "All stages"), ("1", "المرحلة الأولى", "Stage 1"), ("2", "المرحلة الثانية", "Stage 2"), ("3", "المرحلة الثالثة", "Stage 3"), ("4", "المرحلة الرابعة", "Stage 4")])}</div>
 <div class="lb-f" id="lb-fg" role="group" aria-label="نوع المرجع">{"".join(f'<button type="button" class="tbtn ghost" data-v="{v}" aria-pressed="{"true" if not v else "false"}">{bi(a, e)}</button>' for v, a, e in [("", "كل الأنواع", "All types"), ("book", "الكتب", "Textbooks"), ("notes", "المحاضرات", "Lecture notes"), ("qa", "الأسئلة والحلول", "Questions and solutions"), ("exam", "الامتحانات", "Exams")])}</div>
@@ -924,10 +927,11 @@ def library_page(teach):
     E12 = "1.0 1.2 1.5 1.8 2.2 2.7 3.3 3.9 4.7 5.6 6.8 8.2"; E24 = "1.0 1.1 1.2 1.3 1.5 1.6 1.8 2.0 2.2 2.4 2.7 3.0 3.3 3.6 3.9 4.3 4.7 5.1 5.6 6.2 6.8 7.5 8.2 9.1"
     awg = "".join(f"<tr><td>{n if n > 0 else str(1 - n) + '/0'}</td><td>{0.127 * 92 ** ((36 - n) / 39):.3f}</td><td>{(0.127 * 92 ** ((36 - n) / 39)) ** 2 * 3.14159 / 4:.3f}</td></tr>" for n in [-3, -2, -1, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30])
     man = "".join(f'<tr><td>{i}</td><td><a href="/labs/{t["id"]}.html">{bi(t["ar"], t["en"])}</a></td><td>{(f"<a class=tbtn href={esc(t[chr(112)+chr(100)+chr(102)])} download>📄 PDF</a>") if t["pdf"] else bi("تُضاف قريباً", "Coming soon")}</td></tr>' for i, t in enumerate(teach, 1)); npdf = sum(1 for t in teach if t["pdf"])
-    refs = course_refs()
+    refs = course_refs(); a, b = refs.index('<section id="lx"'), refs.index("</section>", refs.index('<section id="lx"')) + 10; find, refs = refs[a:b], refs[:a] + refs[b:]   # the search across all books comes first on the page
     body = f"""<h1>{bi('مكتبة الملفات والجداول', 'Files and reference tables')}</h1>
 <p class="sub">{bi('الملازم، وجداول مرجعية جاهزة للطباعة، وقالب تقرير المختبر، ورموز التطبيق. اضغط «اطبع» لتحصل على نسخة ورقية أو PDF.', 'Manuals, printable reference tables, the lab report template and the app QR codes. Press “Print” for paper or PDF.')}</p>
 <div class="ta"><button class="tbtn" type="button" onclick="print()">🖨️ {bi('اطبع الجداول', 'Print the tables')}</button><a class="tbtn tpl" href="/assets/lab-report-template.docx" download="تقرير-مختبر.docx">📝 {bi('قالب تقرير المختبر (Word)', 'Lab report template (Word)')}</a></div>
+{find}
 <details class="lb-man"{" open" if npdf else ""}><summary style="cursor:pointer"><h2 style="display:inline">{bi('الملازم', 'Lab manuals')}</h2> <span class="lb-k">{npdf} / {len(teach)}</span> <span class="note">{bi('المتاح منها من المجموع', 'available, of the total')}</span></summary><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>{bi('المقرر أو المختبر', 'Course or lab')}</th><th>{bi('ملف الملزمة', 'Manual file')}</th></tr></thead><tbody>{man}</tbody></table></div></details>
 {refs}
 <h2>{bi('الكابلات والقواطع (نحاس PVC، داخل أنبوب، 30°C)', 'Cables and breakers (copper PVC, in conduit, 30 °C)')}</h2>
@@ -1107,7 +1111,7 @@ def write_sw(teach):
     imgs += [u for u in ("/icons/favicon-48.png",) if (ROOT / u.lstrip("/")).exists()]
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
-    assets += ["/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")

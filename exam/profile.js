@@ -469,7 +469,7 @@
         Object.assign(MYP, {name, handle: h, bio, photo}, ac); Object.keys(ac).forEach(k => { if (!ac[k]) delete MYP[k]; });
         if (!photo) delete MYP.photo;
         try { localStorage.removeItem("mhk-cfc:" + ME.uid); } catch (e) {}   // the bell compares new sections with these details
-        keepProf(ME.uid, MYP); drawCard(prof, MYP, true);
+        keepProf(ME.uid, MYP); drawCard(prof, MYP, true); if (window.DEPTNOTES) DEPTNOTES.own($("dep-notes"), {db, p: MYP, miss: missing(MYP)});
         const o = $("pf-dlg"); if (o) o.innerHTML = `<p class="msg ${numNote ? "err" : "ok"}" id="pf-saved">✅ ${bi("حُفظت معلومات ملفك.", "Your profile was saved.")}${numNote}</p>`;
       } catch (e) { sb.disabled = false; sb.innerHTML = sl; say(e.message === "taken" ? bi("اسم المستخدم هذا مأخوذ. جرّب غيره.", "That username is taken.") : why(e)); }
     };
@@ -820,6 +820,7 @@
     const own = X.isAdmin(ME); if (window.MHKV || !/^(stu|sub)$/.test(p.role || "") || !(own || (MYP && +MYP.crd))) return;
     const box = document.createElement("div"); box.id = "pf-staff"; prof.append(box);
     const get = s => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); });
+    if (window.DEPTNOTES) DEPTNOTES.staff($("dep-notes"), {db, p, miss: missing(p)});
     try { if (!window.CRD) await get("/exam/crd-core.js"); if (!window.CRDSTU) await get("/exam/crd-student.js");
       await CRDSTU.panel(box, {db, u: ME, p, owner: own, done: () => { const c = prof.querySelector(":scope>.card,:scope>div>.card"), t = document.createElement("div"); if (c) c.remove(); prof.prepend(t); drawCard(t, p, false); }}); } catch (e) { console.warn("staff", e.code || e); }
   }
@@ -831,7 +832,7 @@
     drawChatShell(); listenChats();
     if (id && id !== ME.uid) return showOther("", id);
     if (h && low(h) !== MYP.handle) return showOther(h);
-    drawCard(prof, MYP, true); drawTeam();
+    drawCard(prof, MYP, true); drawTeam(); if (window.DEPTNOTES) DEPTNOTES.own($("dep-notes"), {db, p: MYP, miss: missing(MYP)});
     if (location.hash === "#scan") { history.replaceState(null, "", location.pathname + location.search); scanAny(); }
     if (location.hash === "#edit") { history.replaceState(null, "", location.pathname + location.search); openEdit(); }   // from the header, the account card or the reminder (assets/bell.js)
     const w = qp.get("chat"); if (w) { const d = await db.collection("handles").doc(low(w)).get().catch(() => null); if (d && d.exists) showChat(d.data().uid); else openLog("conv"); }
