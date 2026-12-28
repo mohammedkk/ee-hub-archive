@@ -1484,6 +1484,46 @@
    "CC BY",
    "https://www.ibiblio.org/kuphaldt/socratic/sinst/",
    "kuphaldt-instrumentation"
+  ],
+  "MIT_WOODSON_MELCHER_TEXTBOOK": [
+   "Electromechanical Dynamics (MIT RES.6.003, 2009)",
+   "Herbert H. Woodson, James R. Melcher (MIT)",
+   "CC BY-NC-SA 4.0",
+   "https://ocw.mit.edu/courses/res-6-003-electromechanical-dynamics-spring-2009/",
+   "mit-woodson-melcher-textbook",
+   "book"
+  ],
+  "MIT_HAUS_MELCHER_TEXTBOOK": [
+   "Electromagnetic Fields and Energy (MIT RES.6.001, 2008)",
+   "Hermann A. Haus, James R. Melcher (MIT)",
+   "CC BY-NC-SA 4.0",
+   "https://ocw.mit.edu/courses/res-6-001-electromagnetic-fields-and-energy-spring-2008/",
+   "mit-haus-melcher-textbook",
+   "book"
+  ],
+  "MIT_HAUS_MELCHER_PROBLEMS": [
+   "Electromagnetic Fields and Energy: Problem sets with solutions (MIT RES.6.001, 2008)",
+   "Hermann A. Haus, James R. Melcher, Markus Zahn, Manuel L. Silva (MIT)",
+   "CC BY-NC-SA 4.0",
+   "https://ocw.mit.edu/courses/res-6-001-electromagnetic-fields-and-energy-spring-2008/",
+   "mit-haus-melcher-problems",
+   "qa"
+  ],
+  "MIT_OPPENHEIM_NOTES": [
+   "Signals and Systems: Lecture notes (MIT RES.6.007, 2011)",
+   "Alan V. Oppenheim (MIT)",
+   "CC BY-NC-SA 4.0",
+   "https://ocw.mit.edu/courses/res-6-007-signals-and-systems-spring-2011/",
+   "mit-oppenheim-notes",
+   "notes"
+  ],
+  "MIT_6004_2017_PROBLEMS": [
+   "Computation Structures: Problem sets with solutions (MIT 6.004, 2017)",
+   "Chris Terman (MIT)",
+   "CC BY-NC-SA 4.0",
+   "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/",
+   "mit-6004-2017-problems",
+   "qa"
   ]
  },
  "std": {
@@ -1756,7 +1796,8 @@
     "MIT_6111_EXAMS",
     "MIT_6004_NOTES",
     "KUP_WS_DIGITAL_1",
-    "KUP_MOD_LOGIC"
+    "KUP_MOD_LOGIC",
+    "MIT_6004_2017_PROBLEMS"
    ],
    [
     "mano",
@@ -1929,7 +1970,9 @@
     "HKUST_VECTOR_CALCULUS",
     "MIT_6007_PROBLEMS",
     "MIT_6013_PROBLEMS",
-    "MIT_6641_EXAMS"
+    "MIT_6641_EXAMS",
+    "MIT_HAUS_MELCHER_TEXTBOOK",
+    "MIT_HAUS_MELCHER_PROBLEMS"
    ],
    [
     "haytem",
@@ -2028,7 +2071,8 @@
     "MIT_6685_PROBLEMS",
     "MIT_6685_EXAMS",
     "KUP_MOD_MACHINES",
-    "KUP_MOD_3PHASE"
+    "KUP_MOD_3PHASE",
+    "MIT_WOODSON_MELCHER_TEXTBOOK"
    ],
    [
     "chapman",
@@ -2055,7 +2099,8 @@
     "MIT_6004_EXAMS",
     "MIT_6823_EXAMS",
     "MIT_6004_NOTES",
-    "MIT_6823_NOTES"
+    "MIT_6823_NOTES",
+    "MIT_6004_2017_PROBLEMS"
    ],
    [
     "patt",
@@ -2110,7 +2155,8 @@
     "MIT_6041_EXAMS",
     "MIT_602_PROBLEMS",
     "MIT_6003_NOTES",
-    "MIT_OPPENHEIM_PROBLEMS"
+    "MIT_OPPENHEIM_PROBLEMS",
+    "MIT_OPPENHEIM_NOTES"
    ],
    [
     "haykin",
