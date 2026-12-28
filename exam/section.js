@@ -79,6 +79,7 @@ async function drawDist(em, owner, run) {
   $("sd-csv").onclick = () => X.csv([["#", tx("الطالب", "Student"), tx("البريد", "Email"), tx("الحالة", "State"), tx("المرحلة", "Year"), tx("الشعبة", "Section"), tx("الدراسة", "Study"), tx("الناقص", "Missing")], ...A.map((o, i) => [i + 1, o.p.name, o.p.email, tx(...DK[st(o)]), o.r.stage || o.p.stage, o.r.section, o.r.shift, o.need.map(k => tx(...NE[k])).join("، ")])], "students-sections.csv");
 }
 const tname = c => String(c.teacher || c.ownerEmail || "").replace(/^\s*(ال)?[اأ]ستاذ\s*:?\s*/, "");
+const YEARS = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "ماجستير", "دكتوراه"], SECS = ["أ", "ب", "ج", "د", "هـ", "و"], SHIFTS = ["صباحي", "مسائي"];
 const label = c => [c.subjectName || c.name, c.stage && tx("المرحلة ", "Year ") + c.stage, c.section && tx("شعبة ", "Section ") + c.section, c.shift].filter(Boolean).join(" · ");
 
 async function board(C, u, owner) {
@@ -183,7 +184,21 @@ function tabStudents(S, el) {
       <td>${G[m.id] ? bi("لوحة " + G[m.id], "Board " + G[m.id]) : "—"}</td><td>${a.pct == null ? "—" : `${a.pct}% <small class="muted">(${a.pres}/${a.n})</small>`}${a.abs >= 3 ? " ⚠️" : ""}</td>
       <td>${k.avg == null ? "—" : k.avg + "%"}</td><td>${(labMin(S, m) / 60).toFixed(1)}</td><td><a class="btn ghost" style="min-height:30px;padding:2px 10px" href="/exam/me.html#u=${esc(m.id)}">${bi("الملف", "Profile")}</a> <button class="btn ghost" type="button" data-merit="${esc(m.id)}" style="min-height:30px;padding:2px 10px">⭐ ${bi("نقاط التقييم والترقية", "Points and promotion")}</button></td></tr>`; }).join("") || `<tr><td colspan="7" class="muted">${bi("لا يوجد طلبة مقبولون بعد.", "No accepted students yet.")}</td></tr>`}
     </tbody></table></div>
-    <p><button class="btn ghost" type="button" id="sc-csv1">⬇️ ${bi("تصدير قائمة الطلبة (Excel)", "Export the list (Excel)")}</button></p>`;
+    <p><button class="btn ghost" type="button" id="sc-csv1">⬇️ ${bi("تصدير قائمة الطلبة (Excel)", "Export the list (Excel)")}</button></p>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">✏️ ${bi("تصحيح مرحلة طالب أو شعبته", "Correct a student's year or group")}</summary>
+      <p class="muted" style="margin:6px 0">${bi("الطالب الموثّق لا يغيّر مرحلته وشعبته بنفسه؛ يصحّحها أستاذه هنا أو تتبع القائمة الرسمية للقسم.", "A verified student cannot change their year and group; their teacher corrects them here, or they follow the department's official list.")}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
+        <label>${bi("الطالب", "Student")} <select id="sy-u">${S.ok.map(m => `<option value="${esc(m.id)}">${esc(S.nm(m))}</option>`).join("")}</select></label>
+        <label>${bi("المرحلة", "Year")} <select id="sy-st">${YEARS.map(y => `<option>${y}</option>`).join("")}</select></label>
+        <label>${bi("الشعبة", "Group")} <select id="sy-se">${SECS.map(y => `<option>${y}</option>`).join("")}</select></label>
+        <label>${bi("الدراسة", "Study")} <select id="sy-sh">${SHIFTS.map(y => `<option>${y}</option>`).join("")}</select></label>
+        <button class="btn" type="button" id="sy-go">💾 ${bi("حفظ", "Save")}</button></div>
+      <p id="sy-now" class="muted" style="margin:6px 0"></p></details>`;
+  const syShow = () => { const p = S.P[$("sy-u").value] || {}; $("sy-now").textContent = tx("الآن: ", "Now: ") + ([p.stage, p.section, p.shift].filter(Boolean).join(" · ") || "—");
+    if (p.stage) $("sy-st").value = p.stage; if (p.section) $("sy-se").value = p.section; if (p.shift) $("sy-sh").value = p.shift; };
+  if ($("sy-u")) { $("sy-u").onchange = syShow; syShow();
+    $("sy-go").onclick = async () => { const uid = $("sy-u").value, v = {stage: $("sy-st").value, section: $("sy-se").value, shift: $("sy-sh").value};
+      try { await db.collection("profiles").doc(uid).update(v); Object.assign(S.P[uid] = S.P[uid] || {}, v); syShow(); say("حُفظت مرحلة الطالب وشعبته.", "Saved."); } catch (e) { fail(e); } }; }
   el.querySelectorAll("[data-merit]").forEach(b => b.onclick = () => { const m = S.ok.find(x => x.id === b.dataset.merit); MHKMerit.open({email: m.email || (S.P[m.id] || {}).email, uid: m.id, name: S.nm(m), cls: label(S.C), by: low(S.C.ownerEmail) === low(S.u.email) ? tname(S.C) : ""}); });
   $("sc-csv1").onclick = () => X.csv([[tx("الاسم", "Name"), tx("البريد", "Email"), tx("المجموعة", "Group"), tx("نسبة الحضور", "Attendance %"), tx("الغياب", "Absences"), tx("معدل الدرجات", "Avg. mark %"), tx("ساعات المختبرات", "Lab hours")],
     ...S.ok.map(m => { const a = attOf(S, m), k = marksOf(S, m); return [S.nm(m), m.email || "", G[m.id] || "", a.pct ?? "", a.abs, k.avg ?? "", (labMin(S, m) / 60).toFixed(1)]; })], `section-${(S.C.code || cid)}-students.csv`);
