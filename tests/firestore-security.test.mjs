@@ -366,3 +366,23 @@ test('Exam: outside accounts cannot list usernames or the coordinators',async()=
   await assertFails(getDocs(collection(out,'coordDir')));
   await assertSucceeds(getDocs(collection(dbFor(exam,'developer',ownerEmail),'handles')));
 });
+test('Exam: an approved student keeps their year unless it matches the department\'s official list; a teacher can correct it',async()=>{
+  await exam.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+    await setDoc(doc(d,'approved/yr-stu@example.test'),{name:'s'});
+    await setDoc(doc(d,'profiles/yr-stu'),{...profile('yr-stu@example.test'),stage:'الأولى',section:'أ',shift:'صباحي'});
+    await setDoc(doc(d,'depts/d1/people/yr-stu@example.test'),{name:'s',stage:'الثانية',section:'ب',shift:'صباحي'});
+    await setDoc(doc(d,'teachers/yr-tch@example.test'),{name:'t'});
+    await setDoc(doc(d,'profiles/new-user'),{...profile('new-user@example.test'),stage:'الأولى'});});
+  const s=dbFor(exam,'yr-stu','yr-stu@example.test');
+  await assertSucceeds(updateDoc(doc(s,'profiles/yr-stu'),{bio:'hello'}));
+  await assertFails(updateDoc(doc(s,'profiles/yr-stu'),{stage:'الثالثة'}));
+  await assertFails(updateDoc(doc(s,'profiles/yr-stu'),{stage:'الثانية',section:'ب',shift:'صباحي'}));
+  await assertFails(updateDoc(doc(s,'profiles/yr-stu'),{stage:'الثالثة',section:'ب',shift:'صباحي',did:'d1'}));
+  await assertSucceeds(updateDoc(doc(s,'profiles/yr-stu'),{stage:'الثانية',section:'ب',shift:'صباحي',did:'d1'}));
+  // a student not yet approved sets their own year freely
+  await assertSucceeds(updateDoc(doc(dbFor(exam,'new-user','new-user@example.test'),'profiles/new-user'),{stage:'الثالثة'}));
+  // a teacher corrects the year only
+  const t=dbFor(exam,'yr-tch','yr-tch@example.test');
+  await assertSucceeds(updateDoc(doc(t,'profiles/yr-stu'),{stage:'الرابعة'}));
+  await assertFails(updateDoc(doc(t,'profiles/yr-stu'),{stage:'الرابعة',bio:'x'}));
+});

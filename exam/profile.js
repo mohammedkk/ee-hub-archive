@@ -68,7 +68,7 @@
 .lg-it:hover{background:rgba(127,127,127,.12)}.lg-it .t{flex:1;min-width:0}.lg-it .x{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px}.lg-d{font-size:.8em;font-weight:700;border-radius:999px;padding:1px 8px;color:#fff;white-space:nowrap}.lg-d.in{background:#1f7a5a}.lg-d.out{background:#1f57c8}`;
   document.head.appendChild(style);
 
-  let TOT = 0, CHATS = [], ME = null, MYP = null, unsubChats = null, unsubMsgs = null, seenT = null, openId = "";
+  let APPROVED = false, TOT = 0, CHATS = [], ME = null, MYP = null, unsubChats = null, unsubMsgs = null, seenT = null, openId = "";
 
   // ---------- my role, worked out from the lists the rules check ----------
   async function myRole(u) {
@@ -347,7 +347,9 @@
   }
 
   // the study details are chosen from a search list with «غير ذلك» at its end (assets/combo.js)
-  const pickField = (k, a, e, v) => `<label>${bi(a, e)}<input type="text" data-ac="${k}"${(window.PROFILE_LISTS || {})[k] ? ` data-combo="${k}"` : ""} maxlength="100" value="${esc(v)}"></label>`;
+  const LOCKED = ["stage", "section", "shift"];
+  const pickField = (k, a, e, v, lock) => lock ? `<label>${bi(a, e)}<input type="text" data-lk="${k}" value="${esc(v)}" readonly disabled title="${tx("تُحدَّث من القائمة الرسمية للقسم أو يغيّرها أستاذك", "Set from the department's official list or by your teacher")}"></label>`
+    : `<label>${bi(a, e)}<input type="text" data-ac="${k}"${(window.PROFILE_LISTS || {})[k] ? ` data-combo="${k}"` : ""} maxlength="100" value="${esc(v)}"></label>`;
   // after the ID photo fills a field: its official form, or kept as it was read
   function syncPick(k, v) { const i = document.querySelector(`#pf-dlg input[data-ac="${k}"]`); if (!i) return; i.value = window.MHKCombo ? MHKCombo.official(k, v) : v; i.dataset.free = "1"; }
 
@@ -402,7 +404,8 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:6px">
         ${[["univ", p.role === "tch" ? "الجامعة أو المؤسسة" : "الجامعة", "University"], ["college", "الكلية", "College"], ["dept", "القسم", "Department"], ["spec", "التخصص", "Specialisation"]]
           .concat(p.role === "tch" ? [["title", "اللقب العلمي", "Academic title"]] : [["stage", "المرحلة", "Year"], ["section", "الشعبة", "Group"], ["shift", "الدراسة", "Study (morning / evening)"], ["sno", "الرقم الجامعي", "Student number"]])
-          .map(([k, a, e]) => pickField(k, a, e, p[k] || "")).join("")}</div>
+          .map(([k, a, e]) => pickField(k, a, e, p[k] || "", APPROVED && p.role !== "tch" && LOCKED.includes(k))).join("")}</div>
+      ${APPROVED && p.role !== "tch" ? `<p class="note" style="margin:4px 0 0">🔒 ${bi("المرحلة والشعبة والدراسة ثابتة بعد توثيقك: تُحدَّث من «القائمة الرسمية للقسم» في صفحة القسم، أو يغيّرها أستاذك.", "Year, group and study are fixed once you are verified: they follow the department's official list (department page) or your teacher changes them.")}</p>` : ""}
       <label style="margin-top:10px">${bi("النبذة (بايو)", "Bio")}<textarea id="pf-bio" rows="3" maxlength="300">${esc(p.bio || "")}</textarea></label>
       <div id="pf-phone"></div>
       <div class="row" style="margin-top:10px"><button class="btn" type="button" id="pf-save">${bi("حفظ", "Save")}</button><button class="btn ghost" type="button" id="pf-cancel">${bi("إلغاء", "Cancel")}</button></div>
@@ -821,6 +824,8 @@
 
   async function start() {
     MYP = await ensureMine(ME);
+    // an approved student's year, group and study are fixed (firestore.exam.rules): the edit form shows them read-only
+    db.collection("approved").doc(low(ME.email || "")).get().then(d => { APPROVED = d.exists; }).catch(() => {});
     try { const su = await X.siteUser; const x = su && (window.MHKPhoneRec ? await window.MHKPhoneRec(su) : (await firebase.firestore().collection("phones").doc(su.uid).get()).data()); PHONE_OK = !!(su && (su.phoneNumber || (x && x.status === "ok"))); } catch (e) { PHONE_OK = null; }
     const h = qp.get("u"), id = /^[A-Za-z0-9]{10,128}$/.test(qp.get("id") || "") ? qp.get("id") : "";
     drawChatShell(); listenChats();
