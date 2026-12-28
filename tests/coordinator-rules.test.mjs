@@ -22,7 +22,7 @@ beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisab
 
 test('nobody appoints or promotes themself; a coordinator only asks for the next level',async()=>{
   await no(setDoc(doc(db('tch'),'coordinators',mail('tch')),{...U,did:'w~ee',level:4}));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{level:4}));
-  await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:4,askAt:now()}));await yes(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:2,askAt:now()}));await no(getDoc(doc(db('tch'),'coordinators',mail('c1'))));
+  await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:4,askAt:now()}));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:2,askAt:now()}));await no(getDoc(doc(db('tch'),'coordinators',mail('c1'))));
   await yes(updateDoc(doc(as(own),'coordinators',mail('c1')),{level:2}));await no(updateDoc(doc(db('ali'),'profiles/ali'),{crd:4}));await yes(updateDoc(doc(as(own),'profiles/ali'),{crd:1}));await yes(updateDoc(doc(db('ali'),'profiles/ali'),{bio:'x'}))});
 test('lists: the coordinator of the department only',async()=>{
   for(const u of ['ali','tch','far'])await no(getDoc(doc(db(u),RA)));await yes(getDocs(collection(db('c1'),D,'rolls')));
@@ -36,7 +36,7 @@ test('morning to evening, by a coordinator of any level',async()=>{await yes(mov
 test('timetables: published ones for verified people, drafts for the coordinator',async()=>{
   await yes(getDocs(query(collection(db('ali'),D,'tt'),where('pub','==',true))));await yes(getDocs(query(collection(db('tch'),D,'tt'),where('pub','==',true))));await no(getDoc(doc(db('ali'),D,'tt','draft')));await no(getDocs(collection(db('ali'),D,'tt')));await yes(getDocs(collection(db('c1'),D,'tt')));
   await yes(put('c1',D+'/tt/n',st('c1',{...ROLL,cells:[],pub:true})));await no(put('tch',D+'/tt/n',st('tch',{...ROLL,cells:[],pub:true})));
-  const x={title:'t',type:'m1',ay:'y',rows:[],pub:true};await no(put('tch',D+'/exams/x',st('tch',x)));await yes(put('c1',D+'/exams/x',st('c1',x)));await yes(put('c2',D+'/exams/x',st('c2',x)))});
+  const x={title:'t',type:'m1',ay:'y',rows:[],pub:true};await yes(put('tch',D+'/exams/x',st('tch',x)));await yes(put('c1',D+'/exams/x',st('c1',x)));await yes(put('c2',D+'/exams/x',st('c2',x)))});
 test('a person sees only their own record; seats need level 2 and results level 4',async()=>{
   const P=u=>doc(db(u),D,'people',mail('ali'));await yes(getDoc(P('ali')));await no(getDoc(P('sara')));await no(getDoc(P('tch')));await no(getDoc(doc(db('ali'),D,'seats','x')));
   const w=(u,o)=>setDoc(P(u),st(u,o),{merge:true});await yes(w('c1',{msg:[{t:'x'}]}));await yes(w('c1',{seats:{x:{s:1}}}));await yes(w('c2',{seats:{x:{s:1}}}));await yes(w('c1',{res:{y:{r:'z'}}}));await no(w('far',{res:{y:{r:'z'}}}));await yes(w('c4',{res:{y:{r:'z'}}}));await no(w('ali',{res:{y:{r:'z'}}}));await yes(w('c1',{msg:[]}));
@@ -177,3 +177,6 @@ test('what the developer sets on a page stays: its owner and the coordinator ask
   await no(R('ali',{want:{stage:'x'}}));await no(R('ali',{st:'ok'}));await no(R('ali',{},'sara'));await yes(R('ali'));await yes(R('ali',{note:'خطأ'}));await no(getDoc(doc(db('c1'),'fixReqs/ali')));await no(updateDoc(doc(db('ali'),'fixReqs/ali'),{st:'ok',ans:'',upAt:now()}));
   await yes(getDocs(query(collection(as(own),'fixReqs'),where('st','==','new'))));await yes(updateDoc(doc(as(own),'fixReqs/ali'),{st:'ok',ans:'',upAt:now()}));await yes(R('ali'));
   await yes(O('ali',{lock:[]}));await yes(P('ali',{name:'mine again'}))});
+test('one post, every permission; the deputy keeps the everyday work only',async()=>{await post();
+  await no(getDocs(collection(db('dp'),D,'results')));await no(getDocs(collection(db('dp'),D,'marks')));await no(put('dp',D+'/exams/d',st('dp',{title:'t',type:'m1',ay:'y',rows:[],pub:true})));await no(move('dp','الأولى_ب_صباحي',{section:'ب'},'sec'));
+  await no(put('dp',RA,st('dp',{...ROLL,st:{a:s('ali')},mv:''})));await yes(put('dp',RA,st('dp',{...ROLL,st:{a:s('ali'),b:s('b'),d:s('d')},mv:''})));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{did:'x~x'}))});
