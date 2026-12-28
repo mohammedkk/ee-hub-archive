@@ -9,7 +9,7 @@
   st.textContent = `.tab-off{display:none!important}
 .tnav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .tnav button,.tnav a{font:inherit;font-weight:700;border-radius:999px;padding:8px 16px;border:2px solid var(--cu,#d9692e);background:transparent;color:inherit;cursor:pointer;text-decoration:none}
-.tnav button.on{background:var(--cu,#d9692e);color:#fff}
+.tnav button.on{background:var(--cu,#d9692e);color:var(--oncu,#fff)}
 .tnav .sp{flex:1}
 .wz-steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .wz-steps button{font:inherit;font-size:14px;border-radius:10px;padding:6px 12px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;cursor:pointer}
