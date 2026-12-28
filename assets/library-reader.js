@@ -388,11 +388,35 @@ async function renderProtected(t,serial,doc,p){
  x.save();x.globalAlpha=.16;x.fillStyle="#164d70";x.font="600 "+Math.max(13,Math.round(c.width/38))+"px sans-serif";x.translate(c.width/2,c.height/2);x.rotate(-Math.PI/6);for(let y=-c.height;y<c.height;y+=c.width/4)for(let a=-c.width*2;a<c.width*2;a+=x.measureText(mark).width+c.width/7)x.fillText(mark,a,y);x.restore();
  ui("lr-state","صفحة محمية "+p+" من "+doc.numPages,"Protected page "+p+" of "+doc.numPages);readerControls();inkOpen();dispatchEvent(new CustomEvent("mhk-reading",{detail:{book:book.id,title:book.title,page:p,pages:doc.numPages}}))
 }
+// One row for each lab, with its Arabic and English manual, numbered and filtered by name, language and length.
+let plabs=null;const pf={q:"",l:"",n:""};
 async function protectedCatalog(){
  const host=$("lib-protected");if(!host)return;
- try{const list=await fetch("/manuals/index.json",{cache:"no-cache"}).then(r=>r.json());for(const m of list){if(!/^[a-zA-Z0-9-]+$/.test(m.id))continue;const b={id:"m-"+m.id,title:L(m.title.ar,m.title.en),protected:true,manual:m.id};byId.set(b.id,b);books.push(b);const o=document.createElement("option");o.value=b.id;o.textContent=b.title;$("ln-book").append(o);let e=btn("🔒 "+b.title,()=>openBook(b.id));e.className="lib-read";host.append(e)}if(D.open){drawNotes();bookmarkStart()}}
+ try{const list=await fetch("/manuals/index.json",{cache:"no-cache"}).then(r=>r.json()),by=new Map();
+  for(const m of list){if(!/^[a-zA-Z0-9-]+$/.test(m.id))continue;const b={id:"m-"+m.id,title:L(m.title.ar,m.title.en),protected:true,manual:m.id};byId.set(b.id,b);books.push(b);const o=document.createElement("option");o.value=b.id;o.textContent=b.title;$("ln-book").append(o);
+   const x=/^(.+)-(ar|en)$/.exec(m.id),k=x?x[1]:m.id,g=by.get(k)||by.set(k,{ar:m.title.ar.replace(/\s*\((بالعربية|بالإنكليزية)\)\s*$/,"").replace(/^ملزمة\s+/,""),en:m.title.en.replace(/\s*\((Arabic|English)\)\s*$/,"").replace(/ manual$/,""),demo:/^demo-/.test(k),f:{}}).get(k);g.f[x?x[2]:"ar"]={id:b.id,n:+m.n||0}}
+  plabs=[...by.values()];protectedView();if(D.open){drawNotes();bookmarkStart()}}
  catch(_){host.append(document.createTextNode(L("تعذر تحميل قائمة المراجع المحمية.","Protected catalog unavailable.")))}
 }
+function protectedView(){
+ const host=$("lib-protected");if(!host||!plabs)return;const el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};
+ const demo=plabs.filter(g=>g.demo).length;$("lib-pn").textContent=(plabs.length-demo)+L(" مختبراً"," labs")+(demo?L(" ونموذج تجريبي"," and a demo"):"")+" · "+plabs.reduce((a,g)=>a+Object.keys(g.f).length,0)+L(" ملفاً"," files");
+ const bar=el("div");bar.className="lb-s";const field=(ar,en,e)=>{const l=el("label",L(ar,en));l.append(e);bar.append(l);return e};
+ const sel=(k,o)=>{const s=el("select");for(const [v,a,e] of o)s.append(new Option(L(a,e),v));s.value=pf[k];s.dataset.k=k;s.onchange=()=>{pf[k]=s.value;rows()};return s};
+ const q=field("اسم المختبر","Lab name",el("input"));q.type="search";q.id="lib-pq";q.value=pf.q;q.placeholder=L("اكتب أو اختر من القائمة","Type, or pick from the list");q.setAttribute("list","lib-pd");const d=el("datalist");d.id="lib-pd";for(const g of plabs){const o=el("option");o.value=L(g.ar,g.en);d.append(o)}bar.append(d);q.oninput=()=>{pf.q=q.value;rows()};
+ field("لغة الملزمة","Manual language",sel("l",[["","الكل","All"],["ar","العربية","Arabic"],["en","الإنكليزية","English"],["both","متوفرة باللغتين","In both languages"]]));
+ field("عدد الصفحات","Pages",sel("n",[["","الكل","All"],["s","35 صفحة أو أقل","35 or fewer"],["m","من 36 إلى 45","36 to 45"],["b","أكثر من 45","More than 45"]]));
+ const clear=btn(L("مسح التصفية","Clear filters"),()=>{pf.q=pf.l=pf.n="";protectedView()});clear.className="tbtn ghost";clear.id="lib-px";bar.append(clear);
+ const wrap=el("div");wrap.style.overflowX="auto";const tb=el("table");tb.className="tbl";const hr=el("tr");for(const h of ["#",L("المختبر","Lab"),L("الملزمة العربية","Arabic manual"),L("الملزمة الإنكليزية","English manual")])hr.append(el("th",h));const th=el("thead"),body=el("tbody");th.append(hr);tb.append(th,body);wrap.append(tb);const msg=el("p");msg.className="note";msg.setAttribute("role","status");
+ const nz=s=>s.toLowerCase().replace(/[\u064b-\u0652]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي"),size=n=>n<=35?"s":n<=45?"m":"b";
+ function rows(){body.replaceChildren();const w=nz(pf.q).split(/\s+/).filter(Boolean);let i=0;
+  for(const g of plabs){const t=nz(g.ar+" "+g.en);if(!w.every(x=>t.includes(x)))continue;if(pf.l==="both"&&!(g.f.ar&&g.f.en))continue;
+   const show=k=>g.f[k]&&(!pf.l||pf.l==="both"||pf.l===k)&&(!pf.n||size(g.f[k].n)===pf.n);if(!show("ar")&&!show("en"))continue;
+   const r=el("tr");r.append(el("td",++i),el("td",L(g.ar,g.en)));for(const k of ["ar","en"]){const c=el("td");if(show(k)){const f=g.f[k],b=btn("🔒 "+(k==="ar"?L("العربية","Arabic"):L("الإنكليزية","English"))+(f.n?" · "+f.n+L(" صفحة"," pages"):""),()=>openBook(f.id));b.className="lib-read";b.setAttribute("aria-label",byId.get(f.id).title);c.append(b)}else c.textContent="—";r.append(c)}body.append(r)}
+  msg.textContent=pf.q||pf.l||pf.n?L("المختبرات المطابقة: ","Matching labs: ")+i:"";clear.hidden=!(pf.q||pf.l||pf.n)}
+ host.replaceChildren(bar,msg,wrap);rows()
+}
+new MutationObserver(protectedView).observe(root,{attributes:true,attributeFilter:["data-lang"]});
 protectedCatalog();
 if(window.EXA)window.EXA.auth().onAuthStateChanged(u=>{if(pdf?.protected&&u?.uid!==pdf.examUid){clearPdf();ui("lr-state","انتهت جلسة القراءة المحمية.","Protected reading session ended.")}});
 

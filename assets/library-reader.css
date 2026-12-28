@@ -105,3 +105,9 @@
 #it-box textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border-radius:9px;border:1px solid #9998;background:transparent;color:inherit;resize:vertical}
 #it-box div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 #lib-dialog.lr-full #it-box{position:fixed}
+
+/* protected manuals: filters over the table */
+#lib-pbox{margin:10px 0}
+#lib-protected input{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:var(--bg,#fff);color:inherit;min-width:0;box-sizing:border-box;width:100%}
+#lib-protected td .lib-read{white-space:nowrap}
+@media(max-width:600px){#lib-protected td,#lib-protected th{padding:6px 4px;font-size:13px}#lib-protected td .lib-read{white-space:normal;font-size:12px;padding:5px 6px;margin:0;line-height:1.5}}
