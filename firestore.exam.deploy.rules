@@ -100,7 +100,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/teachers/$(em)) && !exists(/databases/$(database)/documents/coordinators/$(em)));
       allow delete: if owner() || (crd() && resource.data.did == crdDoc().did);
     }
-    // The deputy proposes a teacher; the developer decides. (The coordinator adds one directly: see teachers/{em}.)
+    // Teachers proposed to the developer. (The coordinator now adds one directly: see teachers/{em}.)
     match /crdProps/{em} {
       allow read: if owner() || (crd() && resource.data.by == email());
       allow create: if crd() && request.resource.data.by == email() && request.resource.data.status == 'pending'
