@@ -14,6 +14,9 @@ document.body.append(D);
 const $=id=>document.getElementById(id), set=(id,t)=>{$(id).textContent=t}, btn=(label,fn)=>{let b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b};
 for(const b of books){let o=document.createElement("option");o.value=b.id;o.textContent=b.title;$("ln-book").append(o)}
 for(const id of ["ln-type","ln-tfilter"]){if(id==="ln-tfilter")$(id).append(new Option("",""));for(const k in TYPES)$(id).append(new Option("",k))}
+// texts typed on the pages themselves are listed with the notes; they are written and moved on their page, not in the form
+const PAGE_TEXT=["🅣 نص على الصفحة","🅣 Text on the page"];$("ln-tfilter").append(new Option("","page"));
+let texts=[],textWant="";const allNotes=()=>[...records,...texts].sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0)),typeName=n=>n.ntype==="page"?PAGE_TEXT:TYPES[n.ntype]||TYPES.note;
 const mb=b=>"\u2066"+Math.max(1,Math.round((b||0)/1048576))+" MB\u2069";
 const lastPage={get(id){try{return +JSON.parse(localStorage.getItem("eelib-pages")||"{}")[id]||1}catch(_){return 1}},set(id,p){try{const o=JSON.parse(localStorage.getItem("eelib-pages")||"{}");o[id]=p;localStorage.setItem("eelib-pages",JSON.stringify(o))}catch(_){}}};
 let mode="notes",book=null,pdf=null,loading=null,renderTask=null,token=0,renderSerial=0,page=1,zoom=1,readerState="",uid=null,user=null,authGeneration=0,unsubscribe=null,records=[],editing=null,dirty=false,filterBook=false,busy=false,loaded=false,listFailed=false,authStarted=false;
@@ -26,7 +29,7 @@ function labels(){
   $("lr-close").title=L("إغلاق","Close");
   ui("lr-retry","إعادة المحاولة","Retry");if(book?.hosted)ui("lr-caption","كتاب مفتوح الترخيص محفوظ داخل البوابة. يُحفظ على جهازك عند فتحه، فتقرؤه وتكتب عليه بلا إنترنت.","Openly licensed book kept on this site. Opening it saves it on your device, to read and annotate offline.");else ui("lr-caption","عرض داخل البوابة · أزرار التنزيل والطباعة غير متاحة في هذا القارئ.","In-portal reading · no download or print controls.");
   ui("ln-head","سجل ملاحظاتك","My reading notebook");ui("ln-book-label","المرجع","Reference");ui("ln-page-label","رقم صفحة PDF","PDF page");
-  ui("ln-current","الصفحة الحالية","Current page");$("ln-current").hidden=mode!=="reader";ui("ln-text-label","النص (خاص بك وحدك)","Text (private to you)");ui("ln-type-label","النوع","Type");for(const id of ["ln-type","ln-tfilter"])for(const o of $(id).options)o.textContent=o.value?L(...TYPES[o.value]):L("كل الأنواع","All types");$("ln-tfilter").setAttribute("aria-label",L("تصفية حسب النوع","Filter by type"));ui("ln-export","⬇ تصدير","⬇ Export");$("lr-toc").setAttribute("aria-label",L("فهرس الكتاب","Contents"));if($("lr-toc").options[0])$("lr-toc").options[0].textContent=L("📑 الفهرس","📑 Contents");syncView(LIBSTORE.state());saveView();
+  ui("ln-current","الصفحة الحالية","Current page");$("ln-current").hidden=mode!=="reader";ui("ln-text-label","النص (خاص بك وحدك)","Text (private to you)");ui("ln-type-label","النوع","Type");for(const id of ["ln-type","ln-tfilter"])for(const o of $(id).options)o.textContent=o.value?L(...typeName({ntype:o.value})):L("كل الأنواع","All types");$("ln-tfilter").setAttribute("aria-label",L("تصفية حسب النوع","Filter by type"));ui("ln-export","⬇ تصدير","⬇ Export");$("lr-toc").setAttribute("aria-label",L("فهرس الكتاب","Contents"));if($("lr-toc").options[0])$("lr-toc").options[0].textContent=L("📑 الفهرس","📑 Contents");syncView(LIBSTORE.state());saveView();
   ui("ln-save",editing?"حفظ التعديل":"حفظ الملاحظة",editing?"Save changes":"Save note");ui("ln-new","ملاحظة جديدة","New note");
   $("ln-search").placeholder=L("ابحث في ملاحظاتك…","Search your notes…");
   ui("ln-filter",filterBook?"كل المراجع":"هذا المرجع فقط",filterBook?"All references":"This reference only");$("ln-filter").setAttribute("aria-pressed",String(filterBook));$("ln-filter").hidden=!book;
@@ -116,7 +119,8 @@ async function allView(){const l=hostedAll();let n=0,left=0;for(const b of l)(aw
   allMsg.textContent=(left?"":"✅ ")+L("المحفوظ على جهازك: ","On your device: ")+n+L(" من "," of ")+l.length+(allText?" · "+L(...allText):"")}
 async function saveAll(){if(allRun)return;allRun=true;allText=null;allFlag(true);allView();
   try{
-    for(const b of hostedAll()){if(!allRun)break;if(await LIBSTORE.bookHas(b.pdf))continue;await LIBSTORE.bookSave(b);if(b.paint)b.paint();await allView()}}
+    for(const b of hostedAll()){if(!allRun)break;if(await LIBSTORE.bookHas(b.pdf))continue;await LIBSTORE.bookSave(b);if(b.paint)b.paint();await allView()}
+    if(allRun&&window.LIBINDEX)await window.LIBINDEX.save()}   // the search across all books goes with them
   catch(e){allText=e?.name==="QuotaExceededError"?["مساحة الجهاز لا تكفي.","Not enough space on this device."]:["توقف الحفظ، ويُستأنف عند عودة الإنترنت.","Saving stopped; it goes on when the internet returns."];if(e?.name==="QuotaExceededError")allFlag(false)}
   allRun=false;allView()}
 const resumeAll=()=>{const c=navigator.connection;if(allFlag()&&navigator.onLine&&!c?.saveData&&c?.type!=="cellular")saveAll()};
@@ -188,10 +192,10 @@ function syncView(s){const e=$("ln-sync");if(!uid){e.textContent="";return}
   e.textContent=s.error?L("⚠️ رفض الحساب آخر مزامنة. كتابتك محفوظة على هذا الجهاز.","⚠️ The account refused the last sync. Your work is kept on this device."):s.pending?(navigator.onLine?L("🔄 جارٍ الإرسال إلى حسابك: ","🔄 Sending to your account: "):L("📴 محفوظ على هذا الجهاز، ويُرسل إلى حسابك عند عودة الإنترنت: ","📴 Kept on this device; sent to your account when the internet returns: "))+s.pending:navigator.onLine?L("☁️ كل كتابتك محفوظة في حسابك.","☁️ Everything is saved in your account."):L("📴 بلا إنترنت: اكتب كالمعتاد.","📴 Offline: write as usual.")}
 LIBSTORE.onState(syncView);for(const ev of ["online","offline"])addEventListener(ev,()=>syncView(LIBSTORE.state()));
 addEventListener("beforeunload",e=>{if(dirty&&D.open){e.preventDefault();e.returnValue=""}});
-$("ln-export").onclick=()=>{if(!records.length)return;
+$("ln-export").onclick=()=>{const every=allNotes();if(!every.length)return;
   const out=[L("ملاحظاتي – بوابة الهندسة الكهربائية","My notes – Electrical Engineering Hub"),new Date().toLocaleDateString("en-GB"),""];
-  const by=new Map();for(const n of records)(by.get(n.book)||by.set(n.book,[]).get(n.book)).push(n);
-  for(const [b,ns] of by){out.push("== "+byId.get(b).title+" ==","");for(const n of ns.sort((a,c)=>a.page-c.page))out.push("["+L(...(TYPES[n.ntype]||TYPES.note)).replace(/^\S+\s/,"")+(b==="general"?"":" · "+L("صفحة ","Page ")+n.page)+"]",n.text,"")}
+  const by=new Map();for(const n of every)(by.get(n.book)||by.set(n.book,[]).get(n.book)).push(n);
+  for(const [b,ns] of by){out.push("== "+byId.get(b).title+" ==","");for(const n of ns.sort((a,c)=>a.page-c.page))out.push("["+L(...typeName(n)).replace(/^\S+\s/,"")+(b==="general"?"":" · "+L("صفحة ","Page ")+n.page)+"]",n.text,"")}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+out.join("\r\n")],{type:"text/plain;charset=utf-8"}));a.download="my-notes.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 
 function eligible(u){return !!u&&!window.MHKV&&!!u.email&&(u.emailVerified||u.providerData.some(p=>p.providerId==="google.com"))}
@@ -210,7 +214,12 @@ function subscribeNotes(){
   try{unsubscribe=noteCollection().where("kind","==","library").onSnapshot({includeMetadataChanges:true},s=>{
     if(g!==authGeneration||!uid)return;if(s.metadata.fromCache&&!loaded){noteStatus("بانتظار الاتصال لتأكيد الملاحظات.","Waiting for connection to confirm notes.");return}
     records=s.docs.map(d=>({id:d.id,...d.data()})).filter(n=>/^bk-[a-f0-9]{16}$/.test(n.id)&&byId.has(n.book)&&Number.isInteger(n.page)&&typeof n.text==="string");records.sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0));loaded=true;listFailed=false;drawNotes();if(!busy&&!dirty)noteStatus(s.metadata.fromCache?"آخر عرض في الذاكرة؛ اتصل للمزامنة.":"",s.metadata.fromCache?"Last in-memory view; reconnect to sync.":"");
-  },()=>{if(g!==authGeneration)return;records=[];loaded=false;listFailed=true;drawNotes();noteStatus("تعذر جلب الملاحظات؛ تحقق من الاتصال وصلاحية الحساب.","Could not load notes; check connection and account permission.")})}catch(_){noteStatus("تعذر ربط سجل الملاحظات.","Could not connect the notebook.")}
+  },()=>{if(g!==authGeneration)return;records=[];loaded=false;listFailed=true;drawNotes();noteStatus("تعذر جلب الملاحظات؛ تحقق من الاتصال وصلاحية الحساب.","Could not load notes; check connection and account permission.")});
+    const a=unsubscribe,b=noteCollection().where("mark","==","text").onSnapshot({includeMetadataChanges:true},s=>{
+      if(g!==authGeneration||!uid||s.metadata.fromCache&&!s.docs.length)return;texts=[];
+      for(const d of s.docs){const n=d.data();if(n.kind!=="libraryInk"||!/^bi-[a-f0-9]{16}$/.test(d.id)||!byId.has(n.book)||!Number.isInteger(n.page))continue;try{const x=JSON.parse(n.text);if(x.m==="text"&&validInk(x))texts.push({id:d.id,book:n.book,page:n.page,text:x.t,ntype:"page",updated:n.updated})}catch(_){}}
+      drawNotes()},()=>{});
+    unsubscribe=()=>{a();b();texts=[]}}catch(_){noteStatus("تعذر ربط سجل الملاحظات.","Could not connect the notebook.")}
 }
 function clearAccount(u){
   bookmarkStop();inkReset();if(book?.protected&&pdf&&user?.uid!==u?.uid)clearPdf();
@@ -220,11 +229,11 @@ function startAuth(){authStarted=true;if(!window.firebase||!firebase.auth||!fire
   firebase.auth().onAuthStateChanged(u=>clearAccount(u),()=>clearAccount(null));}
 function drawNotes(){
   if(!D.open)return;labels();let el=$("ln-list");el.replaceChildren();if(!uid||!loaded)return;
-  const q=$("ln-search").value.trim().toLowerCase();const tf=$("ln-tfilter").value;let items=records.filter(n=>(!tf||(n.ntype||"note")===tf)&&(!filterBook||!book||n.book===book.id)&&(!q||((byId.get(n.book)?.title||"")+" "+n.page+" "+n.text).toLowerCase().includes(q)));
+  const q=$("ln-search").value.trim().toLowerCase();const tf=$("ln-tfilter").value;let items=allNotes().filter(n=>(!tf||(n.ntype||"note")===tf)&&(!filterBook||!book||n.book===book.id)&&(!q||((byId.get(n.book)?.title||"")+" "+n.page+" "+n.text).toLowerCase().includes(q)));
   if(!items.length){let p=document.createElement("p");p.className="note";p.textContent=L("لا توجد ملاحظات مطابقة.","No matching notes.");el.append(p);return}
-  items.forEach(n=>{const row=document.createElement("article");row.className="lib-note";let h=document.createElement("b");h.textContent=L(...(TYPES[n.ntype]||TYPES.note))+" · "+byId.get(n.book).title+(n.book==="general"?"":" — "+L("صفحة ","Page ")+n.page);let p=document.createElement("p");p.textContent=n.text;row.append(h,p);
+  items.forEach((n,i)=>{const row=document.createElement("article");row.className="lib-note";let h=document.createElement("b");h.textContent=(i+1)+". "+L(...typeName(n))+" · "+byId.get(n.book).title+(n.book==="general"?"":" — "+L("صفحة ","Page ")+n.page);let p=document.createElement("p");p.textContent=n.text;row.append(h,p);
     if(byId.get(n.book).pdf||byId.get(n.book).protected)row.append(btn(L("افتح الصفحة","Open page"),()=>openBook(n.book,n.page)));
-    row.append(btn(L("تعديل","Edit"),()=>{if(!safeChange())return;editing=n.id;dirty=false;$("ln-book").value=n.book;$("ln-page").value=n.page;$("ln-text").value=n.text;$("ln-type").value=TYPES[n.ntype]?n.ntype:"note";labels();$("ln-text").focus()}),btn(L("حذف","Delete"),async()=>{if(!confirm(L("حذف هذه الملاحظة؟","Delete this note?")))return;let g=authGeneration;try{await noteCollection().doc(n.id).delete();if(g===authGeneration){if(editing===n.id)resetForm();noteStatus("حذفت الملاحظة.","Note deleted.")}}catch(_){if(g===authGeneration)noteStatus("لم تُحذف. تحقق من الاتصال.","Not deleted. Check connection.")}}));el.append(row)
+    row.append(btn(L("تعديل","Edit"),()=>{if(n.ntype==="page"){textWant=n.id;openBook(n.book,n.page);return}if(!safeChange())return;editing=n.id;dirty=false;$("ln-book").value=n.book;$("ln-page").value=n.page;$("ln-text").value=n.text;$("ln-type").value=TYPES[n.ntype]?n.ntype:"note";labels();$("ln-text").focus()}),btn(L("حذف","Delete"),async()=>{if(!confirm(L("حذف هذه الملاحظة؟","Delete this note?")))return;let g=authGeneration;try{await noteCollection().doc(n.id).delete();if(g===authGeneration){if(editing===n.id)resetForm();noteStatus("حذفت الملاحظة.","Note deleted.")}}catch(_){if(g===authGeneration)noteStatus("لم تُحذف. تحقق من الاتصال.","Not deleted. Check connection.")}}));el.append(row)
   })
 }
 $("ln-current").onclick=()=>{if(book){$("ln-book").value=book.id;$("ln-page").value=page;dirty=true}};
@@ -275,6 +284,7 @@ function inkOpen(){
     try{const s=JSON.parse(n.text);if(validInk(s))inkState.set(d.id,{s,n})}catch(_){}
    }
    inkReady=true;inkPaint();inkControls();
+   if(textWant){const id=textWant,v=inkState.get(id);textWant="";if(v&&v.s.m==="text"){inkMode="text";inkControls();textOpen(v.s.p[0],{id,...v});$("lr-view").scrollIntoView({block:"nearest"})}}
    if(!inkPending)inkMessage("✓ تأشيراتك محفوظة.","✓ Your annotations are saved.");
  },()=>{if(g!==inkEpoch)return;inkReady=false;inkState.clear();inkPaint();inkControls();inkMessage("تعذّر جلب التأشيرات. أعد فتح الصفحة.","Annotations unavailable. Reopen the page.")});}
  catch(_){inkMessage("تعذّر الاتصال بالحساب.","Account connection unavailable.")}
@@ -291,11 +301,11 @@ function paintText(s,edit){const ctx=inkCtx;ctx.save();const b=textLayout(s);ctx
  ctx.fillStyle=s.c;ctx.textBaseline="top";ctx.direction=b.rtl?"rtl":"ltr";ctx.textAlign=b.rtl?"right":"left";b.lines.forEach((l,i)=>ctx.fillText(l,b.rtl?b.left+b.bw-b.fs*.3:b.left+b.fs*.3,b.top+b.fs*.25+i*b.lh));ctx.restore()}
 function textAt(p){const x=p[0]*inkCanvas.width/10000,y=p[1]*inkCanvas.height/10000;for(const [id,v] of [...inkState].reverse())if(v.s.m==="text"){inkCtx.save();const b=textLayout(v.s);inkCtx.restore();if(x>=b.left&&x<=b.left+b.bw&&y>=b.top&&y<=b.top+b.bh)return{id,...v}}return null}
 function textClose(){if(!textDraft)return;textDraft=null;$("it-box").hidden=true;$("it-text").value="";inkPaint()}
-function textOpen(p){const old=textAt(p);if(old){$("lr-ink-color").value=old.s.c;$("lr-width").value=old.s.w}
+function textOpen(p,at){const old=at||textAt(p);if(old){$("lr-ink-color").value=old.s.c;$("lr-width").value=old.s.w}
  textDraft={id:old?old.id:"",n:old?old.n:null,s:old?{...old.s}:{m:"text",c:$("lr-ink-color").value,w:Number($("lr-width").value),p:[p],t:""}};
  $("it-save").textContent=L("حفظ النص","Save text");$("it-cancel").textContent=L("إلغاء","Cancel");$("it-del").textContent=L("حذف النص","Delete text");$("it-del").hidden=!old;const t=$("it-text");t.placeholder=L("اكتب ملاحظتك على الصفحة…","Type your note on the page…");t.setAttribute("aria-label",t.placeholder);t.value=textDraft.s.t;$("it-box").hidden=false;inkPaint();t.focus()}
 async function textSave(){const d=textDraft;if(!d||inkPending)return;const t=$("it-text").value.trim();if(!t){textClose();return}const s={...d.s,t,c:$("lr-ink-color").value,w:Number($("lr-width").value)};
- const n={kind:"libraryInk",book:book.id,page,inkPage:book.id+":"+page,text:JSON.stringify(s)};if(!validInk(s)||n.text.length>5000)return;$("it-save").disabled=true;
+ const n={kind:"libraryInk",book:book.id,page,inkPage:book.id+":"+page,text:JSON.stringify(s),mark:"text"};if(!validInk(s)||n.text.length>5000)return;$("it-save").disabled=true;
  const ok=await inkWrite({id:"bi-"+rid(),n,action:"add"});if(ok&&d.id)await inkWrite({id:d.id,n:d.n,action:"remove"});$("it-save").disabled=false;if(ok&&textDraft===d)textClose()}
 function paintStroke(s){
  if(s.m==="text"){paintText(s);return}
