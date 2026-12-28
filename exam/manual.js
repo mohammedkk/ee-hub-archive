@@ -10,11 +10,29 @@
   const body = $("mn-body"), card = h => `<div class="card">${h}</div>`;
   const ub64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 
+  // ---- the developer activates every manual at once: one file with all the keys ({keys: [{id, v, k}, …]}) or several key files
+  function bulk(L) {
+    if (typeof EXA === "undefined") return;
+    EXA.auth().onAuthStateChanged(async u => { const old = $("mn-bulk"); if (old) old.remove(); if (!u || !X.isAdmin(u)) return;
+      const db = EXA.firestore(), box = document.createElement("div"); box.id = "mn-bulk"; body.prepend(box);
+      const metas = Object.fromEntries((await Promise.all(L.map(m => fetch(`/manuals/${encodeURIComponent(m.id)}/meta.json`, {cache: "no-cache"}).then(r => r.json()).then(x => [m.id, x]).catch(() => null)))).filter(Boolean));
+      let have = {}; try { (await db.collection("manualKeys").get()).docs.forEach(d => have[d.id] = d.data().v); } catch (e) { box.innerHTML = card(esc(e.code || String(e))); return; }
+      const draw = msg => { const wait = L.filter(m => metas[m.id] && have[m.id] !== metas[m.id].v);
+        box.innerHTML = card(`<h2 style="margin-top:0">🔑 ${bi("تفعيل الملازم", "Activate the manuals")}</h2><p>${wait.length ? bi(`ملازم تنتظر المفتاح: ${wait.length} من ${L.length}. اختر ملف المفاتيح الخاص بك لتفعيلها كلها مرة واحدة.`, `Waiting for a key: ${wait.length} of ${L.length}. Choose your private key file to activate them all at once.`) : "✅ " + bi(`كل الملازم مفعّلة (${L.length}).`, `All ${L.length} manuals are active.`)}</p>
+          ${wait.length ? `<input type="file" id="mn-all" accept=".json,application/json" multiple aria-label="${document.documentElement.dataset.lang === "en" ? "Key file" : "ملف المفاتيح"}"><ol>${wait.map(m => `<li>${bi(esc(m.title.ar), esc(m.title.en))}</li>`).join("")}</ol>` : ""}${msg ? `<p class="msg ${msg[0]}" role="status">${msg[1]}</p>` : ""}`);
+        if ($("mn-all")) $("mn-all").onchange = async e => { let n = 0, bad = 0; try { const K = []; for (const f of e.target.files) { const j = JSON.parse(await f.text()); K.push(...(Array.isArray(j.keys) ? j.keys : [j])); }
+          const b = db.batch(); K.forEach(k => { const mt = metas[k.id]; if (!mt || k.v !== mt.v || !k.k) { bad++; return; } b.set(db.collection("manualKeys").doc(k.id), {k: k.k, v: k.v, title: mt.title, by: low(u.email), at: firebase.firestore.FieldValue.serverTimestamp()}); have[k.id] = k.v; n++; });
+          if (n) await b.commit(); draw([bad ? "" : "ok", bi(`فُعّلت ${n} ملزمة.${bad ? ` مفاتيح لا تطابق النسخة الحالية: ${bad}.` : ""}`, `${n} activated.${bad ? ` Keys that do not match this version: ${bad}.` : ""}`)]);
+        } catch (x) { draw(["err", esc(x.code || x.message || String(x))]); } }; };
+      draw(); });
+  }
+
   // ---- the list of manuals
   if (!mid) {
     fetch("/manuals/index.json", {cache: "no-cache"}).then(r => r.json()).then(L => {
       body.innerHTML = L.length ? `<div class="mn-list">${L.map(m => `<a class="card mn-item" href="?m=${encodeURIComponent(m.id)}"><b>📘 ${bi(esc(m.title.ar), esc(m.title.en))}</b><span>${bi(`${m.n} صفحة`, `${m.n} pages`)}</span></a>`).join("")}</div>`
         : card(bi("لا توجد ملازم منشورة بعد.", "No manuals yet."));
+      bulk(L);
     }).catch(() => body.innerHTML = card(bi("تعذّر تحميل القائمة.", "Could not load the list.")));
     return;
   }
@@ -35,8 +53,10 @@
     try { const d = await db.collection("manualKeys").doc(mid).get(); kd = d.exists ? d.data() : null; }
     catch (e) { denied = true; }
     if (X.isAdmin(u) && (!kd || kd.v !== meta.v)) return importKey(u, kd);
-    if (denied || !kd) { body.innerHTML = card(`<p class="msg err" style="margin-top:0">🔒 ${bi("هذه الملزمة متاحة للطلاب والأساتذة المعتمدين فقط.", "This manual is for approved students and teachers only.")}</p>
+    if (!denied && !kd) { body.innerHTML = card(`<p class="msg err" style="margin:0">⏳ ${bi("لم يفعّل المطور هذه الملزمة بعد.", "The developer has not activated this manual yet.")}</p>`); return; }
+    if (denied) { body.innerHTML = card(`<p class="msg err" style="margin-top:0">🔒 ${bi("هذه الملزمة متاحة للطلاب والأساتذة المعتمدين فقط.", "This manual is for approved students and teachers only.")}</p>
       <a class="btn" href="/account.html">${bi("اطلب الانضمام من صفحتي", "Ask to join from My page")}</a>`); return; }
+    if (kd.v !== meta.v) { body.innerHTML = card(`<p class="msg err" style="margin:0">⏳ ${bi("هذه الملزمة قيد التحديث. أعد المحاولة لاحقاً.", "This manual is being updated. Try again later.")}</p>`); return; }
     read(u, kd.k);
   });
 

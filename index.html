@@ -49,7 +49,7 @@
    PICTURE: a live schematic: motor, ESP32 node, sensor, and a waveform being diagnosed
    COLOUR and TYPE: white, petrol blue fields, copper accent; IBM Plex Sans Arabic + IBM Plex Sans
    LAYOUT: full-width petrol hero with schematic, then ruled sections like drawing sheets */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1619);--ink:light-dark(#10202a,#e6eef1);--mute:light-dark(#4a5d68,#9fb2ba);--pet:light-dark(#0b4f6c,#0a3446);--pet2:light-dark(#e8f1f5,#132730);--cu:light-dark(#b8571f,#e48a52);--line:light-dark(#d5e0e5,#24363e)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1619);--ink:light-dark(#10202a,#e6eef1);--mute:light-dark(#4a5d68,#9fb2ba);--pet:light-dark(#0b4f6c,#0a3446);--pet2:light-dark(#e8f1f5,#132730);--cu:light-dark(#a34a17,#e48a52);--line:light-dark(#d5e0e5,#24363e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
@@ -151,7 +151,7 @@ nav .links{flex:1 1 100%;min-width:0}
       <div class="ddm lm" id="ddm3" hidden></div></div>
   </div>
 </div></nav>
-<script src="/assets/sitenav.js?v=d12b8840"></script>
+<script src="/assets/sitenav.js?v=69d08837"></script>
 <script>(()=>{const input=document.querySelector('.hub-top-search input');const sync=()=>{input.placeholder=document.documentElement.lang==='en'?'Search laws, labs, projects…':'ابحث في القوانين والمختبرات والمشاريع…'};sync();new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})})();</script>
 
 <style>
@@ -194,7 +194,7 @@ nav .links{flex:1 1 100%;min-width:0}
 .btn.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.55)}
 .side{display:flex;flex-direction:column;gap:14px;min-width:0;padding-bottom:clamp(28px,4vw,56px)}
 .hproj{border:1px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(255,255,255,.06);padding:12px 12px 14px;margin-bottom:10px}
-.hph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;color:#fff}.hph b{font-size:16px}.hph a{color:#f0a676;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap}
+.hph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;color:#fff}.hph b{font-size:16px}.hph a{color:#ffc39c;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap}
 .hpg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .hpc{display:flex;flex-direction:column;gap:6px;color:#fff;text-decoration:none;min-width:0;transition:opacity .45s,transform .45s}
 .hpc.out{opacity:0;transform:translateY(8px)}
@@ -701,6 +701,7 @@ nav .links a[aria-current=page]{background:rgba(255,255,255,.18);opacity:1}
 </div></section>
 <style>
 #grants{background:var(--pet2)}
+.gfx{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}.gfx label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px;flex:1 1 170px;max-width:280px}.gfx select,.gfx input{font:inherit;font-weight:400;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}.gfx [role=status]{align-self:center}.gc .lf{align-self:start;margin-top:auto}
 .glist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .gc{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
 .gc .when{font-size:13.5px;font-weight:700;color:var(--cu)}
@@ -710,7 +711,8 @@ nav .links a[aria-current=page]{background:rgba(255,255,255,.18);opacity:1}
 <section class="band" id="grants"><div class="wrap">
   <h2><span lang="ar">منح دراسية في الكهرباء والإلكترونيك والاتصالات</span><span lang="en">Scholarships in electrical, electronics and communications engineering</span></h2>
   <p class="lead"><span lang="ar">منح من أوروبا وآسيا وتركيا وغيرها، مفتوحة حالياً أو قريبة الإغلاق، مرتبة حسب آخر موعد، ويمكن فلترتها حسب المرحلة الدراسية. تختفي المنحة من القائمة تلقائياً بعد انتهاء موعدها. تأكد دائماً من الشروط والمواعيد في الموقع الرسمي قبل التقديم.</span><span lang="en">Open or soon-closing scholarships, sorted by deadline. Each one disappears after its deadline. Always confirm terms and dates on the official site before applying.</span></p>
-  <div id="glf" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
+  <div id="glf" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+  <div id="gfx" class="gfx"></div>
   <div class="glist" id="glist"></div>
 </div></section>
 
@@ -849,8 +851,18 @@ window.GRANTS=grants;{const ng=document.getElementById('ngrants'),o=grants.filte
 const left=iso=>{const[y,m,d]=iso.split('-').map(Number);const[ty,tm,td]=today.split('-').map(Number);return Math.round((new Date(y,m-1,d)-new Date(ty,tm-1,td))/864e5)};
 const LV={bsc:['بكالوريوس','Bachelor'],ms:['ماجستير','Master'],phd:['دكتوراه','PhD']};let lv='';
 const glf=document.getElementById('glf');if(glf){glf.innerHTML=`<button class="lf" type="button" data-lv="" aria-pressed="true">${bi('كل المراحل','All levels')} (${open.length})</button>`+Object.entries(LV).map(([k,v])=>`<button class="lf" type="button" data-lv="${k}" aria-pressed="false">${bi(v[0],v[1])} (${open.filter(g=>(g[9]||'').split(',').includes(k)).length})</button>`).join('');glf.addEventListener('click',e=>{const b=e.target.closest('.lf');if(!b)return;lv=b.dataset.lv;glf.querySelectorAll('.lf').forEach(x=>x.setAttribute('aria-pressed',x===b));drawG()})}
-const gl=document.getElementById('glist');
-const drawG=()=>{if(!gl)return;const r=open.filter(g=>!lv||(g[9]||'').split(',').includes(lv));gl.innerHTML=r.length?r.map(g=>`<article class="gc"><span class="when">${bi('آخر موعد: '+fmt(g[0],'ar')+' · باقي '+left(g[0])+' يوم','Deadline: '+fmt(g[0],'en')+' · '+left(g[0])+' days left')}</span><h3>${bi(g[1],g[2])}</h3><span class="f">${bi((g[10]||'')+' · '+(g[9]||'').split(',').map(k=>LV[k]?LV[k][0]:k).join('، '),(g[11]||'')+' · '+(g[9]||'').split(',').map(k=>LV[k]?LV[k][1]:k).join(', '))}</span><span class="f">${bi(g[3],g[4])}</span><p>${bi(g[5],g[6])}</p><a href="${esc(g[7])}">${bi('التفاصيل: '+g[8]+' ←','Details: '+g[8]+' →')}</a></article>`).join(''):`<p>${bi('لا توجد منح مفتوحة لهذه المرحلة حالياً.','No open scholarships for this level right now.')}</p>`};drawG();
+const gl=document.getElementById('glist'),gF={c:'',d:'',q:''},gx=document.getElementById('gfx');
+// the deadline as a calendar file, with reminders a week and a day before
+const gIcs=g=>{const d=g[0].replace(/-/g,''),n=new Date(g[0]+'T12:00:00Z');n.setUTCDate(n.getUTCDate()+1);const E=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,' '),en=document.documentElement.dataset.lang==='en',t=en?'Scholarship deadline: '+g[2]:'آخر موعد: '+g[1];
+const fold=l=>{const out=[];let c='',b=0;for(const ch of l){const z=new TextEncoder().encode(ch).length;if(b+z>73){out.push(c);c=' ';b=1}c+=ch;b+=z}out.push(c);return out.join('\r\n')};
+const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//EE Hub//Scholarships//AR','BEGIN:VEVENT','UID:grant-'+d+'-'+g[2].replace(/[^A-Za-z0-9]+/g,'').slice(0,40)+'@mohammedkk.github.io','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+n.toISOString().slice(0,10).replace(/-/g,''),'SUMMARY:'+E(t),'DESCRIPTION:'+E((en?g[6]:g[5])+' '+g[7]),'URL:'+g[7],...[7,1].flatMap(k=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+E(t),'TRIGGER:-P'+k+'D','END:VALARM']),'END:VEVENT','END:VCALENDAR'];
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.map(fold).join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}));a.download='scholarship-'+g[0]+'.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+if(gx){const o=(v,a,e)=>`<option value="${esc(v)}" data-ar="${esc(a)}" data-en="${esc(e)}"></option>`,C=[...new Map(open.map(g=>[g[11],g[10]])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ar'));
+gx.innerHTML=`<label>${bi('الدولة','Country')}<select data-g="c">${o('','كل الدول','All countries')}${C.map(([e,a])=>o(e,a,e)).join('')}</select></label><label>${bi('آخر موعد','Deadline')}<select data-g="d">${o('','أي موعد','Any time')}${o('0-7','خلال 7 أيام','Within 7 days')}${o('0-14','خلال 14 يوماً','Within 14 days')}${o('0-30','خلال 30 يوماً','Within 30 days')}${o('31-60','بعد 31 إلى 60 يوماً','In 31 to 60 days')}${o('61-9999','بعد أكثر من 60 يوماً','After 60 days')}</select></label><label>${bi('بحث بالاسم أو الاختصاص','Name or field')}<input type="search" data-g="q"></label><button class="lf" type="button" data-gc>${bi('مسح الفلاتر','Clear filters')}</button><span role="status">${bi('المعروض','Shown')}: <b id="gn"></b></span>`;
+const lg=()=>gx.querySelectorAll('option').forEach(x=>x.textContent=x.dataset[document.documentElement.dataset.lang==='en'?'en':'ar']);lg();new MutationObserver(lg).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
+gx.addEventListener('input',e=>{const k=e.target.dataset.g;if(k){gF[k]=e.target.value;drawG()}});gx.querySelector('[data-gc]').onclick=()=>{gx.querySelectorAll('[data-g]').forEach(x=>x.value='');Object.assign(gF,{c:'',d:'',q:''});lv='';glf.querySelectorAll('.lf').forEach(x=>x.setAttribute('aria-pressed',x.dataset.lv===''));drawG()}}
+if(gl)gl.addEventListener('click',e=>{const b=e.target.closest('[data-ics]');if(b)gIcs(open[+b.dataset.ics])});
+const drawG=()=>{if(!gl)return;const [lo,hi]=(gF.d||'0-99999').split('-').map(Number),q=gF.q.trim().toLowerCase(),r=open.filter(g=>(!lv||(g[9]||'').split(',').includes(lv))&&(!gF.c||g[11]===gF.c)&&left(g[0])>=lo&&left(g[0])<=hi&&(!q||g.slice(1,7).join(' ').toLowerCase().includes(q)));const gn=document.getElementById('gn');if(gn)gn.textContent=r.length+' / '+open.length;gl.innerHTML=r.length?r.map((g,i)=>`<article class="gc"><span class="when"><b>${i+1}.</b> ${bi('آخر موعد: '+fmt(g[0],'ar')+' · باقي '+left(g[0])+' يوم','Deadline: '+fmt(g[0],'en')+' · '+left(g[0])+' days left')}</span><h3>${bi(g[1],g[2])}</h3><span class="f">${bi((g[10]||'')+' · '+(g[9]||'').split(',').map(k=>LV[k]?LV[k][0]:k).join('، '),(g[11]||'')+' · '+(g[9]||'').split(',').map(k=>LV[k]?LV[k][1]:k).join(', '))}</span><span class="f">${bi(g[3],g[4])}</span><p>${bi(g[5],g[6])}</p><a href="${esc(g[7])}">${bi('التفاصيل: '+g[8]+' ←','Details: '+g[8]+' →')}</a><button class="lf" type="button" data-ics="${open.indexOf(g)}">📅 ${bi('إضافة الموعد إلى التقويم','Add the deadline to my calendar')}</button></article>`).join(''):`<p>${bi('لا توجد منح مفتوحة تطابق هذا الاختيار.','No open scholarships match this choice.')}</p>`};drawG();
 const hg=document.getElementById('hgrants');if(hg){if(open.length){hg.innerHTML=`<div class="k"><span>${bi('منح دراسية مفتوحة','Open scholarships')}</span><a href="#grants">${bi('كل المنح','All scholarships')}</a></div><ul>${open.slice(0,4).map(g=>`<li><a href="#grants">${bi(g[1],g[2])}</a><span class="dl">${bi('باقي '+left(g[0])+' يوم',left(g[0])+' days left')}</span></li>`).join('')}</ul>`}else hg.remove()}}
 
 const discoveries=[
@@ -1306,8 +1318,8 @@ $('sh-nt').addEventListener('click',()=>{navigator.share({title:cur.t,url:cur.u}
 <script src="/assets/app.js"></script>
 <!--fb--><!-- the app, App Check and sign-in libraries are already loaded above: loading them again made a second Firebase and a second reCAPTCHA -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=cb1841e9"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=e40df71d"></script>
+<script src="/assets/account.js?v=21bb1cb0"></script>
 <script defer src="/assets/calendar.js?v=3d4cfe30"></script>
-<script defer src="/assets/challenges.js?v=58eaf9cf"></script>
+<script defer src="/assets/challenges.js?v=6ccfa2d4"></script>
 </body>
 </html>
