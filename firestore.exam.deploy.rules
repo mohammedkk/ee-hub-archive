@@ -849,6 +849,19 @@ service cloud.firestore {
         && email() in get(/databases/$(database)/documents/depts/$(sh().did)/sent/$(sh().rid)).data.to;
       allow delete: if owner() || (teacher() && resource.data.te == email());
     }
+    // Why a mark from such a sheet could not reach a student, kept on the student's own page. It never holds the mark itself. Written by the
+    // teacher of the sheet, read by that student, and removed once the mark arrives.
+    match /paperWait/{em}/r/{id} {
+      function wn() { return request.resource.data; }
+      function ws() { return get(/databases/$(database)/documents/papers/$(id)).data; }
+      allow read: if verified() && (email() == em || owner() || (teacher() && resource.data.te == email()));
+      allow create, update: if staff() && wn().te == email() && ws().te == email()
+        && wn().keys().hasOnly(['n', 'title', 'subject', 'type', 'date', 'from', 'te', 'why', 'at'])
+        && wn().title == ws().title && wn().subject == ws().subject && wn().type == ws().type && wn().date == ws().date && wn().from == ws().teacher
+        && wn().n is string && wn().n.size() <= 80 && wn().at == request.time
+        && wn().why is list && wn().why.size() > 0 && wn().why.size() <= 6 && wn().why.hasOnly(['link', 'ver', 'name', 'info', 'diff', 'blank']);
+      allow delete: if owner() || (teacher() && (resource == null || resource.data.te == email()));
+    }
     // A student's own copy of their marks; written by the teacher of that exam.
     match /examResults/{uid}/r/{sid} {
       function resultExam() { return get(/databases/$(database)/documents/exams/$(sid)).data; }
