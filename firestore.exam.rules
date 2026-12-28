@@ -542,6 +542,30 @@ service cloud.firestore {
       allow update: if owner() || (teacher() && resource.data.ownerEmail == email() && request.resource.data.ownerEmail == email());
       allow delete: if owner() || (teacher() && resource.data.ownerEmail == email());
     }
+    // Users' problems (exam/problems.js): written by the person, at most one open of each kind (the id is email~kind); solved by the class teacher
+    // (tch), the department's coordinator (did) or the developer. A teacher or coordinator who did their part passes it on with what they did (done,
+    // note) and, for the developer, what to approve (ask). It changes nothing by itself: the developer's approval writes the record it names.
+    match /problems/{id} {
+      function own() { return resource.data.em == email(); }
+      function hand() { return (crd() && resource.data.did != '' && resource.data.did == crdDoc().did) || (teacher() && resource.data.tch != '' && resource.data.tch == email()); }
+      function short(k, n) { return request.resource.data[k] is string && request.resource.data[k].size() <= n; }
+      allow read: if owner() || (verified() && (own() || hand()));
+      allow create: if verified() && id == email() + '~' + request.resource.data.k && request.resource.data.em == email() && request.resource.data.by == email()
+        && request.resource.data.keys().hasOnly(['em', 'name', 'role', 'did', 'k', 'text', 'diag', 'tch', 'cls', 'to', 'st', 'ask', 'done', 'note', 'ans', 'by', 'byName', 'at'])
+        && request.resource.data.k in ['login', 'notice', 'mail', 'verify', 'data', 'exam', 'other'] && request.resource.data.role in ['stu', 'sub', 'tch']
+        && request.resource.data.to in ['tch', 'crd', 'own'] && request.resource.data.st == 'open' && request.resource.data.at == request.time
+        && request.resource.data.ask == '' && request.resource.data.note == '' && request.resource.data.ans == '' && request.resource.data.done == []
+        && short('name', 80) && short('byName', 80) && short('text', 600) && short('did', 200) && short('tch', 120) && short('cls', 100)
+        && request.resource.data.diag is list && request.resource.data.diag.size() <= 8
+        && (request.resource.data.to != 'tch' || exists(/databases/$(database)/documents/teachers/$(request.resource.data.tch)));
+      allow update: if (owner() || (verified() && !own() && hand() && resource.data.to != 'own')) && resource.data.st == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['to', 'st', 'ask', 'done', 'note', 'ans', 'upBy', 'upName', 'upAt'])
+        && request.resource.data.to in ['tch', 'crd', 'own'] && request.resource.data.st in ['open', 'done'] && request.resource.data.ask in ['', 'verify', 'unblock']
+        && request.resource.data.done is list && request.resource.data.done.size() <= 12 && short('note', 400) && short('ans', 400) && short('upName', 80)
+        && request.resource.data.upBy == email() && request.resource.data.upAt == request.time;
+      // a closed problem may be sent again by the same person
+      allow delete: if owner() || (verified() && own() && resource.data.st == 'done');
+    }
     // Quick accounts (exam/crd-accounts.js): the coordinator reserves an account for a name on the official list, with no email. Whoever holds
     // the code (12 letters and digits, never listed outside the department) signs in with their own email and takes it, once, within 60 days.
     function claim(code) { return get(/databases/$(database)/documents/claims/$(code)).data; }

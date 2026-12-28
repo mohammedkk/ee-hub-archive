@@ -19,6 +19,7 @@ C.LEVELS = [
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
     ["منح الإجازات الزمنية (ضمن يوم واحد)", "Grant hourly leave (within one day)"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
+    ["لوحة مشاكل المستخدمين: سبب كل مشكلة وخطوات حلها، وتحويل ما يحتاج موافقة إلى المطور", "Users' problems: the cause and steps of each, and passing on what needs the developer's approval"],
     ["كشف غيابات الطلبة في كل المقررات من سجلات الأساتذة", "See every student's absences, from the teachers' registers"],
     ["تدقيق استمارات أجور محاضرات الدراسة المسائية وإحالتها إلى رئيس القسم", "Check the evening lecture pay forms and pass them to the head"],
     ["إدارة القاعات وسعتها وأوقات المحاضرات", "Manage halls, their capacity and lecture times"],
