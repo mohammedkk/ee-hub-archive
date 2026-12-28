@@ -1,0 +1,40 @@
+# The sources live in this private repository. On every push to main this builds the public copy (scripts/make_site.sh) and puts it in
+# the public repository mohammedkk/mohammedkk.github.io, which GitHub Pages serves at the same address as before.
+# Off until the repository variable PUBLISH_TO_PUBLIC is true. Needs the secret PUBLIC_DEPLOY_KEY: the private half of a deploy key
+# with write access to the public repository only.
+name: Publish the site
+on:
+  push:
+    branches: [main]
+  workflow_run:            # the daily watch commits by itself, and such a commit does not start a push workflow
+    workflows: [Daily challenge watch]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: vars.PUBLISH_TO_PUBLIC == 'true' && github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test tests/*.test.cjs
+      - run: cmp firestore.exam.rules firestore.exam.deploy.rules
+      - run: npm i --no-save --no-audit --no-fund terser@5
+      - run: bash scripts/make_site.sh _site
+      - name: Put it in the public repository
+        env:
+          KEY: ${{ secrets.PUBLIC_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh && printf '%s\n' "$KEY" > ~/.ssh/public_key && chmod 600 ~/.ssh/public_key
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/public_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          bash scripts/publish_site.sh git@github.com:mohammedkk/mohammedkk.github.io.git _site

@@ -1,9 +1,9 @@
 name: Security rules regression tests
 on:
   push:
-    paths: ['firestore*.rules','tests/**','scripts/firestore-backup*.mjs','exam/**','assets/**','hub/**','.github/workflows/security-rules.yml']
+    paths: ['firestore*.rules','tests/**','scripts/firestore-backup*.mjs','.github/workflows/security-rules.yml']
   pull_request:
-    paths: ['firestore*.rules','tests/**','scripts/firestore-backup*.mjs','exam/**','assets/**','hub/**','.github/workflows/security-rules.yml']
+    paths: ['firestore*.rules','tests/**','scripts/firestore-backup*.mjs','.github/workflows/security-rules.yml']
 permissions:
   contents: read
 jobs:

@@ -2,7 +2,7 @@
 Every tab of the developer's, coordinator's, head's and teacher's dashboards, and the student's and user's pages, opened with a made-up
 database (tests/fake-firebase.js; nothing leaves the machine, every person is invented). Each free text in it carries an HTML injection:
 the run fails if one is drawn as HTML instead of text, if a script throws, or if a phone screen scrolls sideways.
-Usage: python3 tests/signed-in-audit.py        (CHROME=/path/to/chrome for a browser of your own)"""
+Usage: python3 tests/signed-in-audit.py        (CHROME=/path/to/chrome for a browser of your own; SITE=folder to test the public copy)"""
 import asyncio, json, http.server, threading, functools, os, sys
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); EXTRA = ""
@@ -10,7 +10,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 class S(http.server.ThreadingHTTPServer):
     def handle_error(s, *a): pass
-srv = S(("127.0.0.1", 0), functools.partial(H, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+srv = S(("127.0.0.1", 0), functools.partial(H, directory=os.environ.get("SITE") or ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 FB = open(os.path.join(ROOT, "tests/fake-firebase.js"), encoding="utf-8").read(); B = "http://127.0.0.1:%d" % srv.server_port
 U={'univ':'جامعة واسط','college':'كلية الهندسة','dept':'قسم الهندسة الكهربائية'}; DID='واسط~الهندسه-الكهربائيه'
 def T(d): 

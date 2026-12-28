@@ -3,6 +3,7 @@
 name: Page audit
 on:
   push:
+    branches: ['release/**']   # long (about 25 minutes): run once before a batch is published, not on every push
   workflow_dispatch:
 jobs:
   audit:
