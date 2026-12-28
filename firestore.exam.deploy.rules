@@ -512,14 +512,24 @@ service cloud.firestore {
       allow update: if owner() || (teacher() && resource.data.ownerEmail == email() && request.resource.data.ownerEmail == email());
       allow delete: if owner() || (teacher() && resource.data.ownerEmail == email());
     }
+    // What a join code opens: the section's name, year and study, with no teacher's email. Opened only by someone who has the code; never listed.
+    match /classCodes/{code} {
+      function of(cid) { return getAfter(/databases/$(database)/documents/classes/$(cid)).data; }
+      function mineC(cid) { return owner() || (teacher() && of(cid).ownerEmail == email()); }
+      allow get: if verified();
+      allow create, update: if (resource == null || resource.data.cid == request.resource.data.cid)
+        && request.resource.data.keys().hasOnly(['cid', 'name', 'subjectId', 'subjectName', 'stage', 'section', 'shift', 'at'])
+        && request.resource.data.cid is string && of(request.resource.data.cid).code == code && mineC(request.resource.data.cid)
+        && request.resource.data.name == of(request.resource.data.cid).get('name', '') && request.resource.data.subjectId == of(request.resource.data.cid).get('subjectId', '')
+        && request.resource.data.at == request.time;
+      allow delete: if owner() || (teacher() && get(/databases/$(database)/documents/classes/$(resource.data.cid)).data.ownerEmail == email());
+    }
     // A teacher's classes; approved students ask to join with the class code, the teacher accepts.
     match /classes/{cid} {
       function cl() { return get(/databases/$(database)/documents/classes/$(cid)).data; }
-      // Class lookup by join code is intentionally available to approved students;
-      // member records themselves stay private and require explicit teacher approval.
+      // Approved students and staff only. A person not verified yet finds a class by its join code in classCodes, never here:
+      // the class record holds the teacher's email and the code itself. Member records stay private and need the teacher's approval.
       allow read: if participant() || staff();
-      // a registered user looks up one class by its join code (a single-result query), to ask to join it
-      allow list: if verified() && request.query.limit == 1;
       allow create: if staff() && request.resource.data.ownerEmail == email()
         && get(/databases/$(database)/documents/subjects/$(request.resource.data.subjectId)).data.ownerEmail == email();
       allow update: if owner() || (teacher() && resource.data.ownerEmail == email()

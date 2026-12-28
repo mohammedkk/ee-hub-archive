@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,arrayUnion} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,limit,arrayUnion} from 'firebase/firestore';
 let env; const mail=u=>u+'@example.test';
 const db=u=>env.authenticatedContext(u,{email:mail(u),email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
 const C='classes/c1',L=C+'/lectures/l1',R=C+'/rounds/r1';
@@ -120,6 +120,17 @@ test('Joining a section: the profile must match; a verified match is in at once'
   // a section open to everyone (no letter) is never automatic
   await env.withSecurityRulesDisabled(x=>setDoc(doc(x.firestore(),S),{name:'S',ownerEmail:mail('tch'),code:'Y',stage:'الأولى',section:'',shift:''}));
   await no(setDoc(doc(db('ali'),P('ali')),m('ali',IN)));await yes(setDoc(doc(db('ali'),P('ali')),m('ali',ASK)));
+});
+test('Join codes: a person with the code sees the section\'s card, without the teacher\'s email; nobody pages through sections or codes',async()=>{
+  const S='classes/s1',K='classCodes/YYYYYY',card=(x={})=>({cid:'s1',name:'S',subjectId:'j',subjectName:'J',stage:'الأولى',section:'A',shift:'am',at:now(),...x});
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,S),{name:'S',subjectId:'j',ownerEmail:mail('tch'),code:'YYYYYY'});await setDoc(doc(d,'classes/s2'),{name:'T',subjectId:'j',ownerEmail:mail('tch2'),code:'YYYYYY'})});
+  await no(setDoc(doc(db('ali'),K),card()));await no(setDoc(doc(db('tch2'),K),card()));await no(setDoc(doc(db('tch'),'classCodes/ZZZZZZ'),card()));
+  await no(setDoc(doc(db('tch'),K),card({ownerEmail:mail('tch')})));await no(setDoc(doc(db('tch'),K),card({name:'other'})));await yes(setDoc(doc(db('tch'),K),card()));
+  await yes(setDoc(doc(db('tch'),K),card({section:'B'})));await no(setDoc(doc(db('tch2'),K),card({cid:'s2',name:'T'})));   // another teacher's section can't take over a code
+  const out=db('stranger');await yes(getDoc(doc(out,K)));await no(getDocs(query(collection(out,'classCodes'),limit(1))));await no(getDocs(query(collection(db('ali'),'classCodes'),limit(1))));
+  await no(getDocs(query(collection(out,'classes'),limit(1))));await no(getDocs(query(collection(out,'classes'),where('code','==','YYYYYY'),limit(1))));await no(getDoc(doc(out,S)));
+  await yes(getDocs(query(collection(db('ali'),'classes'),where('code','==','YYYYYY'),limit(1))));
+  await no(deleteDoc(doc(db('ali'),K)));await no(deleteDoc(doc(db('tch2'),K)));await yes(deleteDoc(doc(db('tch'),K)));
 });
 const E='exams/e1',A=E+'/att/ali';
 const exam=async(x={})=>env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
