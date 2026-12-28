@@ -89,8 +89,8 @@ GOALS = json.loads((ROOT / "scripts" / "course_goals.json").read_text(encoding="
 QUIZ = {k: v for k, v in json.loads((ROOT / "scripts" / "quizzes.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 QUIZ_JS = """<script>(()=>{const box=document.getElementById('quiz');if(!box)return;let Q=JSON.parse(document.getElementById('quiz-data').textContent);const ALL=Q,pick=+box.dataset.pick||0;
-const o=(x,i)=>Array.isArray(x)?x[i]:x;const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function render(){if(pick)Q=sh(ALL).slice(0,pick);box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${q[0]}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${q[4]}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
+const o=(x,i)=>Array.isArray(x)?x[i]:'<bdi dir="ltr">'+x+'</bdi>';const cd=s=>s.replace(/(^|[\\s:(])([A-Za-z_][\\w.]*[\\[(][^()\\[\\]\\u0600-\\u06ff]*[\\])])/g,'$1<bdi dir="ltr">$2</bdi>');const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function render(){if(pick)Q=sh(ALL).slice(0,pick);box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${cd(q[0])}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${cd(q[4])}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
 `<div class="ta"><button class="tbtn" type="button" id="qzgo"><span lang="ar">صحّح إجاباتي</span><span lang="en">Check my answers</span></button><button class="tbtn ghost" type="button" id="qzre" hidden><span lang="ar">أعد الاختبار</span><span lang="en">Try again</span></button></div><p id="qzres" class="out" style="margin-top:12px"></p>`;
 document.getElementById('qzgo').onclick=check;document.getElementById('qzre').onclick=()=>{render();box.scrollIntoView({behavior:'smooth'})}}
 function check(){const fs=[...box.querySelectorAll('.qz')];let ok=0,miss=0;fs.forEach(f=>{const c=f.dataset.c,s=f.querySelector('input:checked');f.classList.remove('good','bad');
@@ -839,10 +839,14 @@ def course_refs():
         n = O[k][4]; sz = HOSTED_BOOKS.get(n)   # the books are in the "books" repository (mohammedkk.github.io/books/)
         return {"id": "h-" + n, "title": O[k][0], "pdf": "/books/" + n + ".pdf", "bytes": sz} if sz else None
     HOSTED = [h for h in map(hosted, O) if h]
+    # who published it, for the filter by source
+    SRC = [("MIT", "mit"), ("Kuphaldt", "kup"), ("Fiore", "mvcc"), ("William Hunt", "mvcc"), ("OpenStax", "rice"), ("Hong Kong", "hkust"), ("Siegen", "siegen"), ("Virginia Tech", "vt"), ("Michigan", "umich"), ("Janawalkar", "qut"),
+           ("Aalto", "aalto"), ("Technical University of Denmark", "dtu"), ("Toronto", "tmu")]
     def ob(k):
         t, a, lic, u = O[k][:4]; h = hosted(k)
         dl = (f' <a class="lib-lic" href="{esc(u)}" target="_blank" rel="noopener">{bi("المصدر والترخيص", "Source and licence")}</a>') if h else ""
-        return (f'<li class="lb-o"><button type="button" class="lib-read" data-title="{esc(t)}">📖 <b dir="ltr">{esc(t)}</b></button>'
+        src = next((s for w, s in SRC if w in a), "other"); sol = 1 if re.search(r"solution|answer", t, re.I) else 0; lang = "ar" if re.search(r"[\u0600-\u06ff]", t) else "en"
+        return (f'<li class="lb-o" data-src="{src}" data-sol="{sol}" data-l="{lang}"{" data-h=1" if h else ""}><button type="button" class="lib-read" data-title="{esc(t)}">📖 <b dir="ltr">{esc(t)}</b></button>'
                 f' <span dir="ltr" style="opacity:.8">— {esc(a)}</span> <span class="tag" dir="ltr">{esc(lic)}</span>{dl}</li>')
     def sb(k):
         t, a, pub = S[k]; q = urllib.parse.quote_plus(f"{t} {a.split(',')[0]}")
@@ -854,7 +858,7 @@ def course_refs():
     def groups(op):
         by = {}
         for k in op: by.setdefault((O[k][5] if len(O[k]) > 5 else "book") if hosted(k) else "other", []).append(k)
-        return "".join(f"""<details class="lb-g" data-g="{g}"{" open" if g == "book" else ""}><summary>{ic} {bi(a, e)} <span class="lb-k">{len(by[g])}</span></summary><ul dir="ltr" style="text-align:left">{''.join(ob(k) for k in by[g])}</ul></details>""" for g, ic, a, e in GR if g in by)
+        return "".join(f"""<details class="lb-g" data-g="{g}"{" open" if g == "book" else ""}><summary>{ic} {bi(a, e)} <span class="lb-k">{len(by[g])}</span></summary><ol>{''.join(ob(k) for k in by[g])}</ol></details>""" for g, ic, a, e in GR if g in by)
     stage = {}
     for y, yr in enumerate(json.loads((ROOT / "scripts" / "curriculum.json").read_text(encoding="utf-8"))["years"], 1):
         for c in re.findall(r"(?:UoWEE|WUO|COE|WU|EE)\s?\d+", json.dumps(yr, ensure_ascii=False)): stage.setdefault(c.replace(" ", ""), y)
@@ -866,12 +870,12 @@ def course_refs():
 <p style="margin:6px 0 0"><a href="https://www.youtube.com/playlist?list={esc(v["list"])}" target="_blank" rel="noopener">▶️ {bi("افتح القائمة في يوتيوب", "Open the playlist on YouTube")}</a></p></details>""" for c in codes for v in ([V[c]] if c in V else []))
         LX = L.get("lectures", {}).get(codes[0], [])
         if LX:
-            vid += f"""<details class="lb-g" data-g="lec" open><summary>🎥 {bi('محاضرات مصوّرة من جامعات عالمية', 'Recorded lectures from universities')} <span class="lb-k">{len(LX)}</span></summary><ul dir="ltr" style="text-align:left">""" + "".join(
-                f'<li><a href="{esc(u)}" target="_blank" rel="noopener">🎥 <b>{esc(t)}</b></a> <span style="opacity:.8">— {esc(a)}</span></li>' for t, a, u in LX) + "</ul></details>"
+            vid += f"""<details class="lb-g" data-g="lec" open><summary>🎥 {bi('محاضرات مصوّرة من جامعات عالمية', 'Recorded lectures from universities')} <span class="lb-k">{len(LX)}</span></summary><ol>""" + "".join(
+                f'<li><a href="{esc(u)}" target="_blank" rel="noopener">🎥 <b dir="ltr">{esc(t)}</b></a> <span dir="ltr" style="opacity:.8">— {esc(a)}</span></li>' for t, a, u in LX) + "</ol></details>"
         cards += f"""<section class="lb-c" id="c-{esc(codes[0].replace(' ', ''))}" data-y="{sy}" data-k="{esc((ar + ' ' + en + ' ' + ' '.join(codes) + ' ' + ' '.join(O[k][0] + ' ' + O[k][1] for k in op) + ' ' + ' '.join(S[k][0] + ' ' + S[k][1] for k in st)).lower())}">
 <h3 style="margin:0 0 4px">{bi(esc(ar), esc(en))}</h3><div style="font-size:.85em;opacity:.7" dir="ltr">{' · '.join(esc(c) for c in codes)}</div>
 {vid}{groups(op)}
-<details class="lb-g" data-g="std"><summary>📚 {bi('المراجع العالمية الأكثر اعتماداً في المقرر', 'Most widely adopted textbooks')} <span class="lb-k">{len(st)}</span></summary><ul dir="ltr" style="text-align:left">{''.join(sb(k) for k in st)}</ul></details></section>"""
+<details class="lb-g" data-g="std"><summary>📚 {bi('المراجع العالمية الأكثر اعتماداً في المقرر', 'Most widely adopted textbooks')} <span class="lb-k">{len(st)}</span></summary><ol>{''.join(sb(k) for k in st)}</ol></details></section>"""
     return f"""<h2 id="refs">{bi('مراجع المقررات الدراسية', 'Course references')}</h2>
 <p class="sub">{bi('افتح المرجع داخل قارئ المكتبة، واكتب أو ظلّل أو سطّر ملاحظاتك الخاصة بعد تسجيل الدخول. النسخ غير المتاحة أو التي تحتاج ترخيصاً لا تُفتح خارج الموقع. المصادر المفتوحة تخضع لترخيصها الأصلي. الكتب المؤشَّرة بعبارة «PDF داخل الموقع» يمكن حفظها على جهازك لقراءتها والكتابة عليها بلا إنترنت، وتُرسل كتابتك إلى حسابك عند عودة الاتصال.', 'Open references in the library reader and sign in to write, highlight and underline privately. Unavailable or unlicensed copies do not redirect elsewhere. Open references retain their original licenses. Books marked “PDF on this site” can be saved on your device to read and annotate offline; your notes reach your account when the connection returns.')}</p>
 <div class="ta"><button id="lib-notes" class="tbtn" type="button">📝 {bi("سجل ملاحظاتك", "My reading notebook")}</button></div>
@@ -886,18 +890,23 @@ def course_refs():
 <input id="lb-q" type="search" placeholder="🔎 ابحث باسم المقرر أو الكتاب أو المؤلف أو الرمز · Search course, book, author or code" style="width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit;margin:6px 0 10px">
 <div class="lb-f" id="lb-fy" role="group" aria-label="المرحلة الدراسية">{"".join(f'<button type="button" class="tbtn ghost" data-v="{v}" aria-pressed="{"true" if not v else "false"}">{bi(a, e)}</button>' for v, a, e in [("", "كل المراحل", "All stages"), ("1", "المرحلة الأولى", "Stage 1"), ("2", "المرحلة الثانية", "Stage 2"), ("3", "المرحلة الثالثة", "Stage 3"), ("4", "المرحلة الرابعة", "Stage 4")])}</div>
 <div class="lb-f" id="lb-fg" role="group" aria-label="نوع المرجع">{"".join(f'<button type="button" class="tbtn ghost" data-v="{v}" aria-pressed="{"true" if not v else "false"}">{bi(a, e)}</button>' for v, a, e in [("", "كل الأنواع", "All types"), ("book", "الكتب", "Textbooks"), ("notes", "المحاضرات", "Lecture notes"), ("qa", "الأسئلة والحلول", "Questions and solutions"), ("exam", "الامتحانات", "Exams")])}</div>
+<div class="lb-s" id="lb-s">{"".join(f'<label>{bi(a, e)}<select data-f="{f}"><option value="">' + "الكل · All</option>" + "".join(f'<option value="{v}">{esc(x)}</option>' for v, x in o) + "</select></label>" for f, a, e, o in [
+    ("src", "الجهة الناشرة", "Publisher", [("mit", "MIT"), ("kup", "Tony R. Kuphaldt"), ("mvcc", "Mohawk Valley Community College"), ("rice", "OpenStax, Rice University"), ("hkust", "Hong Kong University of Science and Technology"), ("siegen", "University of Siegen"), ("vt", "Virginia Tech"), ("umich", "University of Michigan"), ("qut", "Queensland University of Technology"), ("aalto", "Aalto University"), ("dtu", "Technical University of Denmark"), ("tmu", "Toronto Metropolitan University"), ("other", "جهات أخرى · Other")]),
+    ("sol", "الحلول", "Solutions", [("1", "مع الحلول أو الأجوبة · With solutions"), ("0", "بلا حلول مذكورة · None stated")]),
+    ("l", "لغة المرجع", "Language", [("en", "English"), ("ar", "العربية · Arabic")]),
+    ("off", "القراءة بلا إنترنت", "Offline reading", [("1", "محفوظ على جهازي · On my device"), ("0", "غير محفوظ على جهازي · Not on my device")])])}<button type="button" class="tbtn ghost" id="lb-x" hidden>{bi("مسح التصفية", "Clear filters")}</button></div>
 <p id="lb-n" class="note" style="margin:0 0 8px"></p>
-<style>.lb-c{{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:14px;margin:12px 0}}.lb-c ul{{margin:0;padding-inline-start:20px}}.lb-c li{{margin:5px 0;line-height:1.6}}.lb-c .tag{{white-space:nowrap;font-size:.75em;padding:1px 7px;border-radius:8px;background:rgba(46,160,90,.18)}}.lb-v summary,.lb-g summary{{cursor:pointer;font-weight:700;margin-top:8px;padding:6px 0}}.lb-k{{font-size:.8em;padding:1px 8px;border-radius:9px;background:rgba(127,127,127,.22)}}.lb-f{{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}}.lb-f button{{padding:6px 12px;font-size:.9em}}.lb-f button[aria-pressed=true]{{background:#1465a9;color:#fff;border-color:#1465a9}}@media print{{#lb-q,#lb-n,.lb-v{{display:none}}}}</style>
+<style>.lb-c{{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:14px;margin:12px 0}}.lb-c ol{{margin:0;padding-inline-start:30px}}.lb-c li::marker{{font-weight:700}}.lb-c li b[dir=ltr],.lb-c li span[dir=ltr]{{unicode-bidi:isolate}}.lb-s{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:end}}.lb-s label{{display:flex;flex-direction:column;gap:3px;font-size:.88em;flex:1 1 170px}}.lb-s select{{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:var(--bg,#fff);color:inherit;min-width:0}}.lb-c li{{margin:5px 0;line-height:1.6}}.lb-c .tag{{white-space:nowrap;font-size:.75em;padding:1px 7px;border-radius:8px;background:rgba(46,160,90,.18)}}.lb-v summary,.lb-g summary{{cursor:pointer;font-weight:700;margin-top:8px;padding:6px 0}}.lb-k{{font-size:.8em;padding:1px 8px;border-radius:9px;background:rgba(127,127,127,.22)}}.lb-f{{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}}.lb-f button{{padding:6px 12px;font-size:.9em}}.lb-f button[aria-pressed=true]{{background:#1465a9;color:#fff;border-color:#1465a9}}@media print{{#lb-q,#lb-n,.lb-v{{display:none}}}}</style>
 <div id="lb-list">{cards}</div>
 <script>(()=>{{const q=document.getElementById('lb-q'),n=document.getElementById('lb-n'),C=[...document.querySelectorAll('.lb-c')];
 const norm=s=>s.toLowerCase().replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
-const F={{y:'',g:''}},n0=[...document.querySelectorAll('.lb-g')].map(d=>d.open);
-const run=()=>{{const w=norm(q.value).split(/\\s+/).filter(Boolean),on=w.length||F.y||F.g;let k=0,m=0;C.forEach(c=>{{const head=norm([...c.querySelectorAll('h3,h3+div')].map(e=>e.textContent).join(' '));let any=false;
-c.querySelectorAll('.lb-g').forEach(d=>{{const gok=!F.g||d.dataset.g===F.g;let v=0;d.querySelectorAll('li').forEach(li=>{{const t=head+' '+norm(li.textContent);const ok=gok&&w.every(x=>t.includes(x));li.hidden=!ok;v+=ok}});d.hidden=!v;if(on&&v&&(F.g||w.length))d.open=true;any=any||v>0;if(d.dataset.g!=='std')d.dataset.v=v}});
+const F={{y:'',g:'',src:'',sol:'',l:'',off:''}},keep=li=>{{if(!(F.src||F.sol||F.l||F.off))return true;if(!li.classList.contains('lb-o'))return false;return(!F.src||li.dataset.src===F.src)&&(!F.sol||li.dataset.sol===F.sol)&&(!F.l||li.dataset.l===F.l)&&(!F.off||(li.dataset.h?(li.dataset.off==='1'?'1':'0'):'')===F.off)}},n0=[...document.querySelectorAll('.lb-g')].map(d=>d.open);
+const run=()=>{{const w=norm(q.value).split(/\\s+/).filter(Boolean),fx=F.src||F.sol||F.l||F.off,on=w.length||F.y||F.g||fx;document.getElementById('lb-x').hidden=!on;let k=0,m=0;C.forEach(c=>{{const head=norm([...c.querySelectorAll('h3,h3+div')].map(e=>e.textContent).join(' '));let any=false;
+c.querySelectorAll('.lb-g').forEach(d=>{{const gok=!F.g||d.dataset.g===F.g;let v=0;d.querySelectorAll('li').forEach(li=>{{const t=head+' '+norm(li.textContent);const ok=gok&&keep(li)&&w.every(x=>t.includes(x));li.hidden=!ok;v+=ok}});d.hidden=!v;if(on&&v&&(F.g||w.length||fx))d.open=true;any=any||v>0;if(d.dataset.g!=='std')d.dataset.v=v}});
 const ok=any&&(!F.y||(' '+c.dataset.y+' ').includes(' '+F.y+' '));c.hidden=!ok;k+=ok;if(ok)c.querySelectorAll('.lb-g:not([data-g=std])').forEach(d=>m+=+d.dataset.v)}});
 if(!on)document.querySelectorAll('.lb-g').forEach((d,i)=>d.open=n0[i]);n.textContent=on?(document.documentElement.dataset.lang==='en'?k+' course group(s), '+m+' reference(s)':'مجموعات المقررات المطابقة: '+k+' · المراجع: '+m):''}};
 for(const [id,f] of [['lb-fy','y'],['lb-fg','g']])document.getElementById(id).addEventListener('click',e=>{{const b=e.target.closest('button');if(!b)return;F[f]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));run()}});
-q.addEventListener('input',run);if(location.hash.startsWith('#c-')){{const e=document.getElementById(location.hash.slice(1));if(e)e.scrollIntoView()}}}})();</script>"""
+document.querySelectorAll('#lb-s select').forEach(s=>s.onchange=()=>{{F[s.dataset.f]=s.value;run()}});document.getElementById('lb-x').onclick=()=>{{for(const k in F)F[k]='';q.value='';document.querySelectorAll('#lb-s select').forEach(s=>s.value='');document.querySelectorAll('.lb-f button').forEach(b=>b.setAttribute('aria-pressed',String(!b.dataset.v)));run()}};addEventListener('eelib-saved',()=>{{if(F.off)run()}});q.addEventListener('input',run);if(location.hash.startsWith('#c-')){{const e=document.getElementById(location.hash.slice(1));if(e)e.scrollIntoView()}}}})();</script>"""
 
 
 def library_page(teach):
@@ -912,12 +921,12 @@ def library_page(teach):
     rc = "".join(f'<tr><td><i style="display:inline-block;width:18px;height:18px;border-radius:50%;background:{c};border:1px solid #0004;vertical-align:middle"></i> {n}</td><td>{d_}</td><td>{m}</td></tr>' for n, c, d_, m in COL)
     E12 = "1.0 1.2 1.5 1.8 2.2 2.7 3.3 3.9 4.7 5.6 6.8 8.2"; E24 = "1.0 1.1 1.2 1.3 1.5 1.6 1.8 2.0 2.2 2.4 2.7 3.0 3.3 3.6 3.9 4.3 4.7 5.1 5.6 6.2 6.8 7.5 8.2 9.1"
     awg = "".join(f"<tr><td>{n if n > 0 else str(1 - n) + '/0'}</td><td>{0.127 * 92 ** ((36 - n) / 39):.3f}</td><td>{(0.127 * 92 ** ((36 - n) / 39)) ** 2 * 3.14159 / 4:.3f}</td></tr>" for n in [-3, -2, -1, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30])
-    man = "".join(f'<tr><td><a href="/labs/{t["id"]}.html">{bi(t["ar"], t["en"])}</a></td><td>{(f"<a class=tbtn href={esc(t[chr(112)+chr(100)+chr(102)])} download>📄 PDF</a>") if t["pdf"] else bi("تُضاف قريباً", "Coming soon")}</td></tr>' for t in teach)
+    man = "".join(f'<tr><td>{i}</td><td><a href="/labs/{t["id"]}.html">{bi(t["ar"], t["en"])}</a></td><td>{(f"<a class=tbtn href={esc(t[chr(112)+chr(100)+chr(102)])} download>📄 PDF</a>") if t["pdf"] else bi("تُضاف قريباً", "Coming soon")}</td></tr>' for i, t in enumerate(teach, 1)); npdf = sum(1 for t in teach if t["pdf"])
     refs = course_refs()
     body = f"""<h1>{bi('مكتبة الملفات والجداول', 'Files and reference tables')}</h1>
 <p class="sub">{bi('الملازم، وجداول مرجعية جاهزة للطباعة، وقالب تقرير المختبر، ورموز التطبيق. اضغط «اطبع» لتحصل على نسخة ورقية أو PDF.', 'Manuals, printable reference tables, the lab report template and the app QR codes. Press “Print” for paper or PDF.')}</p>
 <div class="ta"><button class="tbtn" type="button" onclick="print()">🖨️ {bi('اطبع الجداول', 'Print the tables')}</button><a class="tbtn tpl" href="/assets/lab-report-template.docx" download="تقرير-مختبر.docx">📝 {bi('قالب تقرير المختبر (Word)', 'Lab report template (Word)')}</a></div>
-<h2>{bi('الملازم', 'Lab manuals')}</h2><div style="overflow-x:auto"><table class="tbl">{man}</table></div>
+<details class="lb-man"{" open" if npdf else ""}><summary style="cursor:pointer"><h2 style="display:inline">{bi('الملازم', 'Lab manuals')}</h2> <span class="lb-k">{npdf} / {len(teach)}</span> <span class="note">{bi('المتاح منها من المجموع', 'available, of the total')}</span></summary><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>{bi('المقرر أو المختبر', 'Course or lab')}</th><th>{bi('ملف الملزمة', 'Manual file')}</th></tr></thead><tbody>{man}</tbody></table></div></details>
 {refs}
 <h2>{bi('الكابلات والقواطع (نحاس PVC، داخل أنبوب، 30°C)', 'Cables and breakers (copper PVC, in conduit, 30 °C)')}</h2>
 <div style="overflow-x:auto"><table class="tbl" style="direction:ltr;text-align:center"><tr><th>mm²</th><th>I_z (A)</th><th>{bi('أكبر قاطع', 'Max breaker')} (A)</th><th>{bi('استخدام شائع', 'Typical use')}</th></tr>{cab}</table></div>

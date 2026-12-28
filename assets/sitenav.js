@@ -531,7 +531,7 @@ if (typeof document !== "undefined" && typeof location !== "undefined") {
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#guide"]'); if (a) { e.preventDefault(); closeAll && closeAll(); guide(); } });
 }
 // numbers and filters on every table of the dashboards and account pages (assets/tables.js); not on exam papers or simulators
-if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=84dff773"; s.defer = true; document.head.append(s); }
+if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=738fd8de"; s.defer = true; document.head.append(s); }
 window.SiteNav = {CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
 // new features under trial carry data-beta: the top level (students 5, teachers 4) sees them first
 if (typeof document !== "undefined") addEventListener("DOMContentLoaded", () => { const ml = myLevel(); if (!LEVELS[ml.role] || ml.n < LEVELS[ml.role].length) document.querySelectorAll("[data-beta]").forEach(e => { e.hidden = true; }); });
@@ -551,6 +551,27 @@ if (typeof document !== "undefined") { let n = 0; const name = root => {
     if (!l) { const p = f.parentElement, q = p && (p.previousElementSibling && /^(LABEL|TH|TD|DT|B|SPAN)$/.test(p.previousElementSibling.tagName) ? p.previousElementSibling : p.querySelector(":scope>label")); if (q && q.textContent.trim() && !q.contains(f)) l = q; }
     if (l) { if (!l.id) l.id = "fl-" + (++n); f.setAttribute("aria-labelledby", l.id); } else if (f.placeholder) f.setAttribute("aria-label", f.placeholder); });
   root.querySelectorAll('[style*="overflow"],.tblw,.lviz-w,.eq').forEach(b => { if (b.scrollWidth > b.clientWidth + 1 && !b.hasAttribute("tabindex") && !b.querySelector("a,button,input,select,textarea,[tabindex]")) b.tabIndex = 0; }); };
-  const soon = () => { clearTimeout(soon.t); soon.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => name(document)), 700); };
-  addEventListener("load", soon); addEventListener("change", soon, true); addEventListener("click", soon, true); addEventListener("hashchange", soon); }
+  // Inside Arabic text the browser puts "3.5 V" on screen as "V 3.5", "8000 × 8 = 64000" back to front and "−2" as "2−".
+  // Such a value is wrapped in the invisible isolate marks U+2066 and U+2069, so it reads left to right.
+  const NUM = "(?:[−+±-](?=\\d))?\\d+(?:[.,]\\d+)*", UNIT = "(?:[kKMGTmµμnp]?(?:Vp-p|Vpp|Vrms|VAR|VAh|VA|Var|var|Wh|Ah|V|A|Ω|W|Hz|F|H|S|J|N·m|N|T|m[²³]|m|g|b\\/s|bit\\/s|bps|baud|bar|eV|s|min)|dB[im]?|pu|BTU\\/h|Counts|rpm|hp|°C|°F|K|%|ECTS)(?:\\/[A-Za-zµ°²³]+)?(?![A-Za-z\\u0621-\\u064a])",
+    TOK = "(?:" + NUM + "(?:\\s?" + UNIT + ")?|[A-Za-z√ΔβτωπΦζ][\\w₀-₉²³⁰-⁹⁻·√()]*)", EXPR = new RegExp("(^|[^\\w.,\\u2066−+-])(" + NUM + "(?:\\s?" + UNIT + ")?(?:\\s?[=×÷+−≈≤≥<>/]\\s?" + TOK + ")*)(?![\\w])", "g"),
+    SKIP = /^(SCRIPT|STYLE|TEXTAREA|PRE|CODE|OPTION|BDI|KBD)$/;
+  // after a Latin letter ("Vmin = 1 V") the browser already keeps the order, so only values that follow Arabic, or open the text, are wrapped
+  const isolate = t => { if (t.indexOf("\u2066") >= 0) return t; let ltr = false, at = 0;
+    return t.replace(EXPR, (all, pre, x, i) => { const s = (t.slice(at, i) + pre).match(/[A-Za-z\u0370-\u03ff\u0590-\u08ff\u200f]/g); if (s) ltr = /[A-Za-z\u0370-\u03ff]/.test(s.pop()); at = i + all.length;
+      if (ltr || !(/\s\D|[=×÷≈≤≥]/.test(x) || /^[−+±-]/.test(x) && !/^\s?\d/.test(t.slice(at)))) { const m = x.match(/[A-Za-zΩµ]/); if (m) ltr = true; return all; }
+      return pre + "\u2066" + x + "\u2069"; }); };
+  window.EE_BIDI = isolate;
+  const values = root => { const w = document.createTreeWalker(root, 4), L = []; let t;
+    while ((t = w.nextNode())) if (/\d/.test(t.data) && t.data.length > 1) L.push(t);
+    for (const t of L) { const e = t.parentElement; if (!e || SKIP.test(e.tagName) || e.closest("pre,code,textarea,[contenteditable],[dir=ltr]")) continue;
+      const v = isolate(t.data); if (v !== t.data && getComputedStyle(e).direction === "rtl") t.data = v; } };
+  // text the page writes later (steps, checks, messages); a read-out that keeps changing is left alone, so it does not flicker
+  const seen = new WeakMap(), wait = new Set(); let tm = 0;
+  const flush = () => { tm = 0; wait.forEach(e => { if (e.isConnected) values(e); }); wait.clear(); };
+  const mo = new MutationObserver(L => { for (const m of L) { const e = m.target; if (e === document.body) { m.addedNodes.forEach(x => { if (x.nodeType === 1) wait.add(x); }); continue; } const k = seen.get(e) || {n: 0, t: 0}, now = Date.now(); if (now - k.t > 6000) { k.n = 0; k.t = now; } k.n++; seen.set(e, k); if (k.n <= 6) wait.add(e); else wait.delete(e); }
+    if (wait.size && !tm) tm = setTimeout(flush, 250); });
+  const watch = () => mo.observe(document.body, {childList: true, subtree: true});
+  const soon = () => { clearTimeout(soon.t); soon.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => { name(document); values(document.body); }), 350); };
+  const go = () => { soon(); watch(); }; if (document.readyState === "complete") go(); else addEventListener("load", go); addEventListener("change", soon, true); addEventListener("click", soon, true); addEventListener("hashchange", soon); }
 })();
