@@ -24,3 +24,5 @@ test("rollmatch: the lists beside the accounts, for the department, a year and a
   assert.deepEqual(go({}), {1: "link", 2: "diff", 3: "sug", 4: "none", 5: "gone", d: "extra", e: "nolist"});
   assert.deepEqual(go({stage: "الثالثة"}), {e: "nolist"}); assert.deepEqual(go(P), {1: "link", 2: "diff"});
   assert.deepEqual(go(Q), {2: "diff", 3: "sug", 4: "none", 5: "gone", d: "extra"}); });
+test("rollmatch: people with no page yet (no uid) are each a person of their own", () => { const people = [{id: "1", n: "سالم نادر مطلوب", ...P}, {id: "2", n: "رنا طارق فاضل", ...P}], acc = [{uid: "", name: "سالم نادر مطلوب", email: "a@x.y"}, {uid: "", name: "Rana Tariq", email: "b@x.y"}, {uid: "", name: "زيد ماجد", email: "c@x.y"}], b = M.best(people, acc);
+  assert.equal(b[1].acc.email, "a@x.y"); assert.equal(b[2].acc.email, "b@x.y"); assert.deepEqual(M.compare(people, acc, b, () => true).filter(x => x.k === "extra").map(x => x.a.email), ["c@x.y"]); });
