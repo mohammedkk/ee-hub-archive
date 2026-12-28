@@ -5,7 +5,7 @@
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
 (() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=2a47c66e"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=417eada4"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
 (() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=9fc2dc11"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
@@ -47,7 +47,7 @@ function gateCss() {
 .mhk-ic{font-size:44px;line-height:1}
 .mhk-bt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .mhk-bt a,.mhk-bt button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:10px 18px;cursor:pointer;text-decoration:none;border:2px solid #c2571a}
-.mhk-go{background:#c2571a;color:#fff!important}.mhk-lt{background:#fff;color:#c2571a}
+.mhk-go{background:#a94a14;color:#fff!important}.mhk-lt{background:#fff;color:#a94a14}
 .mhk-lt[disabled]{opacity:.5;cursor:not-allowed}
 .mhk-perks{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:#2b3b47;text-align:start;display:inline-block}
 html.mhk-locked body>*:not(.mhk-ov){filter:blur(6px);pointer-events:none;user-select:none}
@@ -1306,10 +1306,11 @@ function labTimer(u) {
 }
 if (LAB_KEY && firebase.auth) firebase.auth().onAuthStateChanged(u => { if (u) labTimer(u); });
 
-// the level score: app time + time in the labs + 30 min for each experiment marked done + an hour for each evaluation point (Plus) + a promotion's minutes (hours: 5 / 15 / 30 / 50)
+// the level score: app time + time in the labs + 30 min for each experiment marked done (one counts for every 10 min in the labs: LAB_PER_EXP, checked by the rule) + an hour for each evaluation point (Plus) + a promotion's minutes (hours: 5 / 15 / 30 / 50)
 // The time in the app moves every 2 minutes, and each move used to read all the lab, experiment and library records again. A person's own
 // records are now kept for 15 minutes (in this browser) and read again at once when an experiment is marked or a question is written.
 // now = what a listener already holds: {app: minutes in the app, mt: the merits record}.
+const LAB_PER_EXP = 10;
 const PARTS_MIN = 15, PARTS = {}, partsKey = uid => "mhk-parts:" + uid;
 const partsDrop = uid => { delete PARTS[uid]; try { localStorage.removeItem(partsKey(uid)); } catch (e) {} };
 function labParts(uid, em, own) {
@@ -1332,10 +1333,10 @@ async function labScore(uid, email, now) {
   const [app, k] = await Promise.all([now.app !== undefined ? now.app : d.collection("users").doc(uid).get().then(x => (x.data() || {}).usageMin || 0).catch(() => 0), labParts(uid, em, own)]);
   if (own && now.mt && (k.plus !== (now.mt.plus || 0) || k.boost !== (now.mt.boost || 0))) { k.plus = now.mt.plus || 0; k.boost = now.mt.boost || 0;   // a new evaluation point stays in the kept copy
     try { const o = JSON.parse(localStorage.getItem(partsKey(uid)) || "null"); if (o) { o.v = k; localStorage.setItem(partsKey(uid), JSON.stringify(o)); } } catch (e) {} }
-  const lab = k.lab / 60, done = k.done;
+  const lab = k.lab / 60;
   // reading time in the library (labtime/{email}/read), in minutes, kept within the time in the app like the lab time
   const read = Math.min(Math.round(k.read / 60), app + 10);
-  const labM = Math.min(Math.round(lab), app + 10), r = {app, lab: labM, read, done};
+  const labM = Math.min(Math.round(lab), app + 10), done = Math.min(k.done, Math.floor(labM / LAB_PER_EXP)), r = {app, lab: labM, read, done};
   const mt = now.mt || k, plus = mt.plus || 0, boost = mt.boost || 0, talk = k.n * 5 + k.h * 30;
   r.points = app + labM + read + done * 30 + plus * 60 + boost + talk;   // the rule checks this sum exactly
   if (plus) r.plus = plus; if (boost) r.boost = boost; if (talk) r.talk = talk;
@@ -1345,6 +1346,7 @@ async function labScore(uid, email, now) {
   if (me && me.uid === uid) { const k = "mhk-score:" + uid, sig = [r.app, r.lab, r.read, r.done, plus, boost, talk].join("|"); let was = {}; try { was = JSON.parse(localStorage.getItem(k) || "{}"); } catch (e) {}
     if (was.s !== sig && Date.now() - (was.t || 0) > 600000) { const keep = v => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }; keep({s: sig, t: Date.now()});
       d.collection("labtime").doc(em).set(Object.assign({uid}, r, {at: firebase.firestore.FieldValue.serverTimestamp()})).catch(() => keep({s: "", t: Date.now()})); } }
+  r.ticks = k.done;   // all the ticks, shown beside those that count; not part of the card
   return r;
 }
 const hms = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;

@@ -420,6 +420,9 @@ def sim_page(k):
     frag = (ROOT / "scripts" / "sims" / f"{k}.html").read_text(encoding="utf-8")
     if "/*LAWS*/" in frag:
         frag = frag.replace("/*LAWS*/[]", json.dumps(load_laws(), ensure_ascii=False).replace("</", "<\\/"))
+    # tie each field to the label written before it: screen readers name the field, and a tap on the label opens it
+    frag += """
+<script>document.querySelectorAll("main label:not([for])").forEach((l,i)=>{if(l.querySelector("input,select,textarea"))return;const f=l.nextElementSibling,q="input,select,textarea",c=f&&(f.matches(q)?f:f.querySelector(q));if(!c)return;if(!c.id)c.id="fl"+i;l.htmlFor=c.id})</script>"""
     body = f"<h1>{bi(a, e)}</h1><p class='sub'>{bi(ba, be)}</p>\n" + frag
     ld = {"@context": "https://schema.org", "@type": "WebApplication", "name": e, "alternateName": a,
           "applicationCategory": "EducationalApplication", "operatingSystem": "Any", "isAccessibleForFree": True,
@@ -621,7 +624,7 @@ def credit_page():
 <script defer src="/assets/credit.js?v={ver('assets/credit.js')}"></script>"""
     return page("credit/", "الدفع والرصيد | Payment and credit – بوابة الهندسة الكهربائية", "How to pay, top up and check the credit for the simulators.", body, None,
                 [("الرئيسية", "Home", "/"), ("الدفع والرصيد", "Payment and credit", None)], f"""<link rel="stylesheet" href="/exam/exam.css?v={ver('exam/exam.css')}">
-<style>#ex-acct{{display:none}}.cr-t{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}}.cr-t a{{flex:1 1 200px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--bg)}}.cr-t a[aria-current]{{background:var(--cu);border-color:var(--cu);color:#fff}}.cr-p{{display:flex;gap:10px;flex-wrap:wrap}}.cr-p button{{flex:1 1 130px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.6}}.cr-p button[aria-pressed=true]{{border-color:var(--cu)}}.cr-p b{{font-size:1.4em;display:block}}#cr-root .card{{margin:0 0 14px}}#cr-root h2{{margin-top:0}}.cr-n{{font-size:3em;font-weight:700;line-height:1.2}}.cr-bar{{height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0}}.cr-bar i{{display:block;height:100%;background:var(--cu)}}#cr-code{{letter-spacing:2px;text-transform:uppercase}}</style>
+<style>#ex-acct{{display:none}}.cr-t{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}}.cr-t a{{flex:1 1 200px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--bg)}}.cr-t a[aria-current]{{background:var(--cu);border-color:var(--cu);color:var(--on-cu,#fff)}}.cr-p{{display:flex;gap:10px;flex-wrap:wrap}}.cr-p button{{flex:1 1 130px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.6}}.cr-p button[aria-pressed=true]{{border-color:var(--cu)}}.cr-p b{{font-size:1.4em;display:block}}#cr-root .card{{margin:0 0 14px}}#cr-root h2{{margin-top:0}}.cr-n{{font-size:3em;font-weight:700;line-height:1.2}}.cr-bar{{height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0}}.cr-bar i{{display:block;height:100%;background:var(--cu)}}#cr-code{{letter-spacing:2px;text-transform:uppercase}}</style>
 """)
 
 
@@ -644,7 +647,7 @@ def writing_page():
 
 def timetable_page():
     body = f"""<div id="tt-root"><div class="card"><p>⏳</p></div></div>
-<style>.tg-tabs{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}}.tg-tabs button{{flex:1 1 180px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}}.tg-tabs button[aria-selected=true]{{background:var(--cu);border-color:var(--cu);color:#fff}}.tg-row{{display:flex;gap:8px;flex-wrap:wrap}}.tg-step{{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}}</style>
+<style>.tg-tabs{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}}.tg-tabs button{{flex:1 1 180px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}}.tg-tabs button[aria-selected=true]{{background:var(--cu);border-color:var(--cu);color:var(--on-cu,#fff)}}.tg-row{{display:flex;gap:8px;flex-wrap:wrap}}.tg-step{{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}}</style>
 <script defer src="/assets/schedule.js?v={ver('assets/schedule.js')}"></script>
 <script>addEventListener("DOMContentLoaded",()=>MHKSched.page(document.getElementById("tt-root")))</script>"""
     return page("timetable/", "جدول المحاضرات | Lecture timetable – بوابة الهندسة الكهربائية", "A lecture timetable opened from its QR code.", body, None,
@@ -683,7 +686,36 @@ FONT_CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@4
 FB_SDK = [f"https://www.gstatic.com/firebasejs/10.12.2/firebase-{x}-compat.js" for x in ("app", "auth", "firestore")]
 
 
+def offline_mb():
+    """Size on the device of everything saved for offline use, in MB, from the last offline list."""
+    try: L = json.loads((ROOT / "assets" / "offline-list.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): return 14
+    L = L if isinstance(L, list) else [u for v in L.values() if isinstance(v, list) for u in v]
+    files = []
+    for u in (x if isinstance(x, str) else x[0] for x in L):
+        if u.startswith("/"): f = u.split("?")[0].lstrip("/"); files.append(ROOT / (f + "index.html" if not f or f.endswith("/") else f))
+    return max(1, round(sum(f.stat().st_size for f in files if f.is_file()) / 1e6))
+
+
+def notfound_page():
+    """GitHub Pages shows /404.html for any address that does not exist (an old link, a mistyped QR)."""
+    links = [("/", "🏠", "الصفحة الرئيسية", "Home page"), ("/#teaching", "🧪", "المختبرات الدراسية", "Teaching laboratories"), ("/vlab/", "🛠️", "المختبر الافتراضي", "Virtual laboratory"),
+             ("/library.html", "📚", "المكتبة", "Library"), ("/exam/", "📝", "النظام الامتحاني", "Examination system"), ("/account.html", "👤", "صفحتي", "My page")]
+    cards = "".join(f'<li><a class="tbtn ghost" href="{u}">{i} {bi(a, e)}</a></li>' for u, i, a, e in links)
+    body = f"""<h1>{bi('الصفحة غير موجودة', 'Page not found')}</h1>
+<p class="sub">{bi('العنوان المطلوب غير موجود في البوابة: قد يكون الرابط قديماً أو كُتب ناقصاً. ابحث عمّا تريد أو انتقل إلى أحد الأقسام.', 'This address does not exist on the portal: the link may be old or incomplete. Search for what you need, or open one of the sections.')}</p>
+<p class="note" dir="ltr" id="nf-p" style="overflow-wrap:anywhere"></p>
+<form action="/search.html" method="get" role="search" style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 20px"><label for="nf-q" style="flex-basis:100%;font-weight:700">{bi('البحث في البوابة', 'Search the portal')}</label>
+<input id="nf-q" name="q" type="search" dir="auto" autocomplete="off" style="flex:1 1 220px;min-height:44px;font:inherit;padding:0 14px;border:1.5px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink)"><button class="tbtn" type="submit" style="min-height:44px">🔍 {bi('بحث', 'Search')}</button></form>
+<ul style="list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px">{cards}</ul>
+<script>(()=>{{const p=location.pathname;let t=p;try{{t=decodeURIComponent(p)}}catch(e){{}}document.getElementById("nf-p").textContent=t.slice(0,160);
+document.getElementById("nf-q").value=(t.split("/").filter(Boolean).pop()||"").replace(/\\.[a-z]+$/i,"").replace(/[-_]+/g," ").slice(0,60)}})()</script>"""
+    return page("404.html", "الصفحة غير موجودة | Page not found", "The requested page does not exist on the Electrical Engineering Hub.", body, None,
+                [("الرئيسية", "Home", "/"), ("الصفحة غير موجودة", "Page not found", None)], '<meta name="robots" content="noindex">\n')
+
+
 def app_page():
+    N_LABS = len(load_teach())
     body = f"""<div id="app-root">
 <h1>{bi('تطبيق بوابة الهندسة الكهربائية', 'The Electrical Engineering Hub app')}</h1>
 <p class="sub">{bi('ثبّت الموقع كتطبيق على جوالك أو حاسوبك. بعد التثبيت تفتح المختبرات والمحاكيات والحاسبات والاختبارات والبحث حتى دون إنترنت، وتُحفظ علامات «أنجزت» وملاحظاتك على الجهاز ثم تُرفع إلى حسابك عندما يعود الاتصال.', 'Install the site as an app on your phone or computer. Labs, simulators, calculators, quizzes and search then open without the internet, and your ticks and notes are kept on the device and synced when you reconnect.')}</p>
@@ -720,12 +752,12 @@ def app_page():
 <li>{bi('دون إنترنت: افتح الأيقونة، أو اكتب عنوان الموقع في المتصفح نفسه، وستعمل المحاكيات كلها.', 'Offline: open the icon, or type the site address in the same browser, and every simulator works.')}</li></ol>
 <p class="note" style="margin:10px 0 0;line-height:1.9">⚠️ {bi('استخدم المتصفح نفسه دائماً (ما يحفظه Chrome لا يراه Edge). لا تستخدم التصفح المتخفي (Incognito) لأنه يمسح كل شيء عند الإغلاق، ولا تمسح بيانات التصفح؛ وإن مسحتها فافتح الموقع متصلاً مرة أخرى. Firefox يشغّل المحاكيات دون إنترنت لكنه لا يثبّت الموقع كتطبيق.', 'Always use the same browser (what Chrome saves, Edge cannot see). Don’t use Incognito, which wipes everything when closed, and don’t clear browsing data; if you do, open the site online once again. Firefox runs the simulators offline but cannot install the site as an app.')}</p></div>
 <div class="card" style="margin-top:16px"><h2 style="margin-top:0">{bi('٢. الحفظ للعمل دون إنترنت', '2. Save for offline use')}</h2>
-<p class="note" style="margin:0">{bi('يُحفظ كل شيء تلقائياً بعد أول فتح للموقع. للتأكد، أو إذا كان الحفظ ناقصاً، اضغط الزر وأنت متصل بالإنترنت (حوالي 4 ميغابايت).', 'Everything is saved automatically after the first visit. To make sure, or if something is missing, press the button while online (about 4 MB).')}</p>
+<p class="note" style="margin:0">{bi(f'يُحفظ كل شيء تلقائياً بعد أول فتح للموقع. للتأكد، أو إذا كان الحفظ ناقصاً، اضغط الزر وأنت متصل بالإنترنت (حوالي {offline_mb()} ميغابايت على الجهاز).', f'Everything is saved automatically after the first visit. To make sure, or if something is missing, press the button while online (about {offline_mb()} MB on the device).')}</p>
 <div id="off-state" style="margin-top:8px">…</div>
 <button id="off-go" class="tbtn" type="button" hidden>⬇️ {bi('احفظ كل شيء الآن', 'Save everything now')}</button></div>
 <div class="card" style="margin-top:16px"><h2 style="margin-top:0">{bi('ما الذي يعمل دون إنترنت؟', 'What works offline?')}</h2>
 <ul style="margin:0;line-height:2">
-<li>✅ {bi('صفحات المختبرات الـ17 وقوائم التجارب', 'All 17 lab pages and experiment lists')}</li>
+<li>✅ {bi(f'صفحات المختبرات الدراسية ({N_LABS}) وقوائم التجارب', f'All {N_LABS} laboratory pages and experiment lists')}</li>
 <li>✅ {bi('المحاكيات، وحاسبات القوانين الـ27', 'Simulators and the 27 law calculators')}</li>
 <li>✅ {bi('اختبر نفسك والبحث في الموقع', 'Self-tests and site search')}</li>
 <li>✅ {bi('علامات «أنجزت» والملاحظات (تُرفع لاحقاً)', 'Ticks and notes (synced later)')}</li>
@@ -982,7 +1014,7 @@ def xlab_pages():
         body = f"""<h1>{ic} {bi(ar, en)}</h1>
 <p class="sub">{bi(da, de)}</p>
 <p><a class="tbtn ghost" href="/vlab/">🔧 {bi('كل المحاكيات', 'All simulators')}</a></p>
-""" + (ROOT / "scripts" / "xlab.html").read_text(encoding="utf-8").replace('/assets/xlab-core.js"', f'/assets/xlab-core.js?v={ver("assets/xlab-core.js")}"').replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/__LAB__.js"', f'/assets/{js}.js?v={ver(f"assets/{js}.js")}"')
+""" + (ROOT / "scripts" / "xlab.html").read_text(encoding="utf-8").replace("{slug}", slug).replace('/assets/xlab-core.js"', f'/assets/xlab-core.js?v={ver("assets/xlab-core.js")}"').replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/__LAB__.js"', f'/assets/{js}.js?v={ver(f"assets/{js}.js")}"')
         (ROOT / "vlab" / slug).mkdir(parents=True, exist_ok=True)
         (ROOT / "vlab" / slug / "index.html").write_text(page(f"vlab/{slug}/", f"{ar} | {en} – بوابة الهندسة الكهربائية", de, body, None,
             [("الرئيسية", "Home", "/"), ("المختبر الافتراضي", "Virtual lab", "/vlab/"), (ar, en, None)]), encoding="utf-8")
@@ -1117,16 +1149,37 @@ def write_sw(teach):
         vd = {"n": int(vd.get("n", 0)) + 1, "cache": cache, "date": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%Y-%m-%d %H:%M")}
         vf.write_text(json.dumps(vd, ensure_ascii=False), encoding="utf-8")
     (ROOT / "assets" / "offline-list.json").write_text(json.dumps({"cache": cache, "urls": urls}, ensure_ascii=False), encoding="utf-8")
+    def stamp(u):   # the content's stamp in the service worker; an outside address carries its version in itself
+        if u.startswith("http"): return "cdn"
+        f = ROOT / (u.split("?")[0].lstrip("/") + ("index.html" if u.split("?")[0].endswith("/") else ""))
+        return hashlib.sha1(f.read_bytes()).hexdigest()[:8] if f.exists() else ""
     sw = """// Generated by scripts/build_pages.py: do not edit by hand.
 // Saves every page, simulator, quiz and the search index so the installed app works offline.
 const CACHE=%s;
 const VER=%s;
 const PRE=%s;
+const SUM=%s;
 // «حول التطبيق» asks the running copy which version it is
 self.addEventListener('message',e=>{if(e.data==='ver'&&e.source)e.source.postMessage({ver:VER})});
 self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(x=>x.url.includes('/exam/'));return c?c.focus().then(w=>w&&w.navigate?w.navigate(u):0):self.clients.openWindow(u)}))});
 // a slow phone connection must not hold an update back: the new version takes over after 20 s at most, the saving goes on behind it
-self.addEventListener('install',e=>{const pre=caches.open(CACHE).then(c=>Promise.allSettled(PRE.map(u=>fetch(u,{mode:u.startsWith('http')?'cors':'same-origin',cache:'reload'}).then(r=>r.ok?c.put(u,r):0))));e.waitUntil(Promise.race([pre,new Promise(r=>setTimeout(r,20000))]).then(()=>self.skipWaiting()))});
+// Only what changed is downloaded: SUM holds a stamp of each file's content. A file whose stamp is the same in the copy already on the device is
+// taken from there (a full copy is 14 MB, and the portal is updated many times a day). The stamps of what was really saved are kept beside the files.
+const MAN='/__stamps';
+const sum=async r=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',await r.arrayBuffer()))].slice(0,4).map(b=>b.toString(16).padStart(2,'0')).join('');
+const pre=async()=>{
+  const c=await caches.open(CACHE),have={},from=[];
+  for(const k of (await caches.keys()).filter(k=>k.startsWith('eehub-')).reverse()){const o=await caches.open(k),m=await o.match(MAN);if(m)from.push([o,await m.json().catch(()=>({}))])}
+  const note=()=>c.put(MAN,new Response(JSON.stringify(have),{headers:{'Content-Type':'application/json'}}));
+  const todo=[];
+  await Promise.all(PRE.map(async(u,i)=>{const h=SUM[i];if(h)for(const [o,m] of from)if(m[u]===h){const r=await o.match(u);if(r){await c.put(u,r);have[u]=h;return}}todo.push([u,h])}));
+  await note();let n=0;
+  const one=async()=>{for(let x;x=todo.shift();){const [u,h]=x;try{const r=await fetch(u,{mode:u.startsWith('http')?'cors':'same-origin',cache:'no-cache'});if(!r.ok)continue;const same=!h||h==='cdn'||await sum(r.clone())===h;
+    // an edge server may still hold the previous file for some minutes: it is kept for now without a stamp, so the next update asks for it again
+    if(!same&&u.includes('?v='))continue;await c.put(u,r);if(h&&same)have[u]=h;if(++n%%25===0)await note()}catch(_){}}};
+  await Promise.all(Array.from({length:8},one));await note();
+};
+self.addEventListener('install',e=>{const saving=pre().catch(()=>{});e.waitUntil(Promise.race([saving,new Promise(r=>setTimeout(r,20000))]).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('eehub-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 const put=(k,res)=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(CACHE).then(c=>c.put(k,cp))}return res};
 const timeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(no,ms))]);
@@ -1145,10 +1198,11 @@ self.addEventListener('fetch',e=>{
   const cdn=['fonts.googleapis.com','fonts.gstatic.com','www.gstatic.com'].includes(u.hostname);
   if(u.origin===location.origin||cdn){
     // saved copy at once, refreshed in the background; with no connection and no exact copy, the same file saved under another ?v= stamp
-    e.respondWith(caches.match(r).then(hit=>{const net=fetch(r).then(res=>put(r,res)).catch(()=>hit||(u.searchParams.has('v')?Response.error():caches.match(r,{ignoreSearch:true}).then(x=>x||Response.error())));return hit||net}));
+    // a file with a ?v= stamp never changes under the same stamp: no need to ask the network again
+    e.respondWith(caches.match(r).then(hit=>{if(hit&&u.origin===location.origin&&u.searchParams.has('v'))return hit;const net=fetch(r).then(res=>put(r,res)).catch(()=>hit||(u.searchParams.has('v')?Response.error():caches.match(r,{ignoreSearch:true}).then(x=>x||Response.error())));return hit||net}));
   }
 });
-""" % (json.dumps(cache), json.dumps({"n": vd["n"], "date": vd.get("date", "")}), json.dumps(urls, ensure_ascii=False))
+""" % (json.dumps(cache), json.dumps({"n": vd["n"], "date": vd.get("date", "")}), json.dumps(urls, ensure_ascii=False), json.dumps([stamp(u) for u in urls]))
     (ROOT / "sw.js").write_text(sw, encoding="utf-8")
     return len(urls)
 
@@ -1173,6 +1227,7 @@ def main():
     (ROOT / "quiz.html").write_text(quiz_hub(teach), encoding="utf-8")
     (ROOT / "admin.html").write_text(admin_page(teach), encoding="utf-8")
     (ROOT / "app.html").write_text(app_page(), encoding="utf-8")
+    (ROOT / "404.html").write_text(notfound_page(), encoding="utf-8")
     (ROOT / "account.html").write_text(account_page(teach), encoding="utf-8")
     (ROOT / "challenges").mkdir(exist_ok=True); (ROOT / "challenges" / "index.html").write_text(challenges_page(), encoding="utf-8")
     (ROOT / "writing").mkdir(exist_ok=True); (ROOT / "writing" / "index.html").write_text(writing_page(), encoding="utf-8")

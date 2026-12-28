@@ -33,6 +33,6 @@ test('Promotion: a teacher asks, only the developer decides',async()=>{
 });
 test('Score card: extras count only as far as the merits say',async()=>{
   const c=(x,pts)=>setDoc(doc(db('sara'),'labtime',S),{uid:'sara',app:100,lab:10,done:1,points:pts,at:now(),...x});
-  await yes(c({},140)); await no(c({plus:1},200)); await yes(give('tch','p1',1)); await yes(give('tch','p2',2));
+  await yes(c({},140)); await no(c({done:2},170)); await no(c({lab:9},139)); await yes(c({lab:20,done:2},180)); await no(c({plus:1},200)); await yes(give('tch','p1',1)); await yes(give('tch','p2',2));
   await yes(c({plus:2},260)); await no(c({plus:3},320)); await no(c({plus:2},500)); await no(c({plus:2,boost:300},560)); await yes(c({},140));
 });

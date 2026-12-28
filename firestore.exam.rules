@@ -18,6 +18,9 @@ service cloud.firestore {
     function staff() { return owner() || teacher(); }
     function student() { return verified() && exists(/databases/$(database)/documents/approved/$(email())); }
     function participant() { return owner() || student(); }
+    // The department's own people. The list of teachers with their emails is theirs alone: an outside Google account cannot page through it
+    // by any of its copies (teacherDir, teacherPages, subjects, examPacks, profiles). One card, opened by its own link, still opens.
+    function insider() { return staff() || student(); }
     function classMember(cid, uid) {
       return cid is string && cid != '' &&
         exists(/databases/$(database)/documents/classes/$(cid)/members/$(uid)) &&
@@ -386,7 +389,7 @@ service cloud.firestore {
     function fullName(v) { return v is string && v.size() <= 120 && v.matches('^\\S{2,}(\\s+\\S{2,}){2,}$'); }
     // Public directory of approved teachers (name, title, institution, subject; never phone or notes).
     match /teacherDir/{em} {
-      allow read: if verified();
+      allow read: if insider() || (verified() && email() == em);
       allow write: if owner();
       allow create: if crd() && crdDoc().level >= 3 && !exists(/databases/$(database)/documents/teachers/$(em))
         && getAfter(/databases/$(database)/documents/teachers/$(em)).data.by == email()
@@ -496,14 +499,15 @@ service cloud.firestore {
     }
 
     match /examPacks/{id} {
-      allow read: if verified();
+      allow get: if verified();
+      allow list: if insider();
       allow create: if owner() || (teacher() && request.resource.data.ownerEmail == email());
       allow update: if owner() || (teacher() && resource.data.ownerEmail == email() && request.resource.data.ownerEmail == email());
       allow delete: if owner() || (teacher() && resource.data.ownerEmail == email());
     }
     // A teacher's subjects.
     match /subjects/{id} {
-      allow read: if verified();
+      allow read: if insider();
       allow create: if staff() && request.resource.data.ownerEmail == email();
       allow update: if owner() || (teacher() && resource.data.ownerEmail == email() && request.resource.data.ownerEmail == email());
       allow delete: if owner() || (teacher() && resource.data.ownerEmail == email());
@@ -936,7 +940,8 @@ service cloud.firestore {
         && l.get('orcid', '').matches('^([0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X])?$') && l.get('scholar', '').matches('^[A-Za-z0-9_-]{0,12}$')
         && l.get('researchgate', '').matches('^[A-Za-z0-9_.-]{0,80}$') && l.get('scopus', '').matches('^[0-9]{0,13}$')
         && l.get('wos', '').matches('^[A-Z0-9-]{0,14}$') && l.get('openalex', '').matches('^(A[0-9]{6,12})?$'); }
-      allow read: if verified();
+      allow get: if verified();
+      allow list: if insider();
       allow create, update: if mineT() && request.resource.data.keys().hasOnly(['email', 'name', 'links', 'st', 'kw', 'sync', 'at'])
         && request.resource.data.email == email() && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && lnk(request.resource.data.links) && request.resource.data.kw is list && request.resource.data.kw.size() <= 8
@@ -991,14 +996,14 @@ service cloud.firestore {
     }
     match /profiles/{uid} {
       // Who may read a profile: its owner, staff and approved students (the department's own people); any other signed-in
-      // account (an unapproved user) reads teachers' profiles and the people it already has a private chat with, nothing more,
+      // account (an unapproved user) opens a teacher's profile by its own link and the people it already has a private chat with, nothing more,
       // so an outside Google account cannot page through the directory and collect names and emails.
       function chatWith(uid) {
         return exists(/databases/$(database)/documents/chats/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid));
       }
       allow get: if verified() && (request.auth.uid == uid || staff() || student() || chatWith(uid) || resource.data.role in ['tch', 'own']);
       allow list: if staff() || (student() && request.query.limit != null && request.query.limit <= 8)
-        || (verified() && request.query.limit != null && request.query.limit <= 8 && resource.data.role in ['tch', 'own']);
+        || (verified() && request.query.limit != null && request.query.limit <= 8 && resource.data.role == 'own');
       allow create, update: if verified() && request.auth.uid == uid
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',

@@ -95,3 +95,6 @@
 #lib-dialog.lr-dark #lr-canvas{filter:invert(.92) hue-rotate(180deg)}
 #lib-dialog.lr-dark .lf-mark{mix-blend-mode:normal}
 #lib-dialog.lr-full #lr-findbox{display:none!important}
+#lr-rail.rl-hide{opacity:0;pointer-events:none;transform:translateX(20px)}
+#lr-rail.rl-left.rl-hide{transform:translateX(-20px)}
+#lr-rail{transition:left .2s,right .2s,width .2s,opacity .2s,transform .2s}

@@ -496,7 +496,7 @@ function table() {
   $('ftab').innerHTML = h + `<tbody>${b || `<tr><td colspan="${E.cols.length + 2}">${tx('لا توجد قراءات بعد', 'No readings yet')}</td></tr>`}</tbody>`;
 }
 // tells the preparation task (assets/prelab.js) whether this reading was taken on a complete circuit and matches theory
-function announce(r) { const f = nets(), j = E.cols.map((c, k) => judge(r, k)); window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, need: 1,
+function announce(r) { const f = nets(), j = E.cols.map((c, k) => judge(r, k)); window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, need: 1, zero: r.v.every(v => v === null || Math.abs(v) <= 1e-9) && !j.some(x => x[0] === '❌'),
   wired: E.w.every(([a, b]) => f(a) === f(b)) && setItems().filter((x, k) => k < ['M1', 'M2'].filter(n => (E.set || {})[n]).length).every(x => x[1]),
   ok: r.v.some(v => v !== null && Math.abs(v) > 1e-9) && !j.some(x => x[0] === '❌') && (!E.th || j.some(x => x[0] === '✅'))}})); }
 function record() { const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); rows.push(r0); save(); table(); snd('rec'); return XM.push(); } rows.push(r0); announce(r0); save(); table(); snd('rec'); if (window.XLABR) window.XLABR.onRecord(rows.filter(r => r.e === E.id).length); }
@@ -729,9 +729,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (t.closest('.swst')) { if (S.sw.run) S.sw.run = 0; else { S.sw.run = 1; S.sw.v0 = capV(); } snd('btn'); return; }
     if (t.closest('.swrs')) { S.sw = {run: 0, t: 0, v0: capV()}; snd('btn'); return; }
     const cd = t.closest('.fcord'); if (cd) { selCord = +cd.dataset.k; pick = null; $('fdel').hidden = false; return; }
-    const j = t.closest('.fj'); if (!j) { pick = null; selCord = -1; $('fdel').hidden = true; return; }
-    if (live()) return warn();
-    const id = j.dataset.j; if (!pick) { pick = id; snd('pick'); return; }
+    // a touch that misses a jack snaps to the nearest one within ~22 screen px (a finger is wider than a jack on a phone)
+    let j = t.closest('.fj'), id = j && j.dataset.j;
+    if (!j && e.pointerType !== 'mouse') { const sv = $('fpanel'), m = sv && sv.getScreenCTM && sv.getScreenCTM(); if (m) { const P = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), lim = 22 / (m.a || 1); let bd = lim; J.forEach(q => { const dd = Math.hypot(q.x - P.x, q.y - P.y); if (dd < bd) { bd = dd; id = q.id; } }); } }
+    if (!id) { pick = null; selCord = -1; $('fdel').hidden = true; return; }
+    if (live()) return warn(); if (!pick) { pick = id; snd('pick'); return; }
     if (pick !== id) { const f0 = nets(), b0 = E.w.filter(([a, c]) => f0(a) === f0(c)).length; cords.push([pick, id]); save(); dirty = true;
       const f1 = nets(), b1 = E.w.filter(([a, c]) => f1(a) === f1(c)).length; snd(XM ? 'plug' : E.w.length && b1 === E.w.length && b1 > b0 ? 'done' : b1 > b0 ? 'ok' : 'plug'); }
     pick = null;

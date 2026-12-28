@@ -1829,7 +1829,7 @@ function ctrlRow(c, i, pop) {
   const out = el('b', { class: 'cl-v' });
   const after = () => { refreshInfo(); saveState(); if (pop) renderCtrls(); };
   if (c.t === 'range') {
-    const inp = el('input', { type: 'range', min: c.min, max: c.max, step: c.step, value: s[c.k] });
+    const inp = el('input', { type: 'range', min: c.min, max: c.max, step: c.step, value: s[c.k], 'aria-label': document.documentElement.dataset.lang === 'en' ? c.en : c.ar });
     const upd = () => { out.textContent = c.f ? c.f(+inp.value) : inp.value; };
     inp.oninput = () => { s[c.k] = +inp.value; upd(); refreshInfo(); saveState(); };
     inp.onchange = () => { pushUndo(); if (pop) renderCtrls(); };
