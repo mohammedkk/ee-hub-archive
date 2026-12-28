@@ -281,11 +281,17 @@ test('Exam: ordinary directory searches capped; teacher/admin can list; guests d
     await setDoc(doc(d,'approved/directory-reader@example.test'),{name:'r'});
     await setDoc(doc(d,'profiles/chat-mate'),profile('mate@example.test'));
     await setDoc(doc(d,'chats/chat-mate_outsider'),{members:['chat-mate','outsider']});});
-  // an approved student searches the directory, eight at a time
+  // an approved student searches the directory, eight at a time, within their own year only
+  await exam.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+    await setDoc(doc(d,'profiles/directory-reader'),{...profile('directory-reader@example.test'),stage:'الأولى'});
+    await setDoc(doc(d,'profiles/y2-student'),{...profile('y2@example.test'),stage:'الثانية'});});
   const db=dbFor(exam,'directory-reader');
   await assertFails(getDocs(collection(db,'profiles')));
-  await assertFails(getDocs(query(collection(db,'profiles'),limit(9))));
-  await assertSucceeds(getDocs(query(collection(db,'profiles'),limit(8))));
+  await assertFails(getDocs(query(collection(db,'profiles'),limit(8))));
+  await assertFails(getDocs(query(collection(db,'profiles'),where('stage','==','الثانية'),limit(8))));
+  await assertFails(getDocs(query(collection(db,'profiles'),where('stage','==','الأولى'),limit(9))));
+  await assertSucceeds(getDocs(query(collection(db,'profiles'),where('stage','==','الأولى'),limit(8))));
+  await assertSucceeds(getDocs(query(collection(db,'profiles'),where('role','==','tch'),limit(8))));
   await assertSucceeds(getDoc(doc(db,'profiles/directory-test')));
   await assertSucceeds(getDocs(collection(dbFor(exam,'developer',ownerEmail),'profiles')));
   // an outside Google account (not approved): teachers and its own chat partners only, never the student directory

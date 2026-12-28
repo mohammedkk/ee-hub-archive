@@ -654,11 +654,15 @@
     for (const c of CHATS) { const o = c.members.find(x => x !== ME.uid), p = PCACHE[o] && await PCACHE[o];   // people I already talk to come first
       if (p && (low(p.name).includes(lq) || low(p.handle).startsWith(lq) || low(p.email) === lq)) add(o, p); }
     try {
-      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lq)) (await db.collection("profiles").where("email", "==", lq).limit(5).get()).forEach(x => add(x.id, x.data()));
+      // staff search everyone; anyone else searches the teachers and the students of their own year (firestore.exam.rules)
+      const staffMe = MYP && (MYP.role === "own" || MYP.role === "tch"), base = db.collection("profiles");
+      const scopes = staffMe ? [base] : [base.where("role", "==", "tch")].concat(MYP && MYP.stage ? [base.where("stage", "==", MYP.stage)] : []);
+      const run = q2 => q2.get().then(r => r.forEach(x => add(x.id, x.data()))).catch(() => {});
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lq)) await Promise.all(scopes.map(b => run(b.where("email", "==", lq).limit(5))));
       else {
         if (HANDLE.test(lq)) { const h = await db.collection("handles").doc(lq).get().catch(() => null); if (h && h.exists) add(h.data().uid, await profOf(h.data().uid)); }
         const n = q.replace(/^@/, "");
-        (await db.collection("profiles").orderBy("name").startAt(n).endAt(n + "\uf8ff").limit(8).get()).forEach(x => add(x.id, x.data()));
+        await Promise.all(scopes.map(b => run(b.orderBy("name").startAt(n).endAt(n + "\uf8ff").limit(8))));
       }
     } catch (e) {}
     return [...out.values()].slice(0, 10);
