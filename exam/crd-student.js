@@ -51,7 +51,7 @@ S.form = (box, o) => { const v = o.v || {};
 /* ---------- on the student's page ---------- */
 S.panel = async (box, o) => { const {db, p} = o, em = low(o.u.email); if (!/^(stu|sub)$/.test(p.role || "") || !p.email || low(p.email) === em) return;
   const g = (c, id) => db.collection(c).doc(id).get().then(d => (d.exists ? d.data() : null)).catch(() => null), me = await g("coordinators", em), mine = C.did(p.univ, p.dept);
-  if (!me && !o.owner) return; const did = me ? me.did : mine; if (!did || (mine && mine !== did)) return; const D = db.collection("depts").doc(did), lv = o.owner ? 4 : C.level(me.level).n, by = me ? me.name : "المطور", info = me || {univ: p.univ, dept: p.dept};
+  if (!me && !o.owner) return; const did = me ? me.did : mine; if (!did || (mine && mine !== did)) return; const D = db.collection("depts").doc(did), lv = C.POWER, by = me ? me.name : "المطور", info = me || {univ: p.univ, dept: p.dept};
   if (!window.AUTOLISTS) await code("/exam/autolists.js").catch(() => {}); if (!window.ROLLMATCH) await code("/exam/rollmatch.js").catch(() => {});
   let R = {}, T = {}; const map = q => Object.fromEntries(q.docs.map(d => [d.id, {id: d.id, ...d.data()}]));
   const load = async () => { [R, T] = await Promise.all(["rolls", "sent"].map(c => D.collection(c).get().then(map))); };
