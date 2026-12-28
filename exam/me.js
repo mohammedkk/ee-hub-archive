@@ -369,7 +369,7 @@
 
   function reqForm(old) {
     return `<form id="sr-f" style="margin-top:12px"><h3>${bi("طلب توثيق طالب", "Student status request")}</h3>
-      <p class="msg">${bi("يصل طلبك إلى مطور البرنامج ومقرر قسمك، ولا حاجة إلى اختيار أستاذ. لديك رمز شعبة من أستاذك؟ أدخله بعد التوثيق فيصله طلب انضمامك.", "Your request goes to the app's developer and your department's coordinator; no teacher need be chosen. If your teacher gave you a class code, enter it after you are verified.")}</p>
+      <p class="msg">${bi("يصل طلبك إلى مطور البرنامج، وإلى مقرر قسمك إن كان له حساب في البوابة، ولا حاجة إلى اختيار أستاذ. إن أعطاك أستاذك رمز شعبة فاستعمله في خانة «رمز الانضمام»، فيصل طلبك إليه.", "Your request goes to the app's developer, and to your department's coordinator if they have an account here; no teacher need be chosen. If your teacher gave you a class code, use it in the join code box and your request reaches them.")}</p>
       <div class="row" style="flex-wrap:wrap">${SR.map(([k, a, e, t, req]) => `<label style="min-width:220px;flex:1 1 220px"><span>${bi(a, e)}${req ? " *" : ""}</span>${
       t === "sel" ? `<select data-k="${k}"${req ? " required" : ""}>${k === "stage" ? "" : `<option value="">${ot("— اختر —", "— choose —")}</option>`}${REQ_OPTS[k].map(([x, y]) => `<option value="${esc(x)}"${old && old[k] === x ? " selected" : ""}>${ot(x, y)}</option>`).join("")}</select>`
       : `<input type="${t}" data-k="${k}"${/^(univ|college|dept|spec)$/.test(k) ? ` data-combo="${k}"` : ""} value="${esc((old && old[k]) || "")}"${req ? " required" : ""}${t === "tel" ? ' dir="ltr"' : ""}>`}</label>`).join("")}</div>
@@ -387,7 +387,7 @@
       const m = $("sr-m"); m.hidden = false;
       const vr = await X.verifiedRole(db, em); if (vr) { $("me-body").innerHTML = card(X.verifiedMsg(vr) + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
       if (window.MHKVerify && await MHKVerify.self("stu", db, em, o)) { $("me-body").innerHTML = card(X.verifiedMsg("stu") + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
-      try { await db.collection("studentRequests").doc(em).set(o); window.MHKA && MHKA.send("req", [o.name, o.univ, o.college, o.dept, o.stage, "→ المطور"].filter(Boolean).join(" · "), {name: o.name, force: 1}); m.className = "msg ok"; m.innerHTML = bi("✅ أُرسل طلبك إلى المطور ومقرر القسم. يبقى معلّقاً حتى الموافقة.", "✅ Sent to the developer and the coordinator. It stays pending until approved."); }
+      try { await db.collection("studentRequests").doc(em).set(o); window.MHKA && MHKA.send("req", [o.name, o.univ, o.college, o.dept, o.stage, "→ المطور"].filter(Boolean).join(" · "), {name: o.name, force: 1}); m.className = "msg ok"; m.innerHTML = bi("✅ أُرسل طلبك. يبقى معلّقاً حتى الموافقة.", "✅ Sent. It stays pending until approved."); }
       catch (x) { m.className = "msg err"; m.innerHTML = esc(x.code || String(x)); } };
   }
 })();
