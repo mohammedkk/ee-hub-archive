@@ -313,12 +313,14 @@ test('Site: alert writes require atomic quota and cannot flood or impersonate; w
   await assertSucceeds(getDoc(doc(dbFor(site,'developer',ownerEmail),'config/alerts')));
 });
 
-test('Teacher academic page: only the verified teacher writes it; every verified user reads it; guests do not',async()=>{
+test('Teacher academic page: only the verified teacher writes it; any verified user opens one, only insiders list them; guests do not',async()=>{
   await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'teachers/prof@example.test'),{name:'Synthetic',banks:[]}));
   const T=dbFor(exam,'prof'),S=dbFor(exam,'reader'),card=(x={})=>({email:'prof@example.test',name:'Synthetic',links:{orcid:'0000-0002-1825-0097',scholar:''},kw:['x'],st:{w:1,c:2,h:1,i:0},sync:Timestamp.now(),at:serverTimestamp(),...x});
   const works=(x={})=>({name:'',about:'',kw:[],emp:[],edu:[],pubs:[{t:'A',k:'art',s:'ORCID'}],man:[],books:[{t:'B'}],hide:[],at:Timestamp.now(),...x});
   const b=writeBatch(T);b.set(doc(T,'teacherPages/prof'),card());b.set(doc(T,'teacherPages/prof/data/works'),works());await assertSucceeds(b.commit());
-  await assertSucceeds(getDocs(collection(S,'teacherPages')));
+  // one page by its own link, for any verified account; the whole list only for the department's own people
+  await assertFails(getDocs(collection(S,'teacherPages')));await assertSucceeds(getDoc(doc(S,'teacherPages/prof')));
+  await assertSucceeds(getDocs(collection(T,'teacherPages')));
   await assertSucceeds(getDoc(doc(S,'teacherPages/prof/data/works')));
   await assertFails(getDoc(doc(exam.unauthenticatedContext().firestore(),'teacherPages/prof')));
   await assertFails(setDoc(doc(S,'teacherPages/prof'),card()));
