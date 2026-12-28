@@ -668,6 +668,98 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['exps', 'at']) && request.resource.data.exps is map && request.resource.data.exps.size() <= 60;
         allow delete: if owner() || (teacher() && cl().ownerEmail == email());
       }
+      // Extra exam time given to chosen students of the section: {m: {uid: percent}}. The class teacher and the developer alone:
+      // the reason for it is the student's own affair, so classmates do not see who has it.
+      match /meta/extra {
+        allow read, delete: if owner() || (teacher() && cl().ownerEmail == email());
+        allow create, update: if (owner() || (teacher() && cl().ownerEmail == email()))
+          && request.resource.data.keys().hasOnly(['m', 'at']) && request.resource.data.m is map && request.resource.data.m.size() <= 300;
+      }
+      // Assignments: the task with its rubric (members read it); sub/{uid} what a student hands in, pic/{uid} its photos (apart, so a list of
+      // the submissions stays light), mark/{uid} the teacher's grade. A student reads and writes only their own, until the due time (or later
+      // when the teacher allows late work) and never after it is graded.
+      match /tasks/{tid} {
+        function mineT() { return owner() || (teacher() && cl().ownerEmail == email()); }
+        function tk() { return get(/databases/$(database)/documents/classes/$(cid)/tasks/$(tid)).data; }
+        function canSend(uid) { return verified() && request.auth.uid == uid && classMember(cid, uid) && tk().open == true
+          && (request.time < tk().due || tk().late == true)
+          && !exists(/databases/$(database)/documents/classes/$(cid)/tasks/$(tid)/mark/$(uid)); }
+        allow read: if mineT() || (verified() && classMember(cid, request.auth.uid));
+        allow create, update: if mineT()
+          && request.resource.data.keys().hasOnly(['title', 'text', 'due', 'late', 'rub', 'max', 'open', 'ownerEmail', 'at'])
+          && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 120
+          && request.resource.data.text is string && request.resource.data.text.size() <= 4000
+          && request.resource.data.due is timestamp && request.resource.data.late is bool && request.resource.data.open is bool
+          && request.resource.data.rub is list && request.resource.data.rub.size() >= 1 && request.resource.data.rub.size() <= 10
+          && request.resource.data.max is number && request.resource.data.max > 0 && request.resource.data.max <= 100;
+        allow delete: if mineT();
+        match /sub/{uid} {
+          allow read: if mineT() || (verified() && request.auth.uid == uid);
+          allow create, update: if canSend(uid)
+            && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'link', 'np', 'at']) && request.resource.data.uid == uid
+            && request.resource.data.name is string && request.resource.data.name.size() <= 80
+            && request.resource.data.text is string && request.resource.data.text.size() <= 6000
+            && request.resource.data.link is string && request.resource.data.link.size() <= 500
+            && (request.resource.data.link == '' || request.resource.data.link.matches('^https://.+'))
+            && request.resource.data.np is int && request.resource.data.np >= 0 && request.resource.data.np <= 3
+            && request.resource.data.at == request.time;
+          allow delete: if mineT();
+        }
+        match /pic/{uid} {
+          allow read: if mineT() || (verified() && request.auth.uid == uid);
+          allow create, update: if canSend(uid)
+            && request.resource.data.keys().hasOnly(['p', 'at']) && request.resource.data.p is list && request.resource.data.p.size() <= 3
+            && request.resource.data.at == request.time;
+          allow delete: if mineT();
+        }
+        match /mark/{uid} {
+          allow read: if mineT() || (verified() && request.auth.uid == uid);
+          allow create, update: if mineT()
+            && request.resource.data.keys().hasOnly(['r', 'm', 'note', 'at']) && request.resource.data.r is list && request.resource.data.r.size() <= 10
+            && request.resource.data.m is number && request.resource.data.m >= 0 && request.resource.data.m <= tk().max
+            && request.resource.data.note is string && request.resource.data.note.size() <= 1500 && request.resource.data.at == request.time;
+          allow delete: if mineT();
+        }
+      }
+      // The end-of-term course survey, answered without a name. Three documents are written together: done/{uid} (that this student has answered;
+      // nobody but that student reads it), ans/{random id} (the answer, with no name and no uid) and the count on the survey itself.
+      // The teacher reads the answers only after closing the survey for good, and only when five or more have answered: before that,
+      // the answers could be told apart by who came last. One answer for each student, and never changed.
+      match /svy/{sid} {
+        function mineS() { return owner() || (teacher() && cl().ownerEmail == email()); }
+        function spath() { return /databases/$(database)/documents/classes/$(cid)/svy/$(sid); }
+        function fresh() { return !exists(/databases/$(database)/documents/classes/$(cid)/svy/$(sid)/done/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/classes/$(cid)/svy/$(sid)/done/$(request.auth.uid)); }
+        allow read: if mineS() || (verified() && classMember(cid, request.auth.uid));
+        allow create: if mineS() && request.resource.data.keys().hasOnly(['title', 'qs', 'open', 'n', 'last', 'ownerEmail', 'at'])
+          && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 120
+          && request.resource.data.qs is list && request.resource.data.qs.size() >= 1 && request.resource.data.qs.size() <= 12
+          && request.resource.data.open == true && request.resource.data.n == 0 && request.resource.data.last == '';
+        // closed once and never opened again
+        allow update: if mineS() && resource.data.open == true && request.resource.data.open == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open', 'end']);
+        allow update: if verified() && classMember(cid, request.auth.uid) && resource.data.open == true && fresh()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'last'])
+          && request.resource.data.n == resource.data.n + 1
+          && existsAfter(/databases/$(database)/documents/classes/$(cid)/svy/$(sid)/ans/$(request.resource.data.last))
+          && !exists(/databases/$(database)/documents/classes/$(cid)/svy/$(sid)/ans/$(request.resource.data.last));
+        allow delete: if mineS() && resource.data.n == 0;
+        match /done/{uid} {
+          allow read: if verified() && request.auth.uid == uid;
+          allow create: if verified() && request.auth.uid == uid && classMember(cid, uid) && get(spath()).data.open == true
+            && request.resource.data.keys().hasOnly(['ok']) && request.resource.data.ok == true
+            && getAfter(spath()).data.n == get(spath()).data.n + 1;
+        }
+        match /ans/{aid} {
+          allow read: if mineS() && get(spath()).data.open == false && get(spath()).data.n >= 5;
+          allow create: if verified() && classMember(cid, request.auth.uid) && get(spath()).data.open == true && fresh()
+            && getAfter(spath()).data.last == aid && getAfter(spath()).data.n == get(spath()).data.n + 1
+            && request.resource.data.keys().hasOnly(['q', 'good', 'fix'])
+            && request.resource.data.q is list && request.resource.data.q.size() == get(spath()).data.qs.size()
+            && request.resource.data.good is string && request.resource.data.good.size() <= 600
+            && request.resource.data.fix is string && request.resource.data.fix.size() <= 600;
+        }
+      }
       // Lab attendance: one lecture of the class with the experiments done in it. The class members see the lecture;
       // each student sees only their own record, made by scanning the changing code on the lab screen.
       match /lectures/{lid} {

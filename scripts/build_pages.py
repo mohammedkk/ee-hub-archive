@@ -90,7 +90,7 @@ QUIZ = {k: v for k, v in json.loads((ROOT / "scripts" / "quizzes.json").read_tex
 
 QUIZ_JS = """<script>(()=>{const box=document.getElementById('quiz');if(!box)return;let Q=JSON.parse(document.getElementById('quiz-data').textContent);const ALL=Q,pick=+box.dataset.pick||0;
 const o=(x,i)=>Array.isArray(x)?x[i]:'<bdi dir="ltr">'+x+'</bdi>';const cd=s=>s.replace(/(^|[\\s:(])([A-Za-z_][\\w.]*[\\[(][^()\\[\\]\\u0600-\\u06ff]*[\\])])/g,'$1<bdi dir="ltr">$2</bdi>');const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function render(){if(pick)Q=sh(ALL).slice(0,pick);box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${cd(q[0])}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${cd(q[4])}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
+function render(L){if(L)Q=sh(L);else if(pick)Q=sh(ALL).slice(0,pick);else Q=ALL;box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${cd(q[0])}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${cd(q[4])}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
 `<div class="ta"><button class="tbtn" type="button" id="qzgo"><span lang="ar">صحّح إجاباتي</span><span lang="en">Check my answers</span></button><button class="tbtn ghost" type="button" id="qzre" hidden><span lang="ar">أعد الاختبار</span><span lang="en">Try again</span></button></div><p id="qzres" class="out" style="margin-top:12px"></p>`;
 document.getElementById('qzgo').onclick=check;document.getElementById('qzre').onclick=()=>{render();box.scrollIntoView({behavior:'smooth'})}}
 function check(){const fs=[...box.querySelectorAll('.qz')];let ok=0,miss=0;fs.forEach(f=>{const c=f.dataset.c,s=f.querySelector('input:checked');f.classList.remove('good','bad');
@@ -98,8 +98,8 @@ function check(){const fs=[...box.querySelectorAll('.qz')];let ok=0,miss=0;fs.fo
  if(miss){fs.forEach(f=>{f.classList.remove('good','bad');f.querySelectorAll('input').forEach(i=>i.disabled=false);f.querySelectorAll('.right').forEach(l=>l.classList.remove('right'));f.querySelector('.why').hidden=true});
   document.getElementById('qzres').innerHTML=`<span lang="ar">بقيت ${miss} أسئلة بلا إجابة.</span><span lang="en">${miss} questions are unanswered.</span>`;return}
  const pc=Math.round(100*ok/fs.length);document.getElementById('qzres').innerHTML=`<span lang="ar">نتيجتك ${ok} من ${fs.length} (${pc}%)</span><span lang="en">You scored ${ok} of ${fs.length} (${pc}%)</span>`;
- document.getElementById('qzgo').hidden=true;document.getElementById('qzre').hidden=false;document.dispatchEvent(new CustomEvent('quizdone',{detail:{ok,n:fs.length}}))}
-render()})()</script>"""
+ document.getElementById('qzgo').hidden=true;document.getElementById('qzre').hidden=false;document.dispatchEvent(new CustomEvent('quizdone',{detail:{ok,n:fs.length,res:fs.map((f,i)=>[Q[i][0],f.classList.contains('good')])}}))}
+window.MHKQuiz={run:render};render()})()</script>"""
 
 
 def load_teach():
@@ -181,7 +181,7 @@ def sync_sitenav():
         t2 = re.sub(r"/assets/account\.js\?v=\w+", "/assets/account.js?v=" + ver("assets/account.js"), t2)
         if t2 != t: hp.write_text(t2, encoding="utf-8")
     # exam pages: every /exam/*.js they load carries its version, so the installed app gets a change at once
-    for f in ["exam/index.html", "exam/me.html", "exam/teacher.html", "exam/attendance.html", "exam/devices.html", "exam/safety.html", "exam/sim.html", "exam/booking.html", "exam/coordinator.html", "exam/committee.html", "exam/dept.html", "exam/role-request.html", "exam/invigilator.html", "exam/section.html", "exam/manual.html"]:
+    for f in ["exam/index.html", "exam/me.html", "exam/teacher.html", "exam/attendance.html", "exam/devices.html", "exam/safety.html", "exam/sim.html", "exam/booking.html", "exam/coordinator.html", "exam/committee.html", "exam/dept.html", "exam/role-request.html", "exam/invigilator.html", "exam/section.html", "exam/tasks.html", "exam/manual.html"]:
         p = ROOT / f
         if not p.exists(): continue
         t = p.read_text(encoding="utf-8")
@@ -254,6 +254,30 @@ def page(path, title, desc, body, ld, crumbs, extra_head=""):
 </body>
 </html>
 """
+
+
+def privacy_page():
+    sec = lambda a, e, items: f"<h2>{bi(a, e)}</h2><ul>" + "".join(f"<li>{bi(x, y)}</li>" for x, y in items) + "</ul>"
+    body = f"""<h1>{bi('الخصوصية وبيانات المستخدمين', 'Privacy and user data')}</h1>
+<p>{bi('توضّح هذه الصفحة ما تحفظه البوابة عنك، ومن يراه، وكيف تأخذ نسخة منه أو تطلب حذفه.', 'What the portal keeps about you, who sees it, and how to take a copy of it or ask for it to be deleted.')}</p>
+<div class="card" id="pv"><h2 style="margin-top:0">{bi('بياناتي', 'My data')}</h2><div id="pv-act"><p>…</p></div></div>
+""" + sec('ما الذي نحفظه', 'What is kept', [
+        ('بيانات الحساب: الاسم والبريد الإلكتروني والصورة، ورقم الهاتف لمن وثّقه.', 'Account: name, email and photo, and the phone number of those who verified one.'),
+        ('الملف الشخصي: الجامعة والكلية والقسم والمرحلة والشعبة ونوع الدراسة والرقم الجامعي.', 'Profile: university, college, department, year, section, study and university number.'),
+        ('نشاطك: تقدّمك في المختبرات وملاحظاتك ووقت الاستخدام وآخر ظهور، ورسائلك داخل البوابة.', 'Activity: lab progress, notes, time of use and last visit, and your messages inside the portal.'),
+        ('الامتحانات والحضور: إجاباتك ودرجاتك والصور التي تلتقطها داخل الامتحان وسجل حضورك.', 'Exams and attendance: your answers, marks, the pictures you take inside an exam, and your attendance.')]) + sec('من يراها', 'Who sees it', [
+        ('درجات الامتحانات يراها أستاذ المادة ومطور البوابة، ودرجات السعي يراها أيضاً مقرر القسم واللجنة الامتحانية. لا يراها زملاؤك.', 'Exam marks are seen by the course teacher and the developer; coursework marks also by the department coordinator and the exam committee. Other students do not see them.'),
+        ('ملفك الشخصي يظهر لمستخدمي البوابة المسجّلين. الرقم الجامعي ورقم الهاتف لا يظهران فيه.', 'Your profile is visible to signed-in users. The university number and the phone number are not shown on it.'),
+        ('لا تُباع البيانات ولا تُعطى لجهات إعلانية.', 'Data is not sold or given to advertisers.')]) + sec('الخدمات التي نستخدمها', 'Services used', [
+        ('تُحفظ البيانات في خدمة Firebase التابعة لشركة Google، ويُستضاف الموقع على GitHub Pages.', 'Data is stored in Google Firebase; the site is hosted on GitHub Pages.'),
+        ('تُستخدم Google Analytics لمعرفة عدد الزيارات والصفحات الأكثر استخداماً.', 'Google Analytics counts visits and the most used pages.'),
+        ('يُحفظ جزء من بياناتك على جهازك لتعمل البوابة دون إنترنت. مسح بيانات الموقع من المتصفح يزيله من الجهاز.', 'Some of your data is kept on your device so the portal works offline. Clearing the site data in the browser removes it from the device.')]) + sec('الحذف', 'Deletion', [
+        ('عند طلب الحذف يراجع المطور الطلب ثم يحذف الحساب وبياناته.', 'When you ask, the developer reviews the request and then deletes the account and its data.'),
+        ('قد تبقى درجات الامتحانات الرسمية لدى الأستاذ لأنها جزء من سجل المادة.', "Official exam marks may stay with the teacher as part of the course's record.")]) + f"""
+<p>{bi('للاستفسار:', 'Questions:')} <a href="mailto:mhmdhmazahkut@gmail.com" dir="ltr">mhmdhmazahkut@gmail.com</a></p>
+<script defer src="/assets/privacy.js?v={ver('assets/privacy.js')}"></script>"""
+    return page("privacy/", "الخصوصية وبيانات المستخدمين | بوابة الهندسة الكهربائية", "ما تحفظه بوابة الهندسة الكهربائية عن المستخدم ومن يراه، وتنزيل نسخة من البيانات وطلب حذف الحساب.", body, None,
+                [("الرئيسية", "Home", "/"), ("الخصوصية", "Privacy", None)])
 
 
 def vlink(t, v):
@@ -388,7 +412,7 @@ def lab_page(t, teach):
     if t["id"] in QUIZ:
         qd = json.dumps(QUIZ[t["id"]], ensure_ascii=False).replace("</", "<\\/")
         quiz = f"""<h2 id="quiz-h">{bi('اختبر نفسك', 'Test yourself')} <span class="note" style="font-size:14px;font-weight:400">{(bi(f'(10 أسئلة عشوائية من {len(QUIZ[t["id"]])} · تُحفظ أفضل نتيجة لك إذا كنت مسجّلاً)', f'(10 random questions of {len(QUIZ[t["id"]])} · your best score is saved when signed in)') if len(QUIZ[t["id"]]) > 15 else bi(f'({len(QUIZ[t["id"]])} أسئلة · تُحفظ أفضل نتيجة لك إذا كنت مسجّلاً)', f'({len(QUIZ[t["id"]])} questions · your best score is saved when signed in)'))}</span></h2>
-<div id="quiz"{' data-pick="10"' if len(QUIZ[t["id"]]) > 15 else ''}></div><p id="qzsave" class="note"></p><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}"""
+<div id="quiz"{' data-pick="10"' if len(QUIZ[t["id"]]) > 15 else ''}></div><p id="qzsave" class="note"></p><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}<script src="/assets/review.js?v={ver('assets/review.js')}" defer></script>"""
     offi = ""
     if COURSES_OF.get(t["id"]):
         YR = {1: ("الأولى", "1st"), 2: ("الثانية", "2nd"), 3: ("الثالثة", "3rd"), 4: ("الرابعة", "4th")}
@@ -528,9 +552,10 @@ def quiz_hub(teach):
     qd = json.dumps(pool, ensure_ascii=False).replace("</", "<\\/")
     body = f"""<h1>{bi('اختبر نفسك', 'Test yourself')}</h1>
 <p class="sub">{bi(f'{len(pool)} سؤالاً في {len(QUIZ)} مختبراً، بالعربي والإنكليزي. اختر مختبراً، أو جرّب الاختبار الشامل. إذا كنت مسجّلاً تُحفظ أفضل نتيجة لك في كل مختبر.', f'{len(pool)} questions across {len(QUIZ)} labs, in Arabic and English. Pick a lab or try the mixed quiz. Signed-in students keep their best score for each lab.')}</p>
+<div class="card" id="rv"></div>
 {groups}
 <h2 id="quiz-h">{bi('الاختبار الشامل', 'Mixed quiz')} <span class="note" style="font-size:14px;font-weight:400">{bi('(10 أسئلة عشوائية من كل المختبرات، تتغير في كل مرة)', '(10 random questions from every lab, different each time)')}</span></h2>
-<div id="quiz" data-pick="10"></div><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}"""
+<div id="quiz" data-pick="10"></div><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}<script src="/assets/review.js?v={ver('assets/review.js')}" defer></script>"""
     return page("quiz.html", "اختبر نفسك | Test yourself – بوابة الهندسة الكهربائية",
                 "Self-test quizzes for every electrical engineering lab at the University of Wasit, in Arabic and English.", body, None,
                 [("الرئيسية", "Home", "/"), ("اختبر نفسك", "Test yourself", None)])
@@ -1100,8 +1125,8 @@ def del003_page():
 
 def write_sw(teach):
     arts = load_articles()
-    pages = ["/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
-    assets = [f"/assets/credit.js?v={ver('assets/credit.js')}", f"/assets/sub.css?v={ver('assets/sub.css')}", f"/assets/account.js?v={ver('assets/account.js')}", f"/assets/bell.js?v={ver('assets/bell.js')}", f"/assets/link.js?v={ver('assets/link.js')}", f"/assets/db.js?v={ver('assets/db.js')}", f"/assets/helper.js?v={ver('assets/helper.js')}", f"/assets/alerts.js?v={ver('assets/alerts.js')}", f"/assets/app.js?v={ver('assets/app.js')}", "/assets/app.js", f"/assets/sitenav.js?v={ver('assets/sitenav.js')}", f"/assets/challenges.js?v={ver('assets/challenges.js')}", "/assets/challenges.json", f"/assets/writing-academic.js?v={ver('assets/writing-academic.js')}", f"/assets/writing-guide.js?v={ver('assets/writing-guide.js')}", f"/assets/vlab-engine.js?v={ver('assets/vlab-engine.js')}", f"/assets/vlab-logic.js?v={ver('assets/vlab-logic.js')}", f"/assets/mlab.js?v={ver('assets/mlab.js')}", f"/assets/clab.js?v={ver('assets/clab.js')}", f"/assets/dlab.js?v={ver('assets/dlab.js')}", f"/assets/flab.js?v={ver('assets/flab.js')}", f"/assets/nlab.js?v={ver('assets/nlab.js')}", f"/assets/xlab-core.js?v={ver('assets/xlab-core.js')}", f"/assets/xlab-report.js?v={ver('assets/xlab-report.js')}", f"/assets/schem.js?v={ver('assets/schem.js')}"] + [f"/assets/{x[1]}.js?v={ver('assets/' + x[1] + '.js')}" for x in XLABS if x[1]] + [
+    pages = ["/", "/privacy/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/tasks.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
+    assets = [f"/assets/review.js?v={ver('assets/review.js')}", f"/assets/credit.js?v={ver('assets/credit.js')}", f"/assets/sub.css?v={ver('assets/sub.css')}", f"/assets/account.js?v={ver('assets/account.js')}", f"/assets/bell.js?v={ver('assets/bell.js')}", f"/assets/link.js?v={ver('assets/link.js')}", f"/assets/db.js?v={ver('assets/db.js')}", f"/assets/helper.js?v={ver('assets/helper.js')}", f"/assets/alerts.js?v={ver('assets/alerts.js')}", f"/assets/app.js?v={ver('assets/app.js')}", "/assets/app.js", f"/assets/sitenav.js?v={ver('assets/sitenav.js')}", f"/assets/challenges.js?v={ver('assets/challenges.js')}", "/assets/challenges.json", f"/assets/writing-academic.js?v={ver('assets/writing-academic.js')}", f"/assets/writing-guide.js?v={ver('assets/writing-guide.js')}", f"/assets/vlab-engine.js?v={ver('assets/vlab-engine.js')}", f"/assets/vlab-logic.js?v={ver('assets/vlab-logic.js')}", f"/assets/mlab.js?v={ver('assets/mlab.js')}", f"/assets/clab.js?v={ver('assets/clab.js')}", f"/assets/dlab.js?v={ver('assets/dlab.js')}", f"/assets/flab.js?v={ver('assets/flab.js')}", f"/assets/nlab.js?v={ver('assets/nlab.js')}", f"/assets/xlab-core.js?v={ver('assets/xlab-core.js')}", f"/assets/xlab-report.js?v={ver('assets/xlab-report.js')}", f"/assets/schem.js?v={ver('assets/schem.js')}"] + [f"/assets/{x[1]}.js?v={ver('assets/' + x[1] + '.js')}" for x in XLABS if x[1]] + [
               f"/assets/search-index.json?v={ver('assets/search-index.json')}", "/manifest.webmanifest",
               "/icons/favicon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/qr-android.svg", "/icons/qr-ios.svg", FONT_CSS] + FB_SDK
     # the library's PDF engine (the books themselves are saved one by one, by the reader's choice: assets/library-store.js)
@@ -1111,7 +1136,7 @@ def write_sw(teach):
     imgs += [u for u in ("/icons/favicon-48.png",) if (ROOT / u.lstrip("/")).exists()]
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
-    assets += ["/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")
@@ -1239,6 +1264,7 @@ def main():
     (ROOT / "writing").mkdir(exist_ok=True); (ROOT / "writing" / "index.html").write_text(writing_page(), encoding="utf-8")
     (ROOT / "timetable").mkdir(exist_ok=True); (ROOT / "timetable" / "index.html").write_text(timetable_page(), encoding="utf-8")
     (ROOT / "credit").mkdir(exist_ok=True); (ROOT / "credit" / "index.html").write_text(credit_page(), encoding="utf-8")
+    (ROOT / "privacy").mkdir(exist_ok=True); (ROOT / "privacy" / "index.html").write_text(privacy_page(), encoding="utf-8")
     (ROOT / "teachers").mkdir(exist_ok=True); (ROOT / "teachers" / "index.html").write_text(teachers_page(), encoding="utf-8")
     (ROOT / "team").mkdir(exist_ok=True); (ROOT / "team" / "index.html").write_text(team_page(), encoding="utf-8")
     # Course list on the home page points at the lab pages.
@@ -1254,7 +1280,7 @@ def main():
     if (ROOT / "hub" / "index.html").exists():
         urls += [("hub/", "0.9", "weekly")] + [("hub/" + q.name + "/", "0.8", "weekly") for q in sorted((ROOT / "hub").iterdir()) if q.is_dir() and (q / "index.html").exists()]
     if (ROOT / "sim" / "advanced.html").exists(): urls.append(("sim/advanced.html", "0.7", "monthly"))
-    urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
+    urls.append(("privacy/", "0.3", "yearly")); urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
     if (ROOT / "projects" / "index.html").exists(): urls.append(("projects/", "0.8", "weekly"))   # the project bank
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"  <url><loc>{SITE}/{u}</loc><lastmod>{TODAY}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n" for u, p, f in urls) + "</urlset>\n"
