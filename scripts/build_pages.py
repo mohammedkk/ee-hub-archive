@@ -566,7 +566,10 @@ def login_page():
 def account_page(teach):
     labs = [{"id": t["id"], "ar": t["ar"], "en": t["en"], "n": len(t["x"])} for t in teach]
     body = f"""<div id="acct-root">
+<div id="a-wait" hidden><h1>{bi('صفحتي', 'My page')}</h1><p>⏳ {bi('جارٍ فتح حسابك…', 'Opening your account…')}</p></div>
 <div id="a-out"><h1>{bi('صفحتي', 'My page')}</h1><p>{bi('سجّل دخولك لترى تقدّمك وملاحظاتك.', 'Sign in to see your progress and notes.')}</p><a class="tbtn" href="/login.html?next=/account.html">{bi('دخول / اشتراك', 'Sign in / Join')}</a></div>
+<script>/* someone signed in on this device: show «opening your account» instead of the sign-in prompt until Firebase answers (assets/account.js) */
+(()=>{{try{{if(Object.keys(localStorage).some(k=>k.indexOf("firebase:authUser:")===0)){{const o=document.getElementById("a-out"),w=document.getElementById("a-wait");o.hidden=true;w.hidden=false;setTimeout(()=>{{if(!w.hidden){{w.hidden=true;if(document.getElementById("a-in").hidden)o.hidden=false;}}}},9000);}}}}catch(e){{}}}})();</script>
 <div id="a-in" hidden>
 <div class="card ahead own-only"><div class="aav" id="a-av"></div><div class="ahm"><div class="anm"><h1 id="a-name"></h1><span id="a-role"></span></div><p id="a-mail" dir="ltr"></p><div id="a-ver" style="display:inline"></div> <a class="tbtn" id="a-edit" href="/account.html#edit" style="margin:6px 0">✏️ {bi('تعديل الملف', 'Edit profile')}</a> <button class="chip lg-btn" type="button" id="a-lkb" hidden></button><div id="a-rolenote"></div></div>
 <button class="tbtn ghost aout" type="button" id="a-signout">{bi('تسجيل الخروج', 'Sign out')}</button></div>

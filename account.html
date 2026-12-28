@@ -38,7 +38,10 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <main>
 <nav class="crumb" aria-label="breadcrumb"><a href="/"><span lang="ar">الرئيسية</span><span lang="en">Home</span></a> › <span lang="ar">صفحتي</span><span lang="en">My page</span></nav>
 <div id="acct-root">
+<div id="a-wait" hidden><h1><span lang="ar">صفحتي</span><span lang="en">My page</span></h1><p>⏳ <span lang="ar">جارٍ فتح حسابك…</span><span lang="en">Opening your account…</span></p></div>
 <div id="a-out"><h1><span lang="ar">صفحتي</span><span lang="en">My page</span></h1><p><span lang="ar">سجّل دخولك لترى تقدّمك وملاحظاتك.</span><span lang="en">Sign in to see your progress and notes.</span></p><a class="tbtn" href="/login.html?next=/account.html"><span lang="ar">دخول / اشتراك</span><span lang="en">Sign in / Join</span></a></div>
+<script>/* someone signed in on this device: show «opening your account» instead of the sign-in prompt until Firebase answers (assets/account.js) */
+(()=>{try{if(Object.keys(localStorage).some(k=>k.indexOf("firebase:authUser:")===0)){const o=document.getElementById("a-out"),w=document.getElementById("a-wait");o.hidden=true;w.hidden=false;setTimeout(()=>{if(!w.hidden){w.hidden=true;if(document.getElementById("a-in").hidden)o.hidden=false;}},9000);}}catch(e){}})();</script>
 <div id="a-in" hidden>
 <div class="card ahead own-only"><div class="aav" id="a-av"></div><div class="ahm"><div class="anm"><h1 id="a-name"></h1><span id="a-role"></span></div><p id="a-mail" dir="ltr"></p><div id="a-ver" style="display:inline"></div> <a class="tbtn" id="a-edit" href="/account.html#edit" style="margin:6px 0">✏️ <span lang="ar">تعديل الملف</span><span lang="en">Edit profile</span></a> <button class="chip lg-btn" type="button" id="a-lkb" hidden></button><div id="a-rolenote"></div></div>
 <button class="tbtn ghost aout" type="button" id="a-signout"><span lang="ar">تسجيل الخروج</span><span lang="en">Sign out</span></button></div>
@@ -65,7 +68,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script defer src="/exam/profile.js?v=b1064d4c"></script>
 </main>
 <footer><span lang="ar">بوابة الهندسة الكهربائية · إعداد م. محمد حمزة خضر، قسم الهندسة الكهربائية، جامعة واسط</span><span lang="en">Electrical Engineering Hub · by Mohammed Hamzah Khudhur, Department of Electrical Engineering, University of Wasit</span></footer>
-<script src="/assets/app.js?v=4131d288"></script>
+<script src="/assets/app.js?v=253bc083"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');
 const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
@@ -76,6 +79,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=cb1841e9"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=e40df71d"></script>
+<script src="/assets/account.js?v=8b03d6f2"></script>
 </body>
 </html>

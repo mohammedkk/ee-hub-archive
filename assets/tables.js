@@ -33,7 +33,9 @@ const key = (t, H) => location.pathname + "|" + ((t.closest("[id]") || {}).id ||
 function columns(t, H, R) { const out = []; H.forEach((h, i) => { if (!h || h === "#") return; const T = R.map(r => text(r.cells[i])), F = T.filter(x => x && !/^[—-]$/.test(x)); if (!F.length) return; const M = F.map(moment), okM = M.filter(v => v !== null && v !== undefined).length;
     if (okM >= F.length * .7) return out.push({i, h, k: "date", v: T.map(x => moment(x) || 0)});
     const Q = F.map(qty), okQ = Q.filter(v => v !== null && v !== undefined).length, U = [...new Set(F.map(first))]; if (okQ >= F.length * .8 && U.length > 4) { const tm = F.some(timed), V = T.map(x => { const q = qty(x); return q == null ? NaN : q; }), g = ranges(V.filter(v => !isNaN(v)), tm); if (g.length) return out.push({i, h, k: "num", v: V, g, none: V.some(isNaN)}); }
-    if (U.length >= 2 && U.length <= 20 && U.length <= Math.max(2, R.length * .6) && U.every(u => u.length <= 60)) return out.push({i, h, k: "set", v: T.map(x => first(x) || "—"), g: U.concat(F.length < T.length ? ["—"] : [])});
+    if (U.length >= 2 && U.length <= 20 && U.length <= Math.max(2, R.length * .6) && U.every(u => u.length <= 60)) return out.push({i, h, k: "set", v: T.map(x => first(x) || "—"), g: U.concat(F.length < T.length ? ["—"] : []),
+      // a short column of numbers (few rows): it still sorts as numbers, «highest first / lowest first»
+      q: okQ === F.length ? T.map(x => qty(x) || 0) : null});
     out.push({i, h, k: "text", v: T, q: okQ >= F.length * .8 ? T.map(x => qty(x) || 0) : null}); }); return out; }
 const hit = (c, n, v) => !v || (c.k === "date" ? inPer(c.v[n], v) : c.k === "num" ? (v === "x" ? isNaN(c.v[n]) : c.v[n] >= c.g[+v][0] && c.v[n] < c.g[+v][1]) : c.v[n] === v);
 function choices(c, V) { const n = v => c.v.filter((_, i) => hit(c, i, v)).length, o = (v, l) => { const k = n(v); return k || V === v ? `<option value="${esc(v)}"${V === v ? " selected" : ""}>${esc(l)} (${k})</option>` : ""; };
