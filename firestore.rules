@@ -521,7 +521,8 @@ service cloud.firestore {
       function mine() { return verified() && request.auth.token.email != null && request.auth.token.email.lower() == em; }
       function code() { return /databases/$(database)/documents/vouchers/$(request.resource.data.code); }
       function topUp(bought, used) {
-        return request.resource.data.keys().hasOnly(['bought', 'used', 'code', 'by', 'topAt', 'at', 'sims'])
+        return request.resource.data.keys().hasOnly(['bought', 'used', 'code', 'by', 'topAt', 'at', 'sims', 'per'])
+          && request.resource.data.get('per', {}) == (resource == null ? {} : resource.data.get('per', {}))
           && request.resource.data.get('sims', []) == (resource == null ? [] : resource.data.get('sims', []))
           && request.resource.data.code is string && request.resource.data.code.size() >= 10
           && exists(code()) && get(code()).data.usedBy == null && get(code()).data.units is int
@@ -530,7 +531,8 @@ service cloud.firestore {
           && request.resource.data.by == 'code' && request.resource.data.topAt == request.time && request.resource.data.at == request.time;
       }
       function spend() {
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'at'])
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'at', 'per'])
+          && request.resource.data.get('per', {}) is map && request.resource.data.get('per', {}).size() <= 60
           && request.resource.data.used is int && request.resource.data.used > resource.data.used
           && request.resource.data.used <= resource.data.bought && request.resource.data.at == request.time;
       }
@@ -538,6 +540,24 @@ service cloud.firestore {
       allow create: if admin() || (mine() && topUp(0, 0));
       allow update: if admin() || (mine() && (spend() || topUp(resource.data.bought, resource.data.used)));
       allow delete: if admin();
+    }
+
+    // The credit register: one entry for every payment, approval, refusal and correction. Entries are only ever added: nobody, the
+    // developer included, changes or deletes one. The developer writes them; a person writes only the entry of the activation code
+    // they are using in that same write (its id is the code, so it exists once).
+    match /creditLog/{id} {
+      function own(em) { return verified() && request.auth.token.email != null && request.auth.token.email.lower() == em; }
+      function code() { return /databases/$(database)/documents/vouchers/$(id); }
+      allow read: if admin() || own(resource.data.email);
+      allow create: if (admin() && request.resource.data.email is string && request.resource.data.at == request.time)
+        || (own(request.resource.data.email)
+          && request.resource.data.keys().hasOnly(['email', 'name', 'kind', 'usd', 'units', 'left', 'at'])
+          && request.resource.data.kind == 'code' && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80 && request.resource.data.left is int
+          && exists(code()) && get(code()).data.usedBy == null && request.resource.data.units == get(code()).data.units
+          && request.resource.data.usd == get(code()).data.get('usd', 0)
+          && getAfter(code()).data.usedBy == request.resource.data.email && getAfter(code()).data.usedAt == request.time);
+      allow update, delete: if false;
     }
 
     // Accounts the owner has banned: they can no longer write anything.

@@ -782,7 +782,11 @@ service cloud.firestore {
         match /prep/{uid} {
           allow read: if mineCl() || (verified() && request.auth.uid == uid);
           allow create, update: if verified() && request.auth.uid == uid && classMember(cid, uid) && lec().status in ['plan', 'open']
-            && request.resource.data.keys().hasOnly(['uid', 'email', 'done', 'at'])
+            && request.resource.data.keys().hasOnly(['uid', 'email', 'done', 'quiz', 'at'])
+            // the first answers to the three questions stay: entries are added, never changed or taken away
+            && request.resource.data.get('quiz', {}) is map && request.resource.data.get('quiz', {}).size() <= 20
+            && (resource == null || (request.resource.data.get('quiz', {}).diff(resource.data.get('quiz', {})).changedKeys().size() == 0
+              && request.resource.data.get('quiz', {}).diff(resource.data.get('quiz', {})).removedKeys().size() == 0))
             && request.resource.data.uid == uid && request.resource.data.email == email() && request.resource.data.at == request.time
             && request.resource.data.done is map && request.resource.data.done.size() >= 1 && request.resource.data.done.size() <= 20;
           allow delete: if mineCl();
