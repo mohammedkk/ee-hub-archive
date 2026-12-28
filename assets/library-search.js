@@ -26,7 +26,23 @@ const words=t=>t.normalize("NFKC").match(/[A-Za-z][A-Za-z0-9]*|[\u0621-\u0652]+/
 function translate(q){const w=q.trim().split(/\s+/),o=[];let hit=false;for(let i=0;i<w.length;){let n=0;for(let k=Math.min(5,w.length-i);k>0;k--){const e=DICT.get(bare(w.slice(i,i+k).join(" ")));if(e){o.push(e);n=k;hit=true;break}}if(!n){o.push(w[i]);n=1}i+=n}return hit?o.join(" "):""}
 function decode(s){const m=new Map();let n=0,sh=0,p=-1;for(const c of s){const x=NUM.get(c);n|=(x&31)<<sh;if(x&32){sh+=5;continue}p+=n>>1;m.set(p,n&1);n=0;sh=0}return m}
 const mem=new Map();
-async function get(f){if(mem.has(f))return mem.get(f);const u=R+f+".json?v="+V;let r=null;const C="caches"in window?await caches.open("eelib-index").catch(()=>null):null;
+// ---- the whole index in one file, kept on the device by the person's choice, so that every word works with no internet
+const C1="eelib-index",P=u=>u+"?v="+V,PACK=P(R+"all.json"),META=P(R+"meta.json"),SIZE=+box.dataset.all||0;let pack=null,saving=false,offText="";
+const keepFlag=v=>{try{if(v===undefined)return localStorage.getItem("eelib-index")==="1";v?localStorage.setItem("eelib-index","1"):localStorage.removeItem("eelib-index")}catch(_){return false}};
+async function packed(){if(!("caches"in window))return null;try{const c=await caches.open(C1);return await c.match(META)?await c.match(PACK)||null:null}catch(_){return null}}
+async function saveIndex(){if(saving||!("caches"in window)||await packed())return;saving=true;offText="";offView();
+  try{const c=await caches.open(C1);for(const u of [META,PACK]){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw Error("index "+r.status);const t=await r.text();JSON.parse(t);await c.put(u,new Response(t,{headers:{"content-type":"application/json"}}))}
+    for(const k of await c.keys())if(!k.url.endsWith("?v="+V))await c.delete(k);keepFlag(true)}
+  catch(e){offText=e?.name==="QuotaExceededError"?L("مساحة الجهاز لا تكفي.","Not enough space on this device."):L("لم يكتمل التنزيل. أعد المحاولة مع الإنترنت.","The download did not finish. Try again with the internet on.")}
+  saving=false;await offView()}
+async function dropIndex(){try{const c=await caches.open(C1);await c.delete(PACK)}catch(_){}pack=null;keepFlag(false);offText="";await offView()}
+async function offView(){const b=$("lx-off"),m=$("lx-offm"),has=!!await packed(),mb="\u2066"+Math.max(1,Math.round(SIZE/1048576))+" MB\u2069";b.hidden=!("caches"in window);b.disabled=saving;b.dataset.has=has?"1":"";
+  b.textContent=saving?L("جارٍ التنزيل…","Downloading…"):has?L("🗑 احذف فهرس البحث من الجهاز","🗑 Remove the search index from this device"):L("📥 نزّل فهرس البحث للعمل بلا إنترنت (","📥 Download the search index for offline use (")+mb+")";
+  m.textContent=offText||(has?L("✅ البحث في جميع الكتب يعمل على هذا الجهاز بلا إنترنت.","✅ Searching all the books works on this device with no internet."):"")}
+window.LIBINDEX={save:saveIndex};
+async function get(f){if(mem.has(f))return mem.get(f);
+  if(f!=="meta"){if(!pack){const r=await packed();if(r)pack=await r.json()}if(pack&&Object.hasOwn(pack,f)){mem.set(f,pack[f]);return pack[f]}}
+  const u=R+f+".json?v="+V;let r=null;const C="caches"in window?await caches.open("eelib-index").catch(()=>null):null;
   if(C)r=await C.match(u);
   if(!r){r=await fetch(u);if(!r.ok)throw Error("index "+r.status);if(C){const c=r.clone();C.put(u,c).then(async()=>{for(const k of await C.keys())if(!k.url.endsWith("?v="+V))C.delete(k)}).catch(()=>{})}}
   const j=await r.json();mem.set(f,j);return j}
@@ -72,8 +88,11 @@ function draw(){
 }
 async function go(){const q=$("lx-q").value.trim(),r=++run,m=$("lx-m");if(!q){last=null;m.textContent="";$("lx-r").replaceChildren();return}
   m.textContent=L("جارٍ البحث في جميع الكتب…","Searching all the books…");
-  try{const x=await find(q);if(r!==run)return;last=x;draw()}catch(e){if(r!==run)return;last=null;$("lx-r").replaceChildren();m.textContent=navigator.onLine?L("تعذّر البحث الآن. أعد المحاولة.","The search failed. Try again."):L("البحث في جميع الكتب يحتاج إلى الإنترنت لكلمة جديدة. البحث داخل كتاب محفوظ يعمل بلا إنترنت.","A new word needs the internet. Searching inside a saved book works offline.")}}
+  try{const x=await find(q);if(r!==run)return;last=x;draw()}catch(e){if(r!==run)return;last=null;$("lx-r").replaceChildren();m.textContent=navigator.onLine?L("تعذّر البحث الآن. أعد المحاولة.","The search failed. Try again."):L("لا يوجد إنترنت، وفهرس البحث غير محفوظ على هذا الجهاز. نزّله مرة واحدة مع الإنترنت، فيعمل البحث بعدها بلا إنترنت.","No internet, and the search index is not on this device. Download it once and searching then works offline.")}}
 $("lx-f").onsubmit=e=>{e.preventDefault();go()};$("lx-q").addEventListener("search",()=>{if(!$("lx-q").value)go()});addEventListener("lb-filter",draw);
 $("lx-d").append(...TERMS.map(([a,e])=>{const o=document.createElement("option");o.value=a[0];o.label=e;return o}),...[...new Set(TERMS.map(t=>t[1]))].map(e=>{const o=document.createElement("option");o.value=e;return o}));
-const s=document.createElement("style");s.textContent=".lx-p{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.lx-p button,.lx-w{font-size:14px;min-height:36px;padding:4px 11px;text-align:start;max-width:100%;white-space:normal;line-height:1.5}.lx-p span{unicode-bidi:isolate}.lx-n{min-width:46px;text-align:center!important}#lx-r:not(:empty){margin-top:12px}";document.head.append(s);
+$("lx-off").onclick=()=>$("lx-off").dataset.has?dropIndex():saveIndex();offView();new MutationObserver(offView).observe(document.documentElement,{attributes:true,attributeFilter:["data-lang"]});
+// a newer index replaces the kept one by itself, but not over a phone's mobile data
+setTimeout(async()=>{const n=navigator.connection;if(keepFlag()&&navigator.onLine&&!n?.saveData&&n?.type!=="cellular"&&!await packed())saveIndex()},6000);
+const s=document.createElement("style");s.textContent=".lx-p{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.lx-p button,.lx-w{font-size:14px;min-height:36px;padding:4px 11px;text-align:start;max-width:100%;white-space:normal;line-height:1.5}.lx-p span{unicode-bidi:isolate}.lx-p strong{white-space:nowrap}.lx-n{min-width:46px;text-align:center!important}#lx-r:not(:empty){margin-top:12px}";document.head.append(s);
 })();

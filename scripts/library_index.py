@@ -4,7 +4,8 @@
   python3 scripts/library_index.py <folder of the mohammedkk/books clone>      (needs: pip install pymupdf)
 
 Run it after books are added, replaced or removed. It writes <folder>/search/: meta.json (books, their pages and
-chapters) and one JSON file for each two first letters. Commit them in mohammedkk/books. No book text is stored,
+chapters) one JSON file for each two first letters, and all.json with all of
+them together for use with no internet. Commit them in mohammedkk/books. No book text is stored,
 only which words are on which page.
 Posting string: base-64 variable-length numbers (5 bits each, 6th = more), page gaps * 2 + (1 when the word is on the page 3+ times).
 """
@@ -76,11 +77,13 @@ def main(folder):
     h = hashlib.sha256()
     for k, v in sorted(shards.items()):
         s = json.dumps(dict(sorted(v.items())), ensure_ascii=False, separators=(",", ":")); h.update(s.encode()); (out / (k + ".json")).write_text(s, encoding="utf-8")
+    # everything in one file, for searching with no internet
+    (out / "all.json").write_text(json.dumps({k: json.loads((out / (k + ".json")).read_text(encoding="utf-8")) for k in sorted(shards)}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     s = json.dumps({"books": meta, "shards": sorted(shards)}, ensure_ascii=False, separators=(",", ":")); h.update(s.encode())
     (out / "meta.json").write_text(s, encoding="utf-8")
     print(len(meta), "books,", base, "pages,", sum(map(len, shards.values())), "words,", len(shards), "files,", sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB, version", h.hexdigest()[:10])
     print("common words left out:", sorted(w for w, p in post.items() if len(p) > MAXDF))
-    (Path(__file__).resolve().parent / "library_index.json").write_text(json.dumps({"v": h.hexdigest()[:10], "pages": {m[0]: m[2] for m in meta}}) + "\n", encoding="utf-8")
+    (Path(__file__).resolve().parent / "library_index.json").write_text(json.dumps({"v": h.hexdigest()[:10], "all": (out / "all.json").stat().st_size, "pages": {m[0]: m[2] for m in meta}}) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

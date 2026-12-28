@@ -19,3 +19,8 @@ test('the index covers exactly the hosted books',()=>{
   assert.deepEqual(Object.keys(i.pages).sort(),Object.keys(h).sort(),'run scripts/library_index.py after changing the books');
   assert.ok(read('library.html').includes('data-v="'+i.v+'"'));
 });
+test('the offline index is offered with its real size, and typed page texts carry the mark the notebook asks for',()=>{
+  const i=JSON.parse(read('scripts/library_index.json')),r=read('assets/library-reader.js');
+  assert.ok(i.all>1e6);assert.ok(read('library.html').includes('data-all="'+i.all+'"'));
+  assert.ok(r.includes('mark:"text"')&&r.includes('where("mark","==","text")'));
+});
