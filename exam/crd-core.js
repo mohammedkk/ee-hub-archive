@@ -1,5 +1,5 @@
 /* The department coordinator (المقرر / المنسق): what the pages share. window.CRD
-   - four levels, what each one opens, and what the next one needs (the security rules enforce the permissions themselves);
+   - the coordinator's permissions, in one list (the security rules enforce them);
    - the department's key (did), its default lecture days and times, the students' statuses and the kinds of request;
    - the seating plan: students of different sections side by side.
    Data (exam project): coordinators/{email}, coordDir/{email}, crdProps/{email} and depts/{did}/… (firestore.exam.rules).
@@ -7,47 +7,36 @@
 (() => {
 "use strict";
 const C = window.CRD = {};
+// one post with every permission: no levels (the developer's decision, 28 Dec 2026)
 C.LEVELS = [
-  {n: 1, ar: "مقرر جديد", en: "New coordinator", icon: "◽", color: "#64748b", perks: [
+  {n: 1, ar: "مقرر القسم", en: "Department coordinator", icon: "🗂️", color: "#9a5b00", perks: [
     ["استقبال الطلبة الجدد وتوثيقهم وتسجيلهم في القوائم الرسمية", "Receive, verify and register new students on the official lists"],
     ["البحث في جميع طلبة القسم أو مرحلة أو شعبة، ومقارنة القوائم الرسمية بالحسابات المسجّلة", "Search the whole department, a year or a section, and compare the official lists with the registered accounts"],
     ["إنشاء حساب للطالب، وفتح صفحته وتعديل بيانات حسابه واسمه في القائمة الرسمية (دون كلمة السر والمحادثات والدرجات)", "Make a student's account, open their page and edit the account's details and the official name (never the password, chats or marks)"],
     ["إرسال القائمة الرسمية للشعبة إلى أساتذة المرحلة، ودعوة طلبتها إلى الشُّعب", "Send a section's official list to that year's teachers and invite its students"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
-    ["منح الإجازات الزمنية (ضمن يوم واحد)", "Grant hourly leave (within one day)"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
     ["كشف غيابات الطلبة في كل المقررات من سجلات الأساتذة", "See every student's absences, from the teachers' registers"],
     ["تدقيق استمارات أجور محاضرات الدراسة المسائية وإحالتها إلى رئيس القسم", "Check the evening lecture pay forms and pass them to the head"],
     ["إدارة القاعات وسعتها وأوقات المحاضرات", "Manage halls, their capacity and lecture times"],
+    ["منح الإجازات الزمنية والمرضية والحالات الطارئة حتى 30 يوماً", "Grant hourly, sick and emergency leave up to 30 days"],
     ["تسجيل محاضر اجتماعات القسم وطباعة التقرير الدوري", "Keep the minutes and print the periodic report"],
     ["تكليف وكيل ينوب عنه حتى 31 يوماً", "Name a deputy for up to 31 days"],
-    ["ترشيح أستاذ جديد (يعتمده المطور)", "Propose a new teacher (the developer approves)"]]},
-  {n: 2, ar: "مقرر نشِط", en: "Active coordinator", icon: "🌱", color: "#16a34a", perks: [
     ["إعداد الجداول الامتحانية وتوقيتاتها وتوزيع المراقبين", "Build exam timetables and assign invigilators"],
     ["توزيع مقاعد الطلبة على القاعات الامتحانية، مع باركود لكل مقعد", "Seat students in the exam halls, with a code for each seat"],
     ["متابعة حضور الطلبة في القاعات الامتحانية", "Follow attendance in the exam halls"],
     ["نقل الطالب من شعبة إلى شعبة، ورفعه من القوائم", "Move a student between sections, or take them off the lists"],
-    ["منح الإجازات المرضية والحالات الطارئة حتى 3 أيام", "Grant sick and emergency leave up to 3 days"]]},
-  {n: 3, ar: "مقرر متقدّم", en: "Advanced coordinator", icon: "⚡", color: "#2563eb", perks: [
     ["نقل الطالب بين الدراسة الصباحية والمسائية", "Move a student between morning and evening study"],
     ["إضافة أساتذة القسم مباشرة", "Add the department's teachers directly"],
     ["استلام درجات الأساتذة النهائية وإعداد كشوف النتائج", "Collect the teachers' final marks and prepare the result sheets"],
     ["الرد على اعتراضات الطلبة على الدرجات", "Answer students' objections to marks"],
-    ["منح الإجازات حتى 14 يوماً", "Grant leave up to 14 days"]]},
-  {n: 4, ar: "مقرر مميّز", en: "Distinguished coordinator", icon: "👑", color: "#c58a00", perks: [
     ["إعلان النتائج وإرسالها إلى الطلبة", "Release the results to the students"],
     ["ترحيل الناجحين إلى المرحلة التالية", "Promote passing students to the next year"],
-    ["منح الإجازات حتى 30 يوماً", "Grant leave up to 30 days"],
     ["حذف قوائم الشُّعب والكشوف القديمة", "Delete old section lists and result sheets"]]}];
+// days of leave by S.lv: 4 = the coordinator, 1 = the deputy (within one day)
 C.LEAVE_DAYS = [0, 0, 3, 14, 30];
-// what the next level needs, measured from the coordinator's own work: s = stats (C.stats)
-C.NEED = {
-  2: [["days", 30, "يوماً في المهمة", "days in the post"], ["students", 40, "طالباً مسجّلاً في القوائم", "students on the lists"], ["tt", 2, "جدولان أسبوعيان منشوران", "weekly timetables published"], ["cases", 5, "طلبات طلبة مُجابة", "student requests answered"]],
-  3: [["days", 90, "يوماً في المهمة", "days in the post"], ["exams", 1, "جدول امتحاني منشور", "exam timetable published"], ["seats", 1, "توزيع مقاعد مكتمل", "seating plan made"], ["cases", 25, "طلباً مُجاباً", "student requests answered"]],
-  4: [["days", 180, "يوماً في المهمة", "days in the post"], ["exams", 3, "جداول امتحانية منشورة", "exam timetables published"], ["results", 2, "كشفا نتائج مُعدّان", "result sheets prepared"], ["cases", 60, "طلباً مُجاباً", "student requests answered"]]};
-C.level = n => C.LEVELS[Math.min(4, Math.max(1, +n || 1)) - 1];
+C.level = () => C.LEVELS[0];
 C.badge = n => { const l = C.level(n); return `<span class="rbadge" title="${l.ar}" style="display:inline-block;padding:1px 9px;border-radius:999px;font-size:.8em;font-weight:700;color:#fff;background:${l.color};white-space:nowrap">${l.icon} <span lang="ar">${l.ar}</span><span lang="en">${l.en}</span></span>`; };
-C.next = (n, s) => (C.NEED[n + 1] || []).map(([k, want, ar, en]) => ({k, want, have: s[k] || 0, ok: (s[k] || 0) >= want, ar, en}));
 
 // one key per department: "جامعة واسط" + "قسم الهندسة الكهربائية" and small spelling differences give the same key
 const norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();

@@ -38,12 +38,13 @@ service cloud.firestore {
           (d.bank in tbanks() || get(/databases/$(database)/documents/examBanks/$(d.bank)).data.ownerEmail == email())));
     }
 
-    // The department coordinator (المقرر / المنسق): coordinators/{email} = {did, univ, college, dept, level 1-4}, written by the
+    // The department coordinator (المقرر / المنسق): coordinators/{email} = {did, univ, college, dept, …}, written by the
     // developer alone. A coordinator also holds a teachers/{email} record, so every teacher permission above applies; what
-    // follows adds the administrative side, for their own department (did) only, and more of it with each level.
+    // follows adds the administrative side, for their own department (did) only. Every coordinator has the same permissions, all of them (the developer's decision, 28 Dec 2026):
+    // there are no levels. Where crdAt(did, n) asks for more than 1, the deputy is left out.
     function crd() { return verified() && exists(/databases/$(database)/documents/coordinators/$(email())); }
     function crdDoc() { return get(/databases/$(database)/documents/coordinators/$(email())).data; }
-    // The coordinator's deputy (وكيل المقرر): deputies/{email} = {did, univ, dept, by, until}: level 1 only, until the date set, and only
+    // The coordinator's deputy (وكيل المقرر): deputies/{email} = {did, univ, dept, by, until}: the everyday work only, until the date set, and only
     // while the coordinator who named them still holds the post.
     function depDoc() { return get(/databases/$(database)/documents/deputies/$(email())).data; }
     function dep() { return verified() && exists(/databases/$(database)/documents/deputies/$(email())) && depDoc().until > request.time
@@ -51,9 +52,9 @@ service cloud.firestore {
     // The head of the department (رئيس القسم): heads/{email} = {did, …}, named by the developer: reads the reports; signs the evening pay forms, changes nothing else.
     function headOf(did) { return verified() && exists(/databases/$(database)/documents/heads/$(email())) && get(/databases/$(database)/documents/heads/$(email())).data.did == did; }
     // The exam committee (اللجنة الامتحانية): examCom/{email} = {did, …}, named by the developer. Its members receive the coursework marks
-    // (السعي) of their department: nobody else reads them but the teacher who sent each sheet and the coordinator from level 3.
+    // (السعي) of their department: nobody else reads them but the teacher who sent each sheet and the coordinator.
     function comOf(did) { return owner() || (verified() && exists(/databases/$(database)/documents/examCom/$(email())) && get(/databases/$(database)/documents/examCom/$(email())).data.did == did); }
-    function crdAt(did, n) { return owner() || (crd() && crdDoc().did == did && crdDoc().level >= n) || (n <= 1 && dep() && depDoc().did == did); }
+    function crdAt(did, n) { return owner() || (crd() && crdDoc().did == did) || (n <= 1 && dep() && depDoc().did == did); }
     function sees(did) { return crdAt(did, 1) || headOf(did); }
     // the person asking is of the coordinator's own university and department
     function crdFor(d) { return (crd() && d.univ == crdDoc().univ && d.dept == crdDoc().dept) || (dep() && d.univ == depDoc().univ && d.dept == depDoc().dept); }
@@ -72,10 +73,7 @@ service cloud.firestore {
     match /coordinators/{em} {
       allow read: if owner() || (verified() && email() == em);
       allow create, delete: if owner();
-      // the coordinator only asks for the next level; the developer grants it
-      allow update: if owner() || (verified() && email() == em
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ask', 'askAt'])
-        && request.resource.data.ask == resource.data.level + 1 && request.resource.data.ask <= 4 && request.resource.data.askAt == request.time);
+      allow update: if owner();
     }
     // Public card of each coordinator (name, title, department, level), so students and teachers know whom to turn to.
     match /coordDir/{em} {
@@ -102,7 +100,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/teachers/$(em)) && !exists(/databases/$(database)/documents/coordinators/$(em)));
       allow delete: if owner() || (crd() && resource.data.did == crdDoc().did);
     }
-    // Levels 1 and 2 propose a teacher; the developer decides. (Level 3 adds one directly: see teachers/{em}.)
+    // The deputy proposes a teacher; the developer decides. (The coordinator adds one directly: see teachers/{em}.)
     match /crdProps/{em} {
       allow read: if owner() || (crd() && resource.data.by == email());
       allow create: if crd() && request.resource.data.by == email() && request.resource.data.status == 'pending'
@@ -138,8 +136,7 @@ service cloud.firestore {
       allow delete: if owner();
 
       // Official student lists, one document per section: st = {student key: {n: name, e: email, no, s: status, w: warnings}}.
-      // Level 1 adds and corrects. Taking a student off a list needs a transfer record in the same write (level 2 between
-      // sections, level 3 between morning and evening); level 4 may also promote a whole section to the next year.
+      // The coordinator and the deputy add and correct. Taking a student off a list needs the coordinator, who may also promote a whole section to the next year.
       match /rolls/{rid} {
         function same() { return request.resource.data.stage == resource.data.stage && request.resource.data.section == resource.data.section
           && request.resource.data.shift == resource.data.shift; }
@@ -228,7 +225,7 @@ service cloud.firestore {
             && touched().hasOnly(['st', 'why', 'hBy', 'hN', 'hAt']) && request.resource.data.hBy == email() && request.resource.data.hAt == request.time);
         allow delete: if boss() && resource.data.te == '' && resource.data.st != 'done';
       }
-      // Exam timetables with halls and invigilators (level 2), read by students and teachers once published.
+      // Exam timetables with halls and invigilators, read by students and teachers once published.
       match /exams/{xid} {
         allow read: if sees(did) || (person() && resource.data.pub == true);
         allow create, update: if crdAt(did, 2)
@@ -255,7 +252,7 @@ service cloud.firestore {
             && request.resource.data.by == email() && request.resource.data.at == request.time;
         }
       }
-      // Marks and results of a section for a year: prepared from level 3.
+      // Marks and results of a section for a year: prepared by the coordinator.
       match /results/{id} {
         allow read: if crdAt(did, 3) || headOf(did);
         allow create, update: if crdAt(did, 3) && logged();
@@ -279,7 +276,7 @@ service cloud.firestore {
           && request.resource.data.rows is map && request.resource.data.rows.size() <= 300 && request.resource.data.at == request.time;
         allow delete: if staff() && ownsClass(cid);
       }
-      // What concerns one person alone: official section, exam seats, year result (level 4 releases it), warnings and notes.
+      // What concerns one person alone: official section, exam seats, year result (the coordinator releases it), warnings and notes.
       // A section's official list as sent to the teachers (to = their emails): names, the emails of those with an account (ems), and the
       // class sections whose students the coordinator invited (cls). Read by the coordinator and by the teachers named in it.
       match /sent/{rid} {
@@ -380,8 +377,8 @@ service cloud.firestore {
       allow read: if owner() || (verified() && email() == em);
       allow write: if owner();
       // University email proves mailbox access, not employment. Only the owner grants teacher privileges,
-      // or a coordinator of level 3 and above: a new teacher of their own department, with no question banks.
-      allow create: if crd() && crdDoc().level >= 3
+      // or a coordinator: a new teacher of their own department, with no question banks.
+      allow create: if crd()
         && request.resource.data.keys().hasOnly(['name', 'title', 'inst', 'college', 'dept', 'examSubj', 'banks', 'by', 'via', 'at'])
         && request.resource.data.banks is list && request.resource.data.banks.size() == 0
         && request.resource.data.by == email() && request.resource.data.via == 'crd' && request.resource.data.at == request.time
@@ -404,7 +401,7 @@ service cloud.firestore {
     match /teacherDir/{em} {
       allow read: if insider() || (verified() && email() == em);
       allow write: if owner();
-      allow create: if crd() && crdDoc().level >= 3 && !exists(/databases/$(database)/documents/teachers/$(em))
+      allow create: if crd() && !exists(/databases/$(database)/documents/teachers/$(em))
         && getAfter(/databases/$(database)/documents/teachers/$(em)).data.by == email()
         && request.resource.data.keys().hasOnly(['name', 'title', 'inst', 'college', 'dept', 'spec', 'examSubj'])
         && request.resource.data.name == getAfter(/databases/$(database)/documents/teachers/$(em)).data.name;
