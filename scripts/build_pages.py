@@ -523,7 +523,7 @@ def quiz_hub(teach):
         labs = [t for t in teach if t["s"] == st and t["id"] in QUIZ]
         if not labs: continue
         groups += f"<h2>{bi(*STAGE[st])}</h2><div class='sims'>" + "".join(
-            f'<a href="/labs/{t["id"]}.html#quiz-h"><b>{bi(t["ar"], t["en"])}</b><span>{bi(str(len(QUIZ[t["id"]])) + " أسئلة", str(len(QUIZ[t["id"]])) + " questions")}</span> <span class="chip qzb" data-qz="{t["id"]}" hidden></span></a>'
+            f'<a href="/labs/{t["id"]}.html#quiz-h"><b>{bi(t["ar"], t["en"])}</b><span>{bi(str(len(QUIZ[t["id"]])) + (" سؤالاً" if len(QUIZ[t["id"]]) > 10 else " أسئلة"), str(len(QUIZ[t["id"]])) + " questions")}</span> <span class="chip qzb" data-qz="{t["id"]}" hidden></span></a>'
             for t in labs) + "</div>"
     qd = json.dumps(pool, ensure_ascii=False).replace("</", "<\\/")
     body = f"""<h1>{bi('اختبر نفسك', 'Test yourself')}</h1>
