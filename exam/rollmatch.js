@@ -50,15 +50,33 @@ function inside(F, raw) {
 M.score = (name, acc) => { const F = M.words(name), A = M.words(acc.name), a = Math.max(lay(F, A), A.some(x => x.a) && A.some(x => !x.a) ? Math.max(lay(F, A.filter(x => x.a)), lay(F, A.filter(x => !x.a))) : 0, A.length === 1 && !A[0].a ? inside(F, acc.name) : 0), h = inside(F, acc.handle || ""), e = inside(F, acc.email || ""), t = Math.max(a, h, e); if (!t) return {s: 0};
   const by = a >= t - .02 ? "name" : e >= h ? "email" : "handle"; return {s: Math.min(1, t + (a > .5 && Math.max(e, h) > .5 && a < .9 ? .05 : 0)), by}; };
 /* people: [{id, n, e, stage, section, shift}] (e = already linked), accounts: [{uid, name, email, handle, stage, section, shift}]
-   → {id: {acc, s, by, k, alt}} k: "same" | "near" | "may". An account is offered to its best name only, and never one already linked.
+   → {id: {acc, s, by, k, alt}} k: "same" | "near" | "may" | "low". An account is offered to its best name only, and never one already linked.
    skip(person, account) = the coordinator said it is not this student. */
-M.MIN = .6;
+M.MIN = .6; M.LOW = .5;   // from .5 to .6 the likeness is partial: shown to the coordinator as such (k: "low"), never more
+const SEC = {a: "أ", b: "ب", c: "ج", d: "د"};
+// what an account says about its year, section or study, in the lists' own words; "" = not said
+const val = M.val = (a, k) => { const v = String(a[k] || "").replace(/[\u200e\u200f]/g, "").trim(); return k === "section" ? SEC[v.toLowerCase()] || (v === "بدون شعبة" ? "" : v) : k === "stage" ? (/ول[ىي]/.test(v) ? "الأولى" : /خريج/.test(v) ? "" : v) : /^(صباحي|مسائي)$/.test(v) ? v : ""; };
+// one account's own key: a person with no page yet has no uid, only an email
+const key = a => a.uid || String(a.email || "").toLowerCase();
 M.best = (people, accounts, skip) => {
-  const low = s => String(s || "").toLowerCase(), SEC = {a: "أ", b: "ب", c: "ج", d: "د"}, val = (a, k) => { const v = String(a[k] || "").replace(/[\u200e\u200f]/g, "").trim(); return k === "section" ? SEC[v.toLowerCase()] || (v === "بدون شعبة" ? "" : v) : k === "stage" ? (/ول[ىي]/.test(v) ? "الأولى" : /خريج/.test(v) ? "" : v) : /^(صباحي|مسائي)$/.test(v) ? v : ""; }, taken = new Set(people.map(p => low(p.e)).filter(Boolean)), free = accounts.filter(a => !taken.has(low(a.email))), all = [], out = {};
+  const low = s => String(s || "").toLowerCase(), taken = new Set(people.map(p => low(p.e)).filter(Boolean)), free = accounts.filter(a => !taken.has(low(a.email))), all = [], out = {};
   people.filter(p => !p.e).forEach(p => free.forEach(a => { if (skip && skip(p, a)) return; const r = M.score(p.n, a); if (r.s < .5) return; let s = r.s; const d = ["stage", "section", "shift"].filter(k => val(a, k)), eq = d.filter(k => val(a, k) === p[k]).length; if (d.length) s += eq === 3 ? .06 : eq === d.length ? .03 : val(a, "stage") && val(a, "stage") !== p.stage ? -.1 : -.04;
-    if (s >= M.MIN) all.push({p, a, s: Math.min(1, s), raw: r.s, by: r.by}); }));
+    if (s >= M.LOW) all.push({p, a, s: Math.min(1, s), raw: r.s, by: r.by}); }));
   all.sort((x, y) => y.s - x.s); const acc = {};
-  all.forEach(x => { if (acc[x.a.uid] !== undefined && acc[x.a.uid] > x.s + .001) return; if (out[x.p.id]) { if (out[x.p.id].alt.length < 2) out[x.p.id].alt.push(x.a); return; } acc[x.a.uid] = x.s; out[x.p.id] = {acc: x.a, s: x.s, by: x.by, k: x.by === "name" && x.raw >= .96 ? "same" : x.s >= .78 ? "near" : "may", alt: []}; });
+  all.forEach(x => { if (acc[key(x.a)] !== undefined && acc[key(x.a)] > x.s + .001) return; if (out[x.p.id]) { if (out[x.p.id].alt.length < 2) out[x.p.id].alt.push(x.a); return; } acc[key(x.a)] = x.s; out[x.p.id] = {acc: x.a, s: x.s, by: x.by, k: x.by === "name" && x.raw >= .96 ? "same" : x.s >= .78 ? "near" : x.s >= M.MIN ? "may" : "low", alt: []}; });
+  return out;
+};
+/* The official lists beside the registered accounts, one row to each student. best = M.best(…) of the same people; mine(account) = it belongs
+   to this department; scope = {} (everyone), {stage}, or {stage, section, shift}. A student whose list and account name different sections is
+   seen from both sections. k: "diff" linked, the details differ · "link" linked · "sug" a near account waits for a decision · "none" on the
+   list, no account · "gone" linked to an email with no account · "extra" an account whose name is on no list · "nolist" its section has no list yet */
+M.compare = (people, accounts, best, mine, scope = {}) => {
+  const low = s => String(s || "").trim().toLowerCase(), F = ["stage", "section", "shift"], by = new Map(accounts.map(a => [low(a.email), a])), used = new Set(), out = [], fit = g => F.every(k => !scope[k] || g(k) === scope[k]);
+  const inP = p => !!p && fit(k => p[k]), inA = a => !!a && fit(k => val(a, k));
+  people.forEach(p => { const b = best[p.id], a = p.e ? by.get(low(p.e)) : b && b.acc; if (a) used.add(key(a)); const diff = a ? F.filter(k => val(a, k) && p[k] !== "بدون شعبة" && val(a, k) !== p[k]) : [];
+    if (inP(p) || (a && diff.length && inA(a))) out.push({k: p.e ? (!a ? "gone" : diff.length ? "diff" : "link") : a ? "sug" : "none", p, a: a || null, b: p.e ? null : b || null, diff}); });
+  const has = a => people.some(p => p.stage === val(a, "stage") && (!val(a, "section") || p.section === "بدون شعبة" || p.section === val(a, "section")) && (!val(a, "shift") || p.shift === val(a, "shift")));
+  accounts.forEach(a => { if (!used.has(key(a)) && mine(a) && inA(a)) out.push({k: !val(a, "stage") || has(a) ? "extra" : "nolist", p: null, a, b: null, diff: []}); });
   return out;
 };
 root.ROLLMATCH = M; if (typeof module !== "undefined") module.exports = M;

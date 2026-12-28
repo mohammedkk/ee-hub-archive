@@ -30,6 +30,7 @@ function rec(e) {
   const d = e.detail, p = parts.find(x => x.id === d.e); if (!p || done[p.id]) return;
   if (helped) return draw();
   if (!d.wired) note = lab === "fund" ? bi("سُجّلت القراءة، لكن التوصيل أو ضبط الأجهزة غير مكتمل. راجع قائمة الخطوات.", "Recorded, but the wiring or settings are not complete. Check the list.") : bi("سُجّل الجدول، لكن التوصيل غير مكتمل (تأكد من تغذية كل شريحة). راجع قائمة الخطوات.", "Recorded, but the wiring is incomplete (check every chip's supply). Check the list.");
+  else if (d.zero) note = bi("سُجّلت قراءة عند الصفر، وهي صحيحة لكنها لا تكفي. ارفع الجهد وسجّل قراءة أخرى.", "A reading at zero is right but not enough. Raise the voltage and record another.");
   else if (!d.ok) note = bi("القراءة لا تطابق القيمة النظرية. راجع التوصيل ومدى القياس ثم سجّل من جديد.", "The reading does not match theory. Check the wiring and the range, then record again.");
   else if (d.need > 1) { const c = combos[p.id] = combos[p.id] || new Set(); c.add(d.key); if (c.size >= d.need) finish(p); else note = bi(`صحيح: ${c.size} من ${d.need} حالات. سجّل باقي الحالات.`, `Right: ${c.size} of ${d.need} states. Record the rest.`); }
   else finish(p);

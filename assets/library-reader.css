@@ -73,3 +73,41 @@
 #lib-dialog #lr-rail .lib-inktools button{font-size:10px;line-height:1.15;min-height:40px;height:auto;padding:3px 0;white-space:normal;overflow:hidden}
 #lib-dialog.lr-full #lr-ink-status:not(:empty){position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:21;max-width:80vw;padding:6px 12px;border-radius:10px;background:#0f1d2cf0;color:#fff;font-size:13px;pointer-events:none}
 #lib-dialog.lr-full #lr-ink-status:empty{display:none}
+
+/* the close button of every window sits on the end side: keep the header's own buttons clear of it */
+#lib-dialog .lib-header{padding-inline-end:58px}
+#lib-dialog .lib-header h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3;border:0;padding:0}
+@media(max-width:600px){#lib-dialog .lib-header{height:60px;box-sizing:border-box}#lib-dialog .lib-header h2{font-size:13px}#lib-dialog #lr-mode{font-size:13px;white-space:nowrap}}
+/* search inside the book, found words, night mode */
+#lr-findbox{border:1px solid #9995;border-radius:10px;padding:8px;margin-bottom:6px}
+#lr-findbox .lib-tools{margin:0}
+#lib-dialog #lf-q{flex:1 1 180px;min-width:0}
+#lf-msg{font-size:.85em}
+#lf-list{max-height:min(30vh,260px);overflow:auto;margin:6px 0 0;padding-inline-start:44px}
+#lf-list:empty{display:none}
+#lf-list.picked{max-height:92px}
+#lf-list button[aria-current]{background:#1465a922;font-weight:600}
+#lf-list button{display:block;width:100%;text-align:start;border:0!important;border-radius:6px!important;font-size:.88em!important;min-height:36px!important}
+#lf-list button:hover{background:#1465a922}
+#lf-list mark{background:#ffd83a;color:#000;border-radius:3px}
+.lf-mark{position:absolute;background:#ffcf00;opacity:.42;border-radius:2px;pointer-events:none;z-index:1;mix-blend-mode:multiply}
+#lib-dialog.lr-dark .lib-view{background:#0d1217}
+#lib-dialog.lr-dark #lr-canvas{filter:invert(.92) hue-rotate(180deg)}
+#lib-dialog.lr-dark .lf-mark{mix-blend-mode:normal}
+#lib-dialog.lr-full #lr-findbox{display:none!important}
+#lr-rail.rl-hide{opacity:0;pointer-events:none;transform:translateX(20px)}
+#lr-rail.rl-left.rl-hide{transform:translateX(-20px)}
+#lr-rail{transition:left .2s,right .2s,width .2s,opacity .2s,transform .2s}
+
+/* typing on the page */
+#it-box{position:absolute;inset-inline:0;bottom:14px;margin:auto;width:min(560px,calc(100% - 24px));box-sizing:border-box;z-index:30;background:var(--bg,#fff);color:inherit;border:2px solid #1465a9;border-radius:14px;padding:10px;box-shadow:0 8px 30px #0006}
+#it-box[hidden]{display:none}
+#it-box textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border-radius:9px;border:1px solid #9998;background:transparent;color:inherit;resize:vertical}
+#it-box div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#lib-dialog.lr-full #it-box{position:fixed}
+
+/* protected manuals: filters over the table */
+#lib-pbox{margin:10px 0}
+#lib-protected input{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:var(--bg,#fff);color:inherit;min-width:0;box-sizing:border-box;width:100%}
+#lib-protected td .lib-read{white-space:nowrap}
+@media(max-width:600px){#lib-protected .tbl{display:table;table-layout:fixed;width:100%;min-width:0}#lib-protected th,#lib-protected td{white-space:normal;overflow-wrap:anywhere}#lib-protected th:first-child{width:26px}#lib-protected th:nth-child(n+3){width:29%}#lib-pn{white-space:nowrap;font-size:12px}#lib-protected td,#lib-protected th{padding:6px 4px;font-size:13px}#lib-protected td .lib-read{white-space:normal;font-size:12px;padding:5px 6px;margin:0;line-height:1.5}}

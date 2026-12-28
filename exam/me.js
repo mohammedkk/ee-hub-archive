@@ -32,6 +32,28 @@
   const clsOf = t => { let c = ""; try { c = new URL(String(t || "").trim()).searchParams.get("class") || ""; } catch (e) {} c = c.toUpperCase(); return /^[A-Z0-9]{4,8}$/.test(c) ? c : ""; };
   const clsPend = { get: () => { try { return sessionStorage.getItem("exam-class") || ""; } catch (e) { return ""; } }, set: c => { try { c ? sessionStorage.setItem("exam-class", c) : sessionStorage.removeItem("exam-class"); } catch (e) {} } };
   { const c = clsOf(location.href); if (c) { clsPend.set(c); history.replaceState(null, "", location.pathname + location.hash); } }
+  // a quick account the coordinator reserved for a name on the official list: /account.html?act=CODE (exam/crd-accounts.js)
+  const actPend = { get: () => { try { return localStorage.getItem("exam-act") || ""; } catch (e) { return ""; } }, set: c => { try { c ? localStorage.setItem("exam-act", c) : localStorage.removeItem("exam-act"); } catch (e) {} } };   // kept while the email is being confirmed
+  { const c = (new URLSearchParams(location.search).get("act") || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (/^[A-Z0-9]{12}$/.test(c)) { actPend.set(c); history.replaceState(null, "", location.pathname + location.hash); } }
+  async function actFlow() {
+    const c = actPend.get(), box = $("me-qrjoin"), out = h => { actPend.set(""); box.innerHTML = card(`<p class="msg err" style="margin:0">${h}</p>`); };
+    if (!JOIN.u) { box.innerHTML = card(`<p class="msg ok" style="margin:0">🪪 ${bi("حسابك جاهز بانتظار التفعيل. سجّل الدخول بحساب Google، أو أنشئ حساباً ببريدك الإلكتروني، ثم اضغط «هذا أنا».", "Your account is ready. Sign in with Google, or sign up with your email, then press “This is me”.")}</p>`); return; }
+    let x; try { const d = await db.collection("claims").doc(c).get(); x = d.exists ? d.data() : null; } catch (e) { box.innerHTML = card(`<p class="msg err" style="margin:0">${e.code === "permission-denied" ? bi("أكّد بريدك الإلكتروني من الرسالة التي وصلتك، ثم حدّث هذه الصفحة لإكمال التفعيل.", "Confirm your email from the message you got, then refresh this page.") : bi("تعذّر الاتصال. حدّث الصفحة.", "No connection. Refresh the page.")}</p>`); return; }
+    if (!x || x.st !== "new" || x.until.toMillis() < Date.now()) return out(x && x.st !== "new" && x.em === JOIN.em ? bi("فعّلت هذا الحساب من قبل.", "You have activated this account already.") : bi("رابط التفعيل غير صالح أو استُعمل أو انتهت مدته. راجع مقرر القسم.", "This activation link is not valid, was used, or has ended. See the department's coordinator."));
+    if (JOIN.tch) return out(bi("هذا الرابط لحساب طالب، وأنت مسجّل أستاذاً.", "This link is for a student's account."));
+    box.innerHTML = card(`<h2 style="margin-top:0">🪪 ${bi("تفعيل حسابك", "Activate your account")}</h2><p>${bi("الاسم في القائمة الرسمية", "Name on the official list")}: <b>${esc(x.name)}</b><br>${esc([`المرحلة ${x.stage}`, x.section === "بدون شعبة" ? "" : `شعبة ${x.section}`, x.shift].filter(Boolean).join(" · "))}<br>${esc(x.dept)} · ${esc(x.univ)}</p><p>${bi("سيُربط هذا الاسم بالبريد", "This name will be tied to")}: <b dir="ltr">${esc(JOIN.em)}</b></p>
+      <button class="btn" type="button" id="ac-ok">✅ ${bi("هذا أنا، فعّل حسابي", "This is me, activate it")}</button> <button class="btn ghost" type="button" id="ac-no">${bi("لست هذا الطالب", "This is not me")}</button><p class="msg" id="ac-m" role="status" hidden></p>`);
+    $("ac-no").onclick = () => { actPend.set(""); scanBox(); };
+    $("ac-ok").onclick = async e => { const m = $("ac-m"), at = firebase.firestore.FieldValue.serverTimestamp(); e.currentTarget.disabled = true; m.hidden = false; m.className = "msg"; m.innerHTML = "…";
+      try { const b = db.batch(), v = Object.fromEntries(["name", "univ", "college", "dept", "stage", "section", "shift", "ay", "by"].map(k => [k, x[k]])); if (JOIN.state === "free") b.set(db.collection("approved").doc(JOIN.em), {...v, via: "claim", code: c, at}); b.update(db.collection("claims").doc(c), {st: "used", em: JOIN.em, usedAt: at}); await b.commit(); actPend.set(""); X.roleCard(db, JOIN.em, "stu");
+        // the page takes the official details, and the reserved username when it is free
+        const uid = JOIN.u.uid, ref = db.collection("profiles").doc(uid), p = await ref.get().then(d => d.exists ? d.data() : null).catch(() => null);
+        if (p) { const u = {name: x.name, role: "stu", univ: x.univ, dept: x.dept, stage: x.stage, section: x.section, shift: x.shift, ...(x.college ? {college: x.college} : {})}, h = db.collection("handles").doc(x.h);
+          if (x.h) await h.set({uid}).then(() => { u.handle = x.h; }, () => {});
+          await ref.update(u).then(() => (u.handle && p.handle && p.handle !== x.h ? db.collection("handles").doc(p.handle).delete() : 0)).catch(e2 => console.warn("page", e2.code || e2)); }
+        m.className = "msg ok"; m.innerHTML = bi("🎉 فُعّل حسابك، وصرت طالباً موثّقاً.", "🎉 Activated: you are a verified student."); setTimeout(() => location.reload(), 1500);
+      } catch (er) { m.className = "msg err"; m.innerHTML = er.code === "permission-denied" ? bi("تعذّر التفعيل. ربما استُعمل الرابط، أو لم تؤكّد بريدك بعد.", "Could not activate: the link may be used, or your email is not confirmed yet.") : esc(er.code || String(er)); const k = $("ac-ok"); if (k) k.disabled = false; } };
+  }
   let JOIN = {u: null, em: "", state: ""};   // state: "" | "free" (can join) | "has" (already a student/teacher)
   const scanBox = () => {
     if (JOIN.state === "has") { $("me-qrjoin").innerHTML = ""; return; }
@@ -57,6 +79,7 @@
   };
   const joinErr = (h) => { $("me-qrjoin").innerHTML = card(`<p class="msg err" style="margin:0">${h}</p>`); pend.set(""); setTimeout(scanBox, 6000); };
   async function joinFlow() {
+    if (actPend.get() && (!JOIN.u || JOIN.state)) return actFlow();
     const c = pend.get(); if (!c) return scanBox();
     if (!JOIN.u) return scanBox();                       // asks to sign in first; we come back here after sign-in
     if (JOIN.state === "has") { pend.set(""); $("me-qrjoin").innerHTML = card(`<p class="msg ok" style="margin:0">${bi("حسابك موثّق مسبقاً، لا حاجة للباركود.", "Your account is already approved; no need for the QR.")}</p>`); return; }
@@ -103,7 +126,7 @@
   const keep = (k, h) => { try { localStorage.setItem(k, h); } catch (e) {} }, kept = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   EXA.auth().onAuthStateChanged(async u => {
     JOIN = {u: null, em: "", state: ""};
-    if (!u) { scanBox(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
+    if (!u) { joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
     $("me-auth").innerHTML = ""; $("me-qrjoin").innerHTML = "";
     const em = low(u.email), ver = u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com");
     if (!ver) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); return; }
@@ -133,7 +156,7 @@
       if (!c) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">📴 ${bi("لا يوجد اتصال بالإنترنت. افتح هذه الصفحة مرة والنت شغّال لتُحفظ على جهازك وتعمل بعدها بدون نت.", "No internet connection. Open this page once while online so it is saved on your device and works offline afterwards.")}</p>`); return; }
       t = doc(c.t); a = doc(c.a); OFF = true;
     }
-    JOIN = {u, em, state: (t && t.exists) || (a && a.exists) ? "has" : "free"};
+    JOIN = {u, em, tch: !!(t && t.exists), state: (t && t.exists) || (a && a.exists) ? "has" : "free"};
     joinFlow();
     if (t && t.exists) return teacherView(t.data());
     if (a && a.exists) return studentView(u, a.data());
@@ -329,10 +352,10 @@
       if (code.length < 4) return say(bi("اكتب رمز الانضمام أو امسح باركود الشعبة.", "Type the join code or scan the section's QR."));
       if (!ver && name.split(" ").length < 3) return say(bi("اكتب اسمك الثلاثي على الأقل.", "Your full name (three names) is needed."));
       btn.disabled = true; const shown = wait();
-      try { const q = await db.collection("classes").where("code", "==", code).limit(1).get();
-        if (q.empty) return say(bi("لا توجد شعبة بهذا الرمز.", "No class section with this code."));
-        const cid = q.docs[0].id, x = q.docs[0].data(), ref = q.docs[0].ref.collection("members").doc(u.uid), old = await ref.get(), st = old.exists ? old.data().status : "", nm = esc([x.subjectName, x.name].filter(Boolean).join(" · "));
-        for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the matching) may still be loading
+      try { for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the code's card, the matching) may still be loading
+        const hit = await window.MHKCodes.find(db, code);
+        if (!hit) return say(bi("لا توجد شعبة بهذا الرمز.", "No class section with this code."));
+        const {cid, x} = hit, ref = db.collection("classes").doc(cid).collection("members").doc(u.uid), old = await ref.get(), st = old.exists ? old.data().status : "", nm = esc([x.subjectName, x.name].filter(Boolean).join(" · "));
         const own = ownOf ? ownOf() : null, j = await window.MHKJoin.judge(db, u.uid, x, cid, own); await shown;
         if (st === "approved") return say(bi(`أنت مسجَّل في ${nm}.`, `You are already in ${nm}.`), true);
         if (j.miss.length) return no(`⚠️ ${bi(`لا يمكن إتمام الانضمام: لم تحدد ${j.miss.map(k => k[1]).join(" و")} في ${own ? "الخانات أعلاه" : "ملفك"}. أكملها ثم أعد المحاولة.`, `Can't join yet: ${j.miss.map(k => k[2]).join(", ")} not set. Fill it in and try again.`)}${own ? "" : "<br>" + editBtn}`);

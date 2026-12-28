@@ -1,0 +1,7 @@
+// An update downloads only what changed (28 Dec 2026: every version, dozens a day, made each device download all 14 MB again).
+const {test} = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto"), R = path.join(__dirname, ".."), sw = fs.readFileSync(path.join(R, "sw.js"), "utf8");
+const P = JSON.parse(sw.match(/const PRE=(\[.*?\]);/)[1]), S = JSON.parse(sw.match(/const SUM=(\[.*?\]);/)[1]);
+test("every saved file has the stamp of its present content", () => { assert.equal(P.length, S.length); const bad = P.filter((u, i) => { if (u.startsWith("http")) return S[i] !== "cdn"; const f = u.split("?")[0]; return crypto.createHash("sha1").update(fs.readFileSync(path.join(R, f.endsWith("/") ? f + "index.html" : f))).digest("hex").slice(0, 8) !== S[i]; }); assert.deepEqual(bad, []); });
+test("an update copies unchanged files from the device", () => { assert.match(sw, /m\[u\]===h/); assert.ok(!/cache:'reload'/.test(sw)); });
+test("quiz questions are in both languages", () => { const Q = JSON.parse(fs.readFileSync(path.join(R, "scripts/quizzes.json"))); for (const [k, L] of Object.entries(Q)) if (k !== "_format") L.forEach((q, i) => { assert.ok(!/[\u0621-\u064a]{3}/.test(q[1] + q[5]), `${k} ${i}`); assert.ok(q[3] >= 0 && q[3] < q[2].length, `${k} ${i}`); }); });
+test("the VFD is worked out in short steps on slow devices", () => assert.match(fs.readFileSync(path.join(R, "assets/xl-drive.js"), "utf8"), /Math\.ceil\(dt \/ 0\.004\)/));

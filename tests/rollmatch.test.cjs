@@ -16,3 +16,13 @@ test("rollmatch: a different family name is a different person; two scripts, joi
   for (const [n, a] of [["سالم نادر مطلوب", "سالم نادر عبود"], ["سالم نادر مطلوب", "رنا سالم نادر"], ["نادر سالم مطلوب", "نادر سالم نادر"]]) assert.ok(M.score(n, {name: a}).s < M.MIN, a + " " + M.score(n, {name: a}).s);
   for (const [n, a] of [["سالم نادر مطلوب", {name: "سالم نادر_ Salim Nadir"}], ["سالم طارق مطلوب", {name: "tariqsalim5", email: "tariqsalim5@example.test"}], ["سالم طارق مطلوب", {name: "Salimtariq04 Alkuti", email: "salimtariqalkuti@example.test"}], ["سالم نادر مطلوب", {name: "سالم نديم مطلوب"}], ["سالم كريم فاضل", {name: "salmkrymfadl"}]])
     assert.ok(M.score(n, a).s >= M.MIN, a.name + " " + M.score(n, a).s); });
+
+test("rollmatch: the lists beside the accounts, for the department, a year and a section", () => {
+  const Q = {stage: "الأولى", section: "أ", shift: "مسائي"}, people = [{id: "1", n: "سالم نادر مطلوب", e: "a@x.y", ...P}, {id: "2", n: "رنا طارق فاضل", e: "b@x.y", ...P}, {id: "3", n: N, ...Q}, {id: "4", n: "نعيم كامل جابر", ...Q}, {id: "5", n: "هدى فائق سالم", e: "none@x.y", ...Q}];
+  const acc = [{uid: "a", name: "سالم نادر", email: "A@x.y", ...P, section: "C"}, {uid: "b", name: "رنا طارق", email: "b@x.y", ...Q}, {uid: "c", name: "احمد اسامة فائق", email: "c@x.y", ...Q}, {uid: "d", name: "زيد ماجد", email: "d@x.y", ...Q}, {uid: "e", name: "مها وليد", email: "e@x.y", stage: "الثالثة", section: "أ", shift: "صباحي"}, {uid: "f", name: "طالب آخر", email: "f@x.y", other: 1, ...Q}];
+  const go = f => Object.fromEntries(M.compare(people, acc, M.best(people, acc), a => !a.other, f).map(x => [x.p ? x.p.id : x.a.uid, x.k]));
+  assert.deepEqual(go({}), {1: "link", 2: "diff", 3: "sug", 4: "none", 5: "gone", d: "extra", e: "nolist"});
+  assert.deepEqual(go({stage: "الثالثة"}), {e: "nolist"}); assert.deepEqual(go(P), {1: "link", 2: "diff"});
+  assert.deepEqual(go(Q), {2: "diff", 3: "sug", 4: "none", 5: "gone", d: "extra"}); });
+test("rollmatch: people with no page yet (no uid) are each a person of their own", () => { const people = [{id: "1", n: "سالم نادر مطلوب", ...P}, {id: "2", n: "رنا طارق فاضل", ...P}], acc = [{uid: "", name: "سالم نادر مطلوب", email: "a@x.y"}, {uid: "", name: "Rana Tariq", email: "b@x.y"}, {uid: "", name: "زيد ماجد", email: "c@x.y"}], b = M.best(people, acc);
+  assert.equal(b[1].acc.email, "a@x.y"); assert.equal(b[2].acc.email, "b@x.y"); assert.deepEqual(M.compare(people, acc, b, () => true).filter(x => x.k === "extra").map(x => x.a.email), ["c@x.y"]); });

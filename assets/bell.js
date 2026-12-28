@@ -43,14 +43,18 @@ window.MHKRoster = window.MHKRoster || (() => {
     for (let i = 0; i < L.length; i += 10) await Promise.all(L.slice(i, i + 10).map(e => db.collection("classInv").doc(e).collection("c").doc(c.id)
       .set({did: key, rid, name: c.name || "", subjectName: c.subjectName || "", teacher: c.teacher || "", by, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => n++, e2 => console.warn("invite", e2.code || e2))));
     return n; };
-  const pull = async (db, c, key, by) => { if (!key) return null;
-    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => null)))).filter(Boolean); if (!L.length) return null;
+  const pull = async (db, c, key, by) => { if (!key) return null; let failed = false;
+    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => { failed = true; return null; })))).filter(Boolean); if (!L.length) return null;
     const ms = x => x.at && x.at.toMillis ? x.at.toMillis() : 0, top = Math.max(...L.map(ms)), old = (await ref(db, c.id).get()).data() || {}; if ((old.off || 0) >= top) return null;
-    const names = [...(old.names || [])], have = new Set(names.map(norm)); let added = 0, invited = 0;
+    // a student the coordinator moved out of the section leaves its list too: only names the official list itself had brought (offN), never the
+    // teacher's own, and only when every official list was read
+    const now = new Set([].concat(...L.map(x => x.names || [])).map(norm)), out = new Set(failed ? [] : (old.offN || []).filter(k => !now.has(k)));
+    const names = (old.names || []).filter(n => !out.has(norm(n))), have = new Set(names.map(norm)), mine = new Set((old.names || []).map(norm)); let added = 0, invited = 0;
+    const offN = [...now].filter(k => k && (!mine.has(k) || (old.offN || []).includes(k))).slice(0, 300);
     L.forEach(x => (x.names || []).forEach(n => { const k = norm(n); if (k && !have.has(k) && names.length < 300) { have.add(k); names.push(n); added++; } }));
-    await ref(db, c.id).set({names, off: top, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
+    await ref(db, c.id).set({names, off: top, offN: failed ? [...new Set([...(old.offN || []), ...offN])].slice(0, 300) : offN, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
     for (const x of L) if (ms(x) > (old.off || 0) && !(x.cls || []).includes(c.id)) invited += await invite(db, c, key, x.rid, x.ems || [], by);
-    return {added, invited, total: names.length}; };
+    return {added, invited, removed: out.size, total: names.length}; };
   // members: [{id, name, status}] → which listed names are held, and what to do with each request
   const plan = (list, members) => { const held = {}, ask = {}, out = {};
     members.forEach(m => { const r = match(m.name, list); out[m.id] = r; if (r.hit == null) return; if (m.status === "approved") held[r.hit] = m.id; else if (m.status === "pending") (ask[r.hit] = ask[r.hit] || []).push(m.id); });
@@ -64,6 +68,21 @@ window.MHKRoster = window.MHKRoster || (() => {
       if (x.email) await db.collection("approved").doc(x.email).set({name: x.name || "", email: x.email, stage: cls.stage || "", ay: `${y0}-${y0 + 1}`, by, via: "class", classId: cls.id, memberUid: id, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => card && card(x.email)).catch(() => {}); }
     return n; };
   return {norm, parse, match, plan, get, save, run, did, fits, rids, invite, pull, drop: (db, cid) => ref(db, cid).delete()};
+})();
+/* classCodes/{code}: what a section's join code opens – its name, year and study, with no teacher's email – for a person who is not verified
+   yet and may not read the section itself. The teacher's own pages keep it up to date; a device writes it again only when something in it changed. */
+window.MHKCodes = window.MHKCodes || (() => {
+  const F = ["name", "subjectId", "subjectName", "stage", "section", "shift"], LK = id => "mhk-cc:" + id;
+  const card = c => Object.assign({cid: c.id}, Object.fromEntries(F.map(k => [k, String(c[k] || "")])));
+  const put = async (db, c) => { if (!c.code) return; const o = card(c), k = c.code + JSON.stringify(o); try { if (localStorage.getItem(LK(c.id)) === k) return; } catch (e) {}
+    await db.collection("classCodes").doc(c.code).set({...o, at: firebase.firestore.FieldValue.serverTimestamp()}); try { localStorage.setItem(LK(c.id), k); } catch (e) {} };
+  const keep = async (db, L) => { let n = 0; for (const c of L) await put(db, c).then(() => n++, e => console.warn("class code", e.code || e)); return n; };
+  // the section behind a code: {cid, x}, or null
+  const find = async (db, code) => { const d = await db.collection("classCodes").doc(code).get().catch(e => { if (e.code === "unavailable") throw e; return null; });
+    if (d && d.exists) return {cid: d.data().cid, x: d.data()};
+    const q = await db.collection("classes").where("code", "==", code).limit(1).get().catch(e => { if (e.code === "unavailable") throw e; return null; });   // a section whose card is not written yet: the verified may read it
+    return q && !q.empty ? {cid: q.docs[0].id, x: q.docs[0].data()} : null; };
+  return {card, put, keep, find};
 })();
 (() => {
   "use strict";
@@ -499,7 +518,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // (teacher) requests to join my classes, to accept or refuse from the bell
     (async () => { try {
       const em = low(eu.email); if (!(await tchRec()).exists && !OWN.includes(em)) return;
-      const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {};
+      const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {}; MHKCodes.keep(db, cs.docs.map(d => ({id: d.id, ...d.data()})));
       // the official lists sent by the department's coordinator go into my sections by themselves; asked at most every 30 minutes
       (async () => { const K = "mhk-offl:" + em; if (window.MHKV || Date.now() - ls.get(K, 0) < 30 * 60e3) return; const rec = (await tchRec()).data() || {}, key = MHKRoster.did(rec.inst, rec.dept); if (!key || cs.empty) return; ls.set(K, Date.now()); let n = 0;
         for (const c of cs.docs) { const C = {id: c.id, ...c.data()}; if (await MHKRoster.pull(db, C, key, em)) { n++; await MHKRoster.run(db, C, em, e => roleCard(db, e, "stu")); } } if (n) dispatchEvent(new Event("mhk-roster")); })().catch(e => console.warn("official", e.code || e));
@@ -556,13 +575,21 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       if (role === "tch" && !window.MHKV) (async () => { await 0; const PK = "mhk-exc:" + em; let c = ls.get(PK, null);
         if (!c || Date.now() - c.t > 30 * 60e3) { const m = await db.collection("examCom").doc(em).get().then(d => d.exists ? d.data() : null); c = {t: Date.now(), at: m ? t0(m.at) || 1 : 0, n: 0, L: []}; if (m) c.n = (await db.collection("depts").doc(m.did).collection("saai").where("st", "==", "sent").get()).size; ls.set(PK, c); }
         if (!c.at) return; per.e = [{key: "ex:" + c.at, at: c.at, em: "🧾", title: en() ? "You are a member of the exam committee" : "عُيّنت عضواً في اللجنة الامتحانية", body: "", url: "/exam/committee.html"}]; if (c.n) per.e.push({key: "ew", keep: 1, nw: true, at: c.t, em: "🧾", title: en() ? `${c.n} coursework sheet(s) waiting` : `${c.n} من كشوف السعي بانتظار الاستلام`, body: "", url: "/exam/committee.html"}); put(); })().catch(() => {});
+      // evening lecture pay (exam/evepay.js): forms waiting for the coordinator or for the head's signature, and the last word on a teacher's own form.
+      // Read at most every 30 minutes; exam/evepay.js clears the copy after each decision
+      if (role === "tch" && !window.MHKV) (async () => { await 0; const PK = "mhk-pay:" + em; let c = ls.get(PK, null);
+        if (!c || Date.now() - c.t > 30 * 60e3) { const g = k => db.collection(k).doc(em).get().then(d => d.exists ? d.data() : null).catch(() => null), col = d => db.collection("depts").doc(d).collection("pay"), wait = (d, st) => col(d).where("st", "==", st).limit(50).get().then(q => q.size).catch(() => 0);
+          const [k, h, p] = await Promise.all([g("coordinators"), g("heads"), db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}).catch(() => ({}))]), key = MHKRoster.did(p.univ, p.dept), y = new Date(Date.now() + 108e5), ym = n => new Date(Date.UTC(y.getUTCFullYear(), y.getUTCMonth() - n, 15)).toISOString().slice(0, 7);
+          c = {t: Date.now(), c: k ? await wait(k.did, "sent") : 0, h: h ? await wait(h.did, "ok") : 0, L: !key ? [] : (await Promise.all([0, 1].map(n => col(key).doc(ym(n) + "_" + em).get().then(d => d.exists ? d.data() : null).catch(() => null)))).filter(f => f && f.hBy && (f.st === "done" || f.st === "back")).map(f => ({ym: f.ym, st: f.st, at: t0(f.hAt), w: f.why || ""}))}; ls.set(PK, c); }
+        const u = "/exam/coordinator.html#tab=pay"; per.w = [c.c && {key: "pc", keep: 1, at: c.t, em: "💵", title: en() ? `${c.c} evening pay form(s) to check` : `استمارات أجور مسائية بانتظار تدقيقك: ${c.c}`, body: "", url: u}, c.h && {key: "ph", keep: 1, at: c.t, em: "💵", title: en() ? `${c.h} evening pay form(s) to sign` : `استمارات أجور مسائية بانتظار توقيعك: ${c.h}`, body: "", url: u}]
+          .concat(c.L.map(f => ({key: "pf:" + f.ym + f.st + f.at, at: f.at, em: f.st === "done" ? "✅" : "↩️", title: f.st === "done" ? (en() ? `Your evening pay form for ${f.ym} is approved` : `اعتمد رئيس القسم استمارة أجورك المسائية لشهر ${f.ym}`) : en() ? `Your evening pay form for ${f.ym} was returned` : `أعاد رئيس القسم استمارة أجورك المسائية لشهر ${f.ym}`, body: f.w, url: "/exam/dept.html#pay"}))).filter(Boolean); put(); })().catch(() => {});
       // announcements to the department, and notes for this person alone: read at most every 30 minutes, to spare the daily limit
-      const per = {p: [], c: [], a: [], o: [], e: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o, per.e).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
+      const per = {p: [], c: [], a: [], o: [], e: [], w: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o, per.e, per.w).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
       if (role !== "stu" && role !== "tch") return; const K = "mhk-dep:" + eu.uid, norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
       const pull = async () => { let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const p = await db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}), a = norm(p.univ).replace(/^(ال)?جامعه /, ""), b = norm(p.dept).replace(/^قسم /, ""); c = {t: Date.now(), L: []};   // the same key as CRD.did (exam/crd-core.js)
           if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
             const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? "Department · " : "القسم · ") + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
-            (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
+            (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" && /أجورك المسائية/.test(x.t || "") ? "/exam/dept.html#pay" : role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
           // the coming exams of the published timetables: a student's own (year and study), or a teacher's invigilation turns with their own hall
           if (a && b) { const q = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("exams").where("pub", "==", true).get().catch(() => null), d0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10), was = ls.get(K, null), hallIn = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1];
             const pr = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({})), my = pr.stage ? pr : p;

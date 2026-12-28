@@ -745,7 +745,7 @@ function mineUI() {
   // classes and their members
   const drawClasses = async () => {
     try { const q = await mineQ("classes").get(); const cls = q.docs.map(d => ({id: d.id, ...d.data()}));
-      const gp = GRP(), was = $("f-class").value, own = cls.filter(c => T.role !== "owner" || c.ownerEmail === em), rest = cls.filter(c => !own.includes(c)); CLS = cls;
+      const gp = GRP(), was = $("f-class").value, own = cls.filter(c => T.role !== "owner" || c.ownerEmail === em), rest = cls.filter(c => !own.includes(c)); CLS = cls; if (window.MHKCodes) MHKCodes.keep(T.db, cls);
       const co = c => `<option value="${esc(c.id)}">${esc([c.name, c.subjectName, c.ownerEmail === em ? "" : c.teacher].filter(Boolean).join(" · "))}</option>`;
       $("f-class").innerHTML = (gp ? `<option value="@group">👥 ${esc(tx("مجموعة: ", "Group: ") + gp.name)}</option>` : "") + (T.role === "owner" ? `<option value="">${tx("كل الطلاب الموثّقين", "All approved students")}</option>` : gp ? "" : `<option value="">${tx("— اختر —", "— Choose —")}</option>`)
         + (own.length ? `<optgroup label="${tx("شُعبي الدراسية", "My classes")}">${own.map(co).join("")}</optgroup>` : "") + (rest.length ? `<optgroup label="${tx("شُعب الأساتذة", "Teachers' classes")}">${rest.map(co).join("")}</optgroup>` : "")
@@ -756,7 +756,7 @@ function mineUI() {
       $("cl-rows").innerHTML = cls.map(c => `<div class="card" style="margin:8px 0;padding:10px"><b>${esc(c.name)}</b> · ${esc(c.subjectName || "")} · ${bi("رمز الانضمام:", "Join code:")} <b dir="ltr" style="font-size:1.2em;letter-spacing:2px">${esc(c.code)}</b>
         <button class="btn ghost" type="button" data-cld="${esc(c.id)}" style="min-height:28px;padding:2px 8px">🗑️</button><div data-mem="${esc(c.id)}">…</div></div>`).join("");
       $("cl-rows").querySelectorAll("[data-cld]").forEach(b => b.onclick = async () => { if (!confirm(ar() ? "حذف هذه الشعبة وأعضائها؟" : "Delete this class and its members?")) return;
-        const ref = T.db.collection("classes").doc(b.dataset.cld); const m = await ref.collection("members").get(); for (const d of m.docs) await d.ref.delete(); if (window.MHKRoster) await MHKRoster.drop(T.db, ref.id).catch(() => {}); await ref.delete(); drawClasses(); });
+        const ref = T.db.collection("classes").doc(b.dataset.cld); const m = await ref.collection("members").get(); for (const d of m.docs) await d.ref.delete(); if (window.MHKRoster) await MHKRoster.drop(T.db, ref.id).catch(() => {}); const cc = (cls.find(c => c.id === ref.id) || {}).code; if (cc) await T.db.collection("classCodes").doc(cc).delete().catch(() => {}); await ref.delete(); drawClasses(); });
       for (const c of cls) {
         const box = $("cl-rows").querySelector(`[data-mem="${c.id}"]`), m = await T.db.collection("classes").doc(c.id).collection("members").get();
         const pend = m.docs.filter(d => d.data().status === "pending"), ok = m.docs.filter(d => d.data().status === "approved"), PN = await profNames();

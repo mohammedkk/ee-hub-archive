@@ -7,9 +7,14 @@
 (() => {
 "use strict";
 const C = window.CRD = {};
+// Every coordinator has the permissions of all four levels, whatever their own (the developer's decision, 28 Dec 2026): the level is a rank earned
+// by work. The rules say the same (firestore.exam.rules, crdAt). The deputy stays at level 1.
+C.POWER = 4;
 C.LEVELS = [
   {n: 1, ar: "مقرر جديد", en: "New coordinator", icon: "◽", color: "#64748b", perks: [
     ["استقبال الطلبة الجدد وتوثيقهم وتسجيلهم في القوائم الرسمية", "Receive, verify and register new students on the official lists"],
+    ["البحث في جميع طلبة القسم أو مرحلة أو شعبة، ومقارنة القوائم الرسمية بالحسابات المسجّلة", "Search the whole department, a year or a section, and compare the official lists with the registered accounts"],
+    ["إنشاء حساب للطالب، وفتح صفحته وتعديل بيانات حسابه واسمه في القائمة الرسمية (دون كلمة السر والمحادثات والدرجات)", "Make a student's account, open their page and edit the account's details and the official name (never the password, chats or marks)"],
     ["إرسال القائمة الرسمية للشعبة إلى أساتذة المرحلة، ودعوة طلبتها إلى الشُّعب", "Send a section's official list to that year's teachers and invite its students"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
     ["منح الإجازات الزمنية (ضمن يوم واحد)", "Grant hourly leave (within one day)"],
