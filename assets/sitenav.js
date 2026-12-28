@@ -544,4 +544,13 @@ if (typeof document !== "undefined") {
   // the owner's preview goes on over pages that do not load it themselves (the hub)
   try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=cb1841e9"; document.head.appendChild(s); } } catch (e) {}
 }
+// screen readers and the keyboard: a field takes the name of the label beside it; a box that scrolls sideways can be reached with Tab
+if (typeof document !== "undefined") { let n = 0; const name = root => {
+  root.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea").forEach(f => { if (f.labels && f.labels.length || f.hasAttribute("aria-label") || f.hasAttribute("aria-labelledby") || f.title) return;
+    let l = null; for (let p = f.previousElementSibling; p && !l; p = p.previousElementSibling) if (/^(LABEL|B|STRONG|SPAN)$/.test(p.tagName) && p.textContent.trim()) l = p;
+    if (!l) { const p = f.parentElement, q = p && (p.previousElementSibling && /^(LABEL|TH|TD|DT|B|SPAN)$/.test(p.previousElementSibling.tagName) ? p.previousElementSibling : p.querySelector(":scope>label")); if (q && q.textContent.trim() && !q.contains(f)) l = q; }
+    if (l) { if (!l.id) l.id = "fl-" + (++n); f.setAttribute("aria-labelledby", l.id); } else if (f.placeholder) f.setAttribute("aria-label", f.placeholder); });
+  root.querySelectorAll('[style*="overflow"],.tblw,.lviz-w,.eq').forEach(b => { if (b.scrollWidth > b.clientWidth + 1 && !b.hasAttribute("tabindex") && !b.querySelector("a,button,input,select,textarea,[tabindex]")) b.tabIndex = 0; }); };
+  const soon = () => { clearTimeout(soon.t); soon.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => name(document)), 700); };
+  addEventListener("load", soon); addEventListener("change", soon, true); addEventListener("click", soon, true); addEventListener("hashchange", soon); }
 })();
