@@ -295,6 +295,8 @@ service cloud.firestore {
           && request.resource.data.by == email() && request.resource.data.at == request.time;
         allow delete: if crdAt(did, 4);
       }
+      // people who registered but have no page yet, near a name on the lists: written by the developer's device, read by the coordinator
+      match /accs/{id} { allow read: if crdAt(did, 1); allow write: if owner(); }
       match /people/{em} {
         allow read: if crdAt(did, 1) || (verified() && email() == em);
         allow create, update: if crdAt(did, 1)
@@ -480,6 +482,14 @@ service cloud.firestore {
         && request.resource.data.by == email()
         && get(/databases/$(database)/documents/studentRequests/$(em)).data.to == email());
       allow delete: if owner();
+      // a student takes the account the coordinator reserved for the name on the official list (claims/{code}), in one write with the claim
+      allow create: if verified() && email() == em && request.resource.data.via == 'claim' && unverifiedYet()
+        && request.resource.data.keys().hasOnly(['name', 'univ', 'college', 'dept', 'stage', 'section', 'shift', 'ay', 'by', 'via', 'code', 'at'])
+        && request.resource.data.code is string && request.resource.data.code.matches('^[A-Z0-9]{12}$') && request.resource.data.at == request.time
+        && claim(request.resource.data.code).st == 'new' && request.time < claim(request.resource.data.code).until
+        && request.resource.data.by == claim(request.resource.data.code).by
+        && request.resource.data.diff(claim(request.resource.data.code)).unchangedKeys().hasAll(['name', 'univ', 'college', 'dept', 'stage', 'section', 'shift', 'ay', 'by'])
+        && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.code)).data.em == em;
       // automatic: a complete request while the developer has it switched on, in one write with the request
       allow create: if verified() && email() == em && unverifiedYet() && autoOn('stu')
         && request.resource.data.keys().hasOnly(['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'ay', 'sno', 'phone', 'by', 'via', 'at'])
@@ -530,6 +540,28 @@ service cloud.firestore {
       allow create: if staff() && request.resource.data.ownerEmail == email();
       allow update: if owner() || (teacher() && resource.data.ownerEmail == email() && request.resource.data.ownerEmail == email());
       allow delete: if owner() || (teacher() && resource.data.ownerEmail == email());
+    }
+    // Quick accounts (exam/crd-accounts.js): the coordinator reserves an account for a name on the official list, with no email. Whoever holds
+    // the code (12 letters and digits, never listed outside the department) signs in with their own email and takes it, once, within 60 days.
+    function claim(code) { return get(/databases/$(database)/documents/claims/$(code)).data; }
+    match /claims/{code} {
+      allow get: if verified();
+      allow list: if owner() || (crd() && resource.data.did == crdDoc().did);
+      allow create: if code.matches('^[A-Z0-9]{12}$')
+        && request.resource.data.keys().hasOnly(['did', 'rid', 'sid', 'name', 'univ', 'college', 'dept', 'stage', 'section', 'shift', 'h', 'ay', 'until', 'st', 'by', 'at', 'lg'])
+        && request.resource.data.st == 'new' && request.resource.data.by == email() && request.resource.data.at == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 80
+        && request.resource.data.until is timestamp && request.resource.data.until <= request.time + duration.value(61, 'd')
+        && (owner() || (crd() && request.resource.data.did == crdDoc().did && crdFor(request.resource.data) && crdLine(request.resource.data.lg)));
+      // taken by the student: only who and when
+      allow update: if verified() && resource.data.st == 'new' && request.time < resource.data.until
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'em', 'usedAt'])
+        && request.resource.data.st == 'used' && request.resource.data.em == email() && request.resource.data.usedAt == request.time
+        && !ownerEmail(email()) && !exists(/databases/$(database)/documents/teachers/$(email())) && !exists(/databases/$(database)/documents/coordinators/$(email()));
+      // the name on the list has been tied to that account
+      allow update: if (owner() || (crd() && resource.data.did == crdDoc().did)) && resource.data.st == 'used'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st']) && request.resource.data.st == 'done';
+      allow delete: if (owner() || (crd() && resource.data.did == crdDoc().did)) && resource.data.st == 'new';
     }
     // What a join code opens: the section's name, year and study, with no teacher's email. Opened only by someone who has the code; never listed.
     match /classCodes/{code} {
