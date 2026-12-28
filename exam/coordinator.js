@@ -59,11 +59,12 @@ async function pickDept() {
 
 async function load() {
   const col = async c => { const q = await D().collection(c).get(), o = {}; q.forEach(d => o[d.id] = {id: d.id, ...d.data()}); return o; };
+  const soft = c => col(c).catch(e => { console.warn(c, e.code || e); return {}; });   // a part the rules do not open yet never stops the whole dashboard
   const [d, R, T, E, st, cs, dir] = await Promise.all([D().get(), col("rolls"), col("tt"), col("exams"), S.head ? {} : col("seats"), S.head ? {docs: []} : D().collection("cases").orderBy("at", "desc").limit(150).get(), db.collection("teacherDir").get()]);
   if (S.head) { S.exc = await col("excused"); S.res = await col("results"); }
   if (!S.info) { const x = await db.collection("coordDir").where("did", "==", S.did).limit(1).get(); S.info = x.empty ? (d.data() || {univ: "", dept: S.did}) : x.docs[0].data(); }
   S.dept = {...C.dept0, ...(d.exists ? d.data() : {})}; S.rolls = R; S.tt = T; S.ex = E; S.seats = st; S.cases = cs.docs.map(x => ({id: x.id, ...x.data()}));
-  if (!S.head) S.res = S.lv >= 3 ? await col("results") : {}; S.marks = S.lv >= 3 ? await col("marks") : {}; S.abs = await col("abs");
+  if (!S.head) S.res = S.lv >= 3 ? await soft("results") : {}; S.marks = S.lv >= 3 ? await soft("marks") : {}; S.abs = await col("abs");
   if (!S.head) S.sent = await col("sent"); S.tch = dir.docs.map(x => ({em: x.id, ...x.data()})).sort((a, b) => (C.did(b.inst, b.dept) === S.did) - (C.did(a.inst, a.dept) === S.did) || String(a.name).localeCompare(String(b.name), "ar"));
 }
 const tname = t => [t.title, t.name].filter(Boolean).join(" ");
