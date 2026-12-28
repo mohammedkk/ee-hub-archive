@@ -24,7 +24,7 @@
     sub: [["acc", [["/account.html", "صفحة المستخدم", "User's page"], ["/account.html#me-chat", "الرسائل", "Messages"], ["/team/", "مجاميع العمل", "Work groups"]]],
       ["learn", COMMON_LEARN], ["more", COMMON_MORE]],
     stu: [["acc", [["/account.html", "صفحة الطالب", "Student's page"], ["/account.html#me-chat", "الرسائل", "Messages"], ["/team/", "مجاميع العمل", "Work groups"]]],
-      ["course", [["/exam/dept.html", "خدمات القسم: الجداول والامتحانات والطلبات", "Department services"], ["/exam/attendance.html", "سجل حضور المختبر والمهام التحضيرية", "Lab attendance and preparation tasks"], ["/exam/booking.html", "حجز لوحات المختبر", "Lab board booking"],
+      ["course", [["/exam/dept.html", "خدمات القسم: الجداول والامتحانات والطلبات", "Department services"], ["/exam/tasks.html", "الواجبات واستبيان المادة", "Assignments and course survey"], ["/exam/attendance.html", "سجل حضور المختبر والمهام التحضيرية", "Lab attendance and preparation tasks"], ["/exam/booking.html", "حجز لوحات المختبر", "Lab board booking"],
         ["/exam/safety.html", "اختبار السلامة المختبرية", "Lab safety test"], ["/exam/manual.html", "الملازم", "Lab manuals"], ["/exam/devices.html", "سجل أجهزة المختبر", "Lab equipment register"]]],
       ["exam", [["/exam/me.html", "امتحانات المختبر (صفحتي)", "Lab exams (my page)"], ["/exam/", "دخول الامتحان", "Exam entry"]]],
       ["learn", COMMON_LEARN], ["more", COMMON_MORE]],
