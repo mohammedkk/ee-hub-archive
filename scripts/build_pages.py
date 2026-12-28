@@ -586,6 +586,8 @@ def account_page(teach):
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
 <script defer src="/exam/labexps.js?v={ver('exam/labexps.js')}"></script>
 <script defer src="/exam/role-perms.js?v={ver('exam/role-perms.js')}"></script>
+<script defer src="/exam/rollmatch.js?v={ver('exam/rollmatch.js')}"></script>
+<script defer src="/exam/markstate.js?v={ver('exam/markstate.js')}"></script>
 <script defer src="/exam/me.js?v={ver('exam/me.js')}"></script>
 <script defer src="/exam/profile-lists.js?v={ver('exam/profile-lists.js')}"></script>
 <script defer src="/assets/combo.js?v={ver('assets/combo.js')}"></script>

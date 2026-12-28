@@ -107,7 +107,12 @@ test('paper tests: the teacher\'s own sheet; a mark goes only to the account lin
   await yes(getDoc(pa('tch')));for(const u of ['c1','c4','hod','ali','tch2'])await no(getDoc(pa(u)));
   const M=(u,to='ali',id='p1',o={})=>setDoc(doc(db(u),'paperMarks',mail(to),'r',id),{n:'ali',title:'q1',subject:'lab',type:'quiz',date:'2026-12-27',mark:3,weight:5,from:u,te:mail(u),at:now(),...o});
   await yes(M('tch'));await no(M('tch','sara'));await no(M('tch','ali','p1',{mark:6}));await no(M('tch','ali','p1',{n:'b'}));await no(M('tch2'));await no(M('tch2','ali','p3'));await no(M('c1'));await no(M('ali'));
-  const R=u=>getDocs(collection(db(u),'paperMarks',mail('ali'),'r'));await yes(R('ali'));for(const u of ['sara','c1','c4','hod'])await no(R(u))});
+  const R=u=>getDocs(collection(db(u),'paperMarks',mail('ali'),'r'));await yes(R('ali'));for(const u of ['sara','c1','c4','hod'])await no(R(u));
+  // the note that says why a mark did not arrive: from the sheet's teacher, to one student, with no mark in it
+  const W=(u,id='p1',o={},to='sara')=>setDoc(doc(db(u),'paperWait',mail(to),'r',id),{n:'b',title:'q1',subject:'lab',type:'quiz',date:'2026-12-27',from:u,te:mail(u),why:['link','info'],at:now(),...o});
+  await yes(W('tch'));await no(W('tch','p1',{mark:3}));await no(W('tch','p1',{why:['3']}));await no(W('tch','p1',{why:[]}));await no(W('tch2'));await no(W('ali'));await no(W('c1'));
+  const Y=u=>getDocs(collection(db(u),'paperWait',mail('sara'),'r')),del=u=>deleteDoc(doc(db(u),'paperWait',mail('sara'),'r','p1'));await yes(Y('sara'));for(const u of ['ali','c1','tch2'])await no(Y(u));
+  await no(del('sara'));await no(del('tch2'));await yes(del('tch'));await yes(del('tch'))});
 test('the exam committee: receives the teachers\' coursework sheets, returns them, changes no mark',async()=>{await post();await lists();
   await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();for(const [u,did] of [['com','w~ee'],['com2','x~x']]){await setDoc(doc(d,'examCom',mail(u)),{did,name:u});await setDoc(doc(d,'teachers',mail(u)),{banks:[]})}});
   const X=(u,o={})=>({te:mail(u),teacher:u,rid:'الأولى_أ_صباحي',stage:'الأولى',section:'أ',shift:'صباحي',subject:'math',term:'c1',ay:'y',weight:40,rows:{a:{n:'ali',m:30}},st:'sent',by:mail(u),at:now(),...o}),sa=(u,id='s1')=>doc(db(u),D,'saai',id);

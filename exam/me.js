@@ -145,6 +145,7 @@
         .then(([a, b]) => { const n = a + b, el = $("me-req"); if (el) { el.textContent = n; if (!n) el.style.color = "#1f7a5a"; } }).catch(() => { const el = $("me-req"); if (el) el.remove(); });
       return; }
     subLine().then(h => { $("me-sub").innerHTML = h; });
+    if (window.MARKSTATE) { let b = $("mk-state"); if (!b) { b = document.createElement("div"); b.className = "card"; b.id = "mk-state"; $("me-body").before(b); } b.hidden = true; MARKSTATE.card(u, b); }
     // the approval records, kept on this device: with no connection a student or teacher still sees their own page, never the request forms
     const KR = "mhk-appr:" + em, doc = x => ({exists: !!x, data: () => x});
     let t, a;
