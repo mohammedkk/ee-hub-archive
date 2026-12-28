@@ -13,3 +13,5 @@ These hold for every session and every page.
 7. **Choose, don't type.** A field whose answers are known (university, college, department, specialisation, course, year, title…) is a search list:
    `data-combo="<list>"` with `assets/combo.js` and `exam/profile-lists.js`. The first letter shows the suggestions, and «غير ذلك» is always the last line, to write the
    full name. Fill in what the account already has. A role request has its own page, `exam/role-request.html`, apart from the exams.
+8. **A signed-in page is tested signed in.** `tests/signed-in-audit.py` opens every dashboard tab with a made-up database whose every text carries an HTML injection.
+   A new page or tab with people's data is added to its `PAGES`, and a new collection to its `full()`.
