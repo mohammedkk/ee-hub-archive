@@ -109,6 +109,7 @@ async function board(C, u, owner) {
   const meta = await cref.collection("meta").doc("roster").get().then(d => d.data() || null).catch(() => null);
   const Mr = meta || {labGroups: C.labGroups || {}, boards: C.boards || 10, roster: C.roster || []};   // earlier copies lived on the class doc
   const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: "stu", oldOnClass: "roster" in C || "labGroups" in C};
+  await SECMARKS.drafts(S, cref);
   // keep the roster students see on My page in step (names and lab groups only)
   syncRoster(S).catch(() => {});
   draw(S);
@@ -121,7 +122,7 @@ const attOf = (S, m) => { const v = S.L.map(l => stOf(l, m.id, m)).filter(x => x
 const expsOf = S => { const m = new Map(); S.L.forEach(l => (l.exps || []).forEach(e => { if (!m.has(expKey(e))) m.set(expKey(e), {...e, on: []}); m.get(expKey(e)).on.push(l); })); return [...m.values()]; };
 const marksOf = (S, m) => { const ex = S.MK[m.id].map(r => ({id: "x:" + r.sid, t: (r.title && typeof r.title === "object" ? tx(r.title.ar || r.title.en, r.title.en || r.title.ar) : r.title) || [r.subject, r.type].filter(Boolean).join(" · ") || tx("امتحان", "Exam"), mark: r.mark, w: r.weight, at: ms(r.at), d: ms(r.at) ? new Date(ms(r.at)).toLocaleDateString("en-CA", {timeZone: "Asia/Baghdad"}) : ""}));
   const rp = Object.entries(S.R[m.id] || {}).filter(([, v]) => v && v.s === "g" && v.m != null).map(([k, v]) => { const [lab, i] = k.split(":"); if (lab === "t") return {id: k, t: v.t, k: v.k, d: v.d, mark: v.m, w: v.w || 10, at: Date.parse(v.d) || 0}; const on = S.L.find(l => (l.exps || []).some(e => expKey(e) === k)); return {id: "r:" + k, t: tx("تقرير: ", "Report: ") + expName({lab, i: +i}), d: on ? on.date : "", mark: v.m, w: v.w || 10, at: 9e15}; });
-  const all = ex.concat(rp), avg = all.length ? Math.round(all.reduce((a, r) => a + (r.w ? r.mark / r.w : 0), 0) / all.length * 100) : null; return {all, avg}; };
+  const all = ex.concat(rp), avg = SECMARKS.average(all, S.C.wts, S.C.drop); return {all, avg}; };
 const labMin = (S, m) => { const c = S.LT[m.id].card; return c ? (c.lab || 0) : Math.round(Object.values(S.LT[m.id].labs).reduce((a, x) => a + (x.total || 0), 0) / 60); };
 const expTime = (S, m, e) => { const k = SIMKEY[e.lab], L = k && S.LT[m.id].labs[k], x = L && L.exps && L.exps["e" + e.i]; return x ? Math.round((x.t || 0) / 60) : 0; };
 const prepDone = (S, m, e) => e.on.some(l => { const d = l.prep[m.id]; return d && d.done && d.done[e.lab + "_" + e.i]; });
@@ -155,14 +156,14 @@ function draw(S) {
     ${(() => { const d = PLACED.filter(x => x.cid === cid); return d.length ? `<p class="sec-w">✅ ${bi(`أُضيف إلى الشعبة تلقائياً حسب ملفاتهم: ${esc(d.map(x => x.name).join("، "))}`, `Added from their profiles: ${esc(d.map(x => x.name).join(", "))}`)}</p>` : ""; })()}
     ${(() => { const o = off(S); return o.length ? `<p class="sec-w">⚠️ ${bi(`في ملفاتهم شعبة أو دراسة مختلفة أو ناقصة (${o.length})`, `Profile differs or is incomplete (${o.length})`)}: ${o.map(m => `<a href="/exam/me.html#u=${esc(m.id)}">${esc(S.nm(m))}</a>`).join("، ")} · <a href="/exam/section.html">${bi("كشف توزيع الطلبة", "Students and their sections")}</a></p>` : ""; })()}
     ${many.length ? `<p class="sec-w">⚠️ ${bi("غياب 3 مرات أو أكثر", "Absent 3 times or more")}: ${many.map(m => esc(S.nm(m)) + ` (${attOf(S, m).abs})`).join("، ")}</p>` : ""}
-    <div class="tabs" role="tablist">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
+    <div class="tabs" role="tablist">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["flw", "متابعة الطلبة", "Students to follow"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
     <div id="sc-body"></div><p id="sc-msg" class="muted" role="status"></p>`);
   const qb = $("sc-qr"); if (qb) qb.onclick = () => { $("sc-qrbox").hidden = !$("sc-qrbox").hidden; };
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return; S.tab = b.dataset.tab; draw(S); });
   if (S.sched) { S.sched.off(); S.sched = null; }
   root.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => accept(S, b.dataset.acc, true));
   root.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => accept(S, b.dataset.rej, false));
-  ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, cht: tabChat})[S.tab](S, $("sc-body"));
+  ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, flw: tabFollow, cht: tabChat})[S.tab](S, $("sc-body"));
 }
 const say = (a, e, bad) => { const m = $("sc-msg"); if (m) { m.textContent = tx(a, e); m.style.color = bad ? "#d9692e" : ""; } };
 const fail = e => say("لم يُحفظ: " + (e.code || e), "Not saved: " + (e.code || e), true);
@@ -281,6 +282,18 @@ function tabMarks(S, el) {
   const sheet = document.createElement("div"), fin = document.createElement("div"); el.append(sheet, fin);
   SECMARKS.mount(S, sheet, {db, FV, cid, say, fail, marksOf, name: S.nm, nameHTML: lvName, redraw: () => draw(S)}).then(() => S.tab === "mk" && fin.isConnected && finalMarks(S, fin)).catch(e => fail(e));
 }
+
+/* 6b · who needs a word from the teacher. Plain rules with their reasons, no hidden score, and nothing is told to the student or anyone else:
+   absences, average, reports not handed in, a steep fall between the last two tests, and never having opened the virtual labs. */
+const FOLLOW = "mhk-follow:", limits = () => { try { return {abs: 3, avg: 50, rep: 2, fall: 25, ...JSON.parse(localStorage.getItem(FOLLOW) || "{}")}; } catch (e) { return {abs: 3, avg: 50, rep: 2, fall: 25}; } };
+function followOf(S, m, T) { const a = attOf(S, m), k = marksOf(S, m), E = expsOf(S).filter(e => e.on.some(l => l.status === "closed" && !(ms(m.at) > ms(l.closedAt)))), miss = E.filter(e => !(S.R[m.id] || {})[expKey(e)]).length, w = [], L = k.all.filter(x => x.w && x.d).sort((x, y) => String(x.d).localeCompare(String(y.d))).slice(-2), f = L.length === 2 ? Math.round((L[0].mark / L[0].w - L[1].mark / L[1].w) * 100) : 0;
+  if (a.abs >= T.abs) w.push(["abs", `غاب ${a.abs} من ${a.n} محاضرات`, `Absent ${a.abs} of ${a.n} lectures`]); if (k.avg != null && k.avg < T.avg) w.push(["avg", `معدله ${k.avg}%`, `Average ${k.avg}%`]); if (miss >= T.rep) w.push(["rep", `لم يسلّم ${miss} من التقارير`, `${miss} reports not handed in`]);
+  if (f >= T.fall) w.push(["fall", `هبطت درجته ${f}% في آخر اختبار`, `Fell ${f}% in the last test`]); if (w.length && !labMin(S, m)) w.push(["lab", "لم يستعمل المختبرات الافتراضية", "Has not used the virtual labs"]); return w; }
+async function tabFollow(S, el) { const T = limits(), R = S.ok.map(m => ({m, w: followOf(S, m, T)})).filter(r => r.w.length).sort((a, b) => b.w.length - a.w.length), any = S.L.length || S.ok.some(m => marksOf(S, m).all.length);
+  el.innerHTML = `<p>${bi("طلبة قد يحتاجون كلمة منك، مع السبب. لا يصل إلى الطالب أي شيء من هذه القائمة ولا يراها غيرك، والقرار لك: قد يكون للغياب عذر لا يعرفه الموقع.", "Students who may need a word from you, with the reason. Nothing here reaches the student or anyone else; there may be a reason the site does not know.")}</p>
+    <details><summary style="cursor:pointer;font-weight:700">⚙️ ${bi("حدود التنبيه", "Limits")}</summary><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:6px">${[["abs", "عدد الغيابات", "Absences"], ["avg", "المعدل أقل من %", "Average under %"], ["rep", "تقارير غير مسلّمة", "Missing reports"], ["fall", "هبوط الدرجة %", "Fall in marks %"]].map(([k, a, e]) => `<label>${bi(a, e)}<input type="number" min="1" max="100" data-lim="${k}" value="${T[k]}" style="width:90px"></label>`).join("")}</div></details>
+    ${R.length ? `<div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("عدد الأسباب", "Reasons")}</th><th>${bi("السبب", "Why")}</th><th>${bi("المعدل", "Average")}</th><th>${bi("الحضور", "Attendance")}</th><th></th></tr></thead><tbody>${R.map((r, i) => { const a = attOf(S, r.m), k = marksOf(S, r.m); return `<tr><td>${i + 1}</td><td>${lvName(S, r.m)}</td><td>${r.w.length}</td><td>${r.w.map(x => bi(esc(x[1]), esc(x[2]))).join("<br>")}</td><td>${k.avg == null ? "—" : k.avg + "%"}</td><td>${a.pct == null ? "—" : a.pct + "%"}</td><td><a class="btn ghost" style="min-height:30px;padding:2px 10px" href="/exam/me.html#u=${esc(r.m.id)}">💬 ${bi("مراسلته", "Message")}</a></td></tr>`; }).join("")}</tbody></table></div>` : `<p>${any ? "🟢 " + bi("لا أحد تجاوز حدود التنبيه.", "Nobody is over the limits.") : bi("تظهر القائمة بعد تسجيل الحضور أو إدخال الدرجات.", "The list appears once there is attendance or marks.")}</p>`}`;
+  el.querySelectorAll("[data-lim]").forEach(i => { i.onchange = () => { const v = {...limits(), [i.dataset.lim]: Math.max(1, +i.value || 1)}; try { localStorage.setItem(FOLLOW, JSON.stringify(v)); } catch (e) {} draw(S); }; }); }
 
 // 7 · the lecture timetable: the same one the work groups have (assets/schedule.js), kept on the class document (sched: {c1, c2})
 const rowsIn = C => ["c1", "c2"].flatMap(k => (((C.sched || {})[k] || {}).rows || []).map((r, i) => ({...r, n: i + 1, k}))), dated = C => rowsIn(C).filter(r => r.d).sort((a, b) => (a.d + a.s < b.d + b.s ? -1 : 1));
