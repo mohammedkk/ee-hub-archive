@@ -1,4 +1,4 @@
-// «الهيئة التدريسية»: every verified teacher, for every signed-in user: open the page, message, see books and publications.
+// «الهيئة التدريسية»: every verified teacher, for the verified students and teachers: open the page, message, see books and publications.
 //   teacherDir/{email} : who is a verified teacher (written by the developer) – the list itself
 //   profiles/{uid}     : photo, @username, corrected name – asked for by email, eight at a time (the rules' limit)
 //   teacherPages/{uid} : research accounts and figures (exam/scholar.js)
@@ -40,7 +40,7 @@
   async function start(u) {
     root.innerHTML = card("⏳"); let dir, pages;
     try { [dir, pages] = await Promise.all([db.collection("teacherDir").get(), db.collection("teacherPages").get().catch(() => null), mine(u)]); }
-    catch (e) { root.innerHTML = card(`<p class="msg err" style="margin:0">${bi("تعذّر تحميل قائمة الأساتذة. تحقق من الاتصال.", "Could not load the teachers. Check your connection.")} <small dir="ltr">${esc(e.code || "")}</small></p>`); return; }
+    catch (e) { if (e && e.code === "permission-denied") { root.innerHTML = card(`<p class="msg" style="margin:0">🔒 ${bi("دليل الأساتذة للطلبة والأساتذة الموثّقين فقط، حمايةً لبياناتهم. اطلب التوثيق من «صفحتي» ثم عُد إلى هنا.", "The teachers' directory is for verified students and teachers only, to protect their data. Ask for verification on My page, then come back.")}</p><p><a class="btn" href="/account.html">${bi("طلب التوثيق", "Ask for verification")}</a></p>`); return; } root.innerHTML = card(`<p class="msg err" style="margin:0">${bi("تعذّر تحميل قائمة الأساتذة. تحقق من الاتصال.", "Could not load the teachers. Check your connection.")} <small dir="ltr">${esc(e.code || "")}</small></p>`); return; }
     const P = {}; if (pages) pages.forEach(d => { P[low(d.data().email)] = d.data(); });
     ALL = dir.docs.map(d => ({em: low(d.id), ...d.data(), pg: P[low(d.id)]})).sort((a, b) => !!MINE[b.em] - !!MINE[a.em] || String(a.name || "").localeCompare(String(b.name || ""), "ar"));
     const opt = (k, a, e) => `<option value="">${en() ? e : a}</option>` + uniq(k).map(x => `<option>${esc(x)}</option>`).join(""), n = Object.keys(MINE).length;
