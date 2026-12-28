@@ -360,12 +360,34 @@ function joinQrUI() {
 // ---------- activation codes (owner only; portal project: vouchers/{code}) ----------
 const perUsd = () => (SN() && SN().CREDIT) || 60;
 // ---------- requests to buy units and use them in a simulator (creditReqs/{email}): checked and answered here only ----------
-function creditReqsUI() {
+// the names of the simulators and the receiving number come from the menu file, which loads on its own
+const menuReady = async () => { for (let i = 0; i < 60 && !(SN() && SN().simNames); i++) await new Promise(r => setTimeout(r, 200)); };
+async function creditReqsUI() {
+  await menuReady();
   const fs = firebase.firestore(), FV = firebase.firestore.FieldValue, say = (h, ok) => { const m = $("cq-msg"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
-  const simN = id => { const s = SN().simNames().find(x => x[0] === id); return s ? bi(s[2], s[3]) : esc(id); };
+  const simN = id => { const s = ((SN() && SN().simNames && SN().simNames()) || []).find(x => x[0] === id); return s ? bi(s[2], s[3]) : esc(id); };
   $("py-open").onchange = async () => { const c = $("py-open"); try { await fs.collection("config").doc("pay").set({open: !c.checked}, {merge: true}); say(c.checked ? bi("موافقة المطور مطلوبة لكل محاكاة.", "Each simulator needs your approval.") : bi("أُلغيت الموافقة: من عنده رصيد يفتح أي محاكاة. تأكيد وصول المبلغ يبقى عليك.", "Approval lifted: any credit opens any simulator. Confirming payments stays with you."), true); } catch (e) { c.checked = !c.checked; say(esc(e.code || String(e))); } };
-  const old = async () => { try { const q = await fs.collection("creditReqs").orderBy("done", "desc").limit(30).get();
-    $("cq-old").innerHTML = q.docs.map((d, i) => { const r = d.data(); return `<div style="margin:6px 0">${i + 1}. ${r.status === "ok" ? "✅" : "❌"} <b>${esc(r.name)}</b> <span dir="ltr">${esc(r.email)}</span> · ${r.status === "ok" ? bi(`${r.units || 0} وحدة`, `${r.units || 0} units`) : esc(r.note || "")} · ${(r.sims || []).map(simN).join("، ")} · ${fmtDate(r.done.toMillis())}</div>`; }).join("") || `<p style="opacity:.7">${bi("لا يوجد بعد.", "None yet.")}</p>`; } catch (e) { $("cq-old").innerHTML = esc(e.code || String(e)); } };
+  // the register: read only when opened, 300 newest entries; numbers and filters come from assets/tables.js
+  const KIND = {pay: ["شحن بعد تأكيد الدفع", "Payment"], use: ["موافقة على محاكاة", "Simulator approved"], no: ["طلب مرفوض", "Declined"], code: ["شحن بكود", "Code"], add: ["إضافة مباشرة", "Added"], cut: ["خصم", "Deducted"], revoke: ["إلغاء موافقة", "Approval withdrawn"]};
+  let LOG = [];
+  const old = async () => { if (!$("cq-logd").open) return; try { const q = await fs.collection("creditLog").orderBy("at", "desc").limit(300).get(); LOG = q.docs.map(d => d.data({serverTimestamps: "estimate"}));
+    const now = new Date(), money = f => LOG.filter(r => (r.kind === "pay" || r.kind === "code" || r.kind === "add") && f(r)).reduce((a, r) => a + (r.usd || 0), 0), mon = money(r => { const d = r.at.toDate(); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+    $("cq-old").innerHTML = LOG.length ? `<p>${bi(`المقبوض هذا الشهر: <b>${mon}$</b> · مجموع المعروض: <b>${money(() => true)}$</b>`, `This month: <b>$${mon}</b> · all shown: <b>$${money(() => true)}</b>`)} <button class="btn ghost" type="button" id="cq-csv">⬇️ ${bi("تصدير إلى Excel", "Export for Excel")}</button></p>
+      <div style="overflow-x:auto"><table class="tbl"><thead><tr>${[["التاريخ", "Date"], ["الاسم", "Name"], ["البريد", "Email"], ["العملية", "Entry"], ["المبلغ ($)", "Amount ($)"], ["الوحدات", "Units"], ["الرصيد بعدها", "Credit after"], ["المحاكيات", "Simulators"], ["بيانات التحويل أو السبب", "Transfer or reason"]].map(h => `<th>${bi(...h)}</th>`).join("")}</tr></thead><tbody>${LOG.map(r => `<tr><td dir="ltr" style="white-space:nowrap">${r.at.toDate().toLocaleDateString("en-CA")}</td><td>${esc(r.name || "—")}</td><td dir="ltr">${esc(r.email)}</td><td>${bi(...(KIND[r.kind] || [esc(r.kind), esc(r.kind)]))}</td><td>${r.usd || 0}</td><td dir="ltr">${r.units || 0}</td><td>${r.left ?? "—"}</td><td>${(r.sims || []).map(simN).join("، ") || "—"}</td><td>${esc(r.ref || r.note || "—")}</td></tr>`).join("")}</tbody></table></div>` : `<p style="opacity:.7">${bi("لا حركات مسجّلة بعد.", "No entries yet.")}</p>`;
+    if ($("cq-csv")) $("cq-csv").onclick = () => { const cell = v => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && isNaN(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }, nm = id => (SN().simNames().find(x => x[0] === id) || [])[2] || id;
+      const T0 = [["ت", "التاريخ", "الاسم", "البريد", "العملية", "المبلغ ($)", "الوحدات", "الرصيد بعدها", "المحاكيات", "بيانات التحويل", "السبب"], ...LOG.map((r, i) => [i + 1, r.at.toDate().toLocaleString("sv"), r.name, r.email, (KIND[r.kind] || [r.kind])[0], r.usd || 0, r.units || 0, r.left, (r.sims || []).map(nm).join("، "), r.ref, r.note])];
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + T0.map(l => l.map(cell).join(",")).join("\r\n")], {type: "text/csv"})); a.download = "credit-register.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  } catch (e) { $("cq-old").innerHTML = esc(e.code || String(e)); } };
+  $("cq-logd").ontoggle = old;
+  // the accounts with credit: correct a balance (with a reason) or withdraw a simulator
+  const accs = async () => { if (!$("cq-accd").open) return; try { const [q, rq] = await Promise.all([fs.collection("credits").get(), fs.collection("creditReqs").get()]), P = {}, N = {}, nm = em => ((T.urows || []).find(r => r.em === em) || {}).name || N[em] || "—"; rq.docs.forEach(d => { N[d.id] = d.data().name; });
+    q.docs.forEach(d => Object.entries(d.data().per || {}).forEach(([k, n]) => { P[k] = (P[k] || 0) + n; })); const top = Object.entries(P).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    $("cq-acc").innerHTML = q.size ? `${top.length ? `<p>${bi("الأكثر استهلاكاً:", "Most used:")} ${top.map(([k, n]) => `${simN(k)} <b>${n}</b>`).join(" · ")}</p>` : ""}<div style="overflow-x:auto"><table class="tbl"><thead><tr>${[["الاسم", "Name"], ["البريد", "Email"], ["المتبقي", "Left"], ["المشحون", "Bought"], ["المستهلك", "Used"], ["آخر شحن", "Last top-up"], ["المحاكيات الموافق عليها", "Approved simulators"], ["الإجراء", "Action"]].map(h => `<th>${bi(...h)}</th>`).join("")}</tr></thead><tbody>${q.docs.map(d => { const c = d.data(); return `<tr><td>${esc(nm(d.id))}</td><td dir="ltr">${esc(d.id)}</td><td>${Math.max(0, (c.bought || 0) - (c.used || 0))}</td><td>${c.bought || 0}</td><td>${c.used || 0}</td><td dir="ltr" style="white-space:nowrap">${c.topAt ? c.topAt.toDate().toLocaleDateString("en-CA") : "—"}</td><td>${(c.sims || []).map(s => `<span style="white-space:nowrap">${simN(s)} <button type="button" class="btn ghost" data-rv="${esc(d.id)}|${esc(s)}" title="${ar() ? "إلغاء الموافقة" : "Withdraw"}" aria-label="${ar() ? "إلغاء الموافقة" : "Withdraw"}" style="min-height:24px;padding:0 7px">✕</button></span>`).join("<br>") || "—"}</td><td><button type="button" class="btn ghost" data-fx="${esc(d.id)}">✏️ ${bi("تصحيح الرصيد", "Correct")}</button></td></tr>`; }).join("")}</tbody></table></div>` : `<p style="opacity:.7">${bi("لا حسابات فيها رصيد بعد.", "No accounts with credit yet.")}</p>`;
+    $("cq-acc").querySelectorAll("[data-fx]").forEach(b => b.onclick = () => creditFix(b.dataset.fx, nm(b.dataset.fx)).then(m => { if (m) { say(m, true); accs(); old(); } }).catch(e => say(esc(e.code || String(e)))));
+    $("cq-acc").querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { const [em, s] = b.dataset.rv.split("|"); if (!confirm(ar() ? `إلغاء موافقة ${em} على هذه المحاكاة؟ يبقى رصيده كما هو.` : `Withdraw this simulator from ${em}? Their credit stays.`)) return;
+      try { const w = fs.batch(); w.update(fs.collection("credits").doc(em), {sims: FV.arrayRemove(s), at: FV.serverTimestamp()}); w.set(fs.collection("creditLog").doc(), {email: em, name: nm(em), kind: "revoke", usd: 0, units: 0, sims: [s], by: lowE(T.user.email), at: FV.serverTimestamp()}); await w.commit(); say(bi("أُلغيت الموافقة.", "Withdrawn."), true); accs(); old(); } catch (e) { say(esc(e.code || String(e))); } });
+  } catch (e) { $("cq-acc").innerHTML = esc(e.code || String(e)); } };
+  $("cq-accd").ontoggle = accs;
   const answer = async (id, ok, usd) => {
     const ref = fs.collection("creditReqs").doc(id), cr = fs.collection("credits").doc(id), units = usd * perUsd(); let note = "";
     if (ok) { if (!confirm(ar() ? (usd ? `هل تأكدت في كي كارد من وصول ${usd}$؟\nستُضاف ${units} وحدة إلى ${id} وتُفتح له المحاكاة المطلوبة.` : `الموافقة لـ ${id} على المحاكاة المطلوبة دون إضافة وحدات؟`) : (usd ? `Did $${usd} arrive in Qi Card?\n${units} units go to ${id} and the simulator opens.` : `Approve the simulator for ${id} without adding units?`))) return; }
@@ -373,15 +395,19 @@ function creditReqsUI() {
     try { await fs.runTransaction(async tx => { const r = await tx.get(ref); if (!r.exists || r.data().status !== "new") throw {code: ar() ? "تغيّر هذا الطلب أو أُجيب عنه." : "This request has changed or was answered."};
         const c = ok ? (await tx.get(cr)).data() || {} : {}, left = Math.max(0, (c.bought || 0) - (c.used || 0)) + units;   // told to the person with the answer
         if (ok) tx.set(cr, {bought: FV.increment(units), used: FV.increment(0), sims: FV.arrayUnion(...r.data().sims), by: lowE(T.user.email), at: FV.serverTimestamp(), ...(units ? {topAt: FV.serverTimestamp()} : {})}, {merge: true});
+        const q = r.data(); tx.set(fs.collection("creditLog").doc(), {email: id, name: q.name || "", kind: !ok ? "no" : units ? "pay" : "use", usd: ok ? usd : 0, asked: q.usd || 0, units: ok ? units : 0, left: ok ? left : null, sims: q.sims || [], ref: q.ref || "", refKey: refKey(q.ref), note: ok ? "" : note.slice(0, 200), by: lowE(T.user.email), at: FV.serverTimestamp()});
         tx.update(ref, ok ? {status: "ok", units, paid: usd, left, done: FV.serverTimestamp()} : {status: "no", note: note.slice(0, 200), done: FV.serverTimestamp()}); });
       say(ok ? bi(`تمت الموافقة: ${units} وحدة إلى ${esc(id)}، ووصله إشعار.`, `Approved: ${units} units to ${esc(id)}.`) : bi(`رُفض طلب ${esc(id)}.`, `Declined ${esc(id)}.`), true); old(); } catch (e) { say(esc(e.code || String(e))); } };
   fs.collection("creditReqs").where("status", "==", "new").onSnapshot(async q => {
     const C = {}; await Promise.all(q.docs.map(d => fs.collection("credits").doc(d.id).get().then(x => { C[d.id] = x.data() || {}; }).catch(() => { C[d.id] = {}; })));
+    // the same transfer details in another request, or in a payment already approved
+    const D = {}; await Promise.all(q.docs.map(async d => { const k = refKey(d.data().ref); if (!d.data().usd || k.length < 5) return; const two = q.docs.filter(x => x.id !== d.id && refKey(x.data().ref) === k).map(x => x.id);
+      try { (await fs.collection("creditLog").where("refKey", "==", k).limit(5).get()).docs.forEach(x => { if (x.data().kind === "pay") two.push(x.data().email); }); } catch (e) {} if (two.length) D[d.id] = [...new Set(two)]; }));
     $("cq-n").textContent = q.size;
     $("cq-rows").innerHTML = q.docs.map((d, i) => { const r = d.data({serverTimestamps: "estimate"}), c = C[d.id];
       return `<div class="card" style="margin:10px 0"><b>${i + 1}. ${esc(r.name)}</b> · <span dir="ltr">${esc(r.email)}</span> · ${fmtDate(r.at.toMillis())}
         <p style="margin:6px 0">${r.usd ? bi(`يقول إنه دفع <b>${r.usd}$</b> مقابل <b>${r.usd * perUsd()}</b> وحدة.`, `Says they paid <b>$${r.usd}</b> for <b>${r.usd * perUsd()}</b> units.`) : bi("يطلب استخدام رصيده الحالي دون دفع جديد.", "Wants to use the credit they already have.")} ${bi("رصيده الآن:", "Credit now:")} <b>${Math.max(0, (c.bought || 0) - (c.used || 0))}</b></p>
-        <p style="margin:6px 0">${bi("المحاكاة المطلوبة:", "Simulators:")} <b>${r.sims.map(simN).join("، ")}</b></p>${r.ref ? `<p style="margin:6px 0">${bi("بيانات التحويل:", "Transfer details:")} <b>${esc(r.ref)}</b></p>` : ""}
+        <p style="margin:6px 0">${bi("المحاكاة المطلوبة:", "Simulators:")} <b>${r.sims.map(simN).join("، ")}</b></p>${r.ref ? `<p style="margin:6px 0">${bi("بيانات التحويل:", "Transfer details:")} <b>${esc(r.ref)}</b></p>` : ""}${D[d.id] ? `<p class="msg err">⚠️ ${bi("نفس بيانات التحويل مستعملة في طلب آخر:", "The same transfer details are in another request:")} <span dir="ltr">${D[d.id].map(esc).join("، ")}</span>. ${bi("تأكد أن المبلغ وصل مرتين.", "Check that the money arrived twice.")}</p>` : ""}
         <div class="row" style="flex-wrap:wrap;align-items:end"><label>${bi("المبلغ الذي وصل فعلاً", "Amount that arrived")}<select data-cu="${esc(d.id)}">${[...new Set([0, 1, 2, 3, 5, 10, r.usd])].sort((a, b) => a - b).map(v => `<option value="${v}"${v === r.usd ? " selected" : ""}>${v}$ · ${v * perUsd()}</option>`).join("")}</select></label>
         <button class="btn" type="button" data-cy="${esc(d.id)}">✅ ${bi("تأكيد الدفع والموافقة", "Confirm and approve")}</button><button class="btn ghost" type="button" data-cx="${esc(d.id)}">❌ ${bi("رفض", "Decline")}</button></div></div>`; }).join("") || `<p style="opacity:.7">${bi("لا توجد طلبات بانتظارك.", "No requests waiting.")}</p>`;
     const by = (a, id) => $("cq-rows").querySelector(`[data-${a}="${CSS.escape(id)}"]`);
@@ -389,7 +415,24 @@ function creditReqsUI() {
   }, e => { $("cq-rows").innerHTML = esc(e.code || String(e)); });
   old();
 }
+// transfer details compared without spaces, signs or the kind of digits
+const refKey = t => String(t || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").slice(0, 100);
+// one correction of a balance: plus or minus units, with the reason, written to the register in the same step
+async function creditFix(em, name, preset) {
+  const fs = firebase.firestore(), FV = firebase.firestore.FieldValue, ref = fs.collection("credits").doc(em);
+  const v = preset || prompt(ar() ? `عدد الوحدات التي تضاف إلى ${em}، أو بالسالب لتخصم (مثال: 60 أو -30):` : `Units to add to ${em}, or negative to deduct (60 or -30):`); if (v === null) return "";
+  const n = Math.trunc(+String(v).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace("−", "-")); if (!n || Math.abs(n) > 6000) throw {code: ar() ? "اكتب عدداً صحيحاً من 1 إلى 6000." : "Write a whole number from 1 to 6000."};
+  const usd = n > 0 ? Math.max(0, +(prompt(ar() ? "المبلغ المقبوض بالدولار (اكتب 0 إذا كانت هدية أو تصحيحاً):" : "Dollars received (0 for a gift or a correction):", preset ? "1" : "0") ?? NaN)) : 0; if (isNaN(usd)) return "";
+  const note = prompt(ar() ? "السبب (يُحفظ في السجل ويراه صاحب الحساب):" : "Reason (kept in the register; the person sees it):", ""); if (note === null) return "";
+  let left = 0, done = n;
+  await fs.runTransaction(async tx => { const c = (await tx.get(ref)).data() || {}, b = c.bought || 0, u = c.used || 0; done = Math.max(n, -(b - u)); if (!done) throw {code: ar() ? "الرصيد صفر، فلا شيء يُخصم." : "The credit is already zero."}; left = b - u + done;
+    tx.set(ref, {bought: b + done, used: u, by: lowE(T.user.email), at: FV.serverTimestamp(), ...(done > 0 ? {topAt: FV.serverTimestamp()} : {})}, {merge: true});
+    tx.set(fs.collection("creditLog").doc(), {email: em, name: name || "", kind: done > 0 ? "add" : "cut", usd, units: done, left, note: note.slice(0, 200), by: lowE(T.user.email), at: FV.serverTimestamp()}); });
+  if (T.subs) T.subs[em] = {left, bought: ((T.subs[em] || {}).bought || 0) + done};
+  return bi(`رصيد ${esc(em)} الآن: ${left} وحدة، وسُجّلت الحركة.`, `${esc(em)} now has ${left} units; the entry is in the register.`);
+}
 async function vouchersUI() {
+  await menuReady();
   // where the payer sends the money (config/pay): shown to everyone on the payment page
   const pay = firebase.firestore().collection("config").doc("pay"), pm = (h, ok) => { const m = $("py-msg"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
   pay.get().then(d => { const x = d.data() || {}; $("py-qi").value = x.qi || SN().PAY_QI; $("py-iqd").value = x.iqd || ""; $("py-open").checked = x.open !== true; }).catch(() => {});
@@ -507,20 +550,15 @@ function usersUI() {
       : `<select data-em="${esc(r.em)}">${Object.keys(ROLE).map(k => `<option value="${k}"${k === r.role ? " selected" : ""}>${ROLE[k][ar() ? 0 : 1]}</option>`).join("")}</select>`}</td>
       <td style="white-space:nowrap" title="${partsOf(r)}"><b>${SN() ? SN().usageText(r.score) : r.score + " min"}</b> <button type="button" class="btn ghost" data-ltime="${esc(r.em)}" title="${ar() ? "الوقت في كل مختبر وكل تجربة" : "Time per lab and experiment"}" style="min-height:24px;padding:0 6px">⏱️</button>${(r.role === "stu" || r.role === "tch" || r.role === "crd" || r.role === "head") && SN() ? "<br>" + SN().levelBadge(r.role === "crd" || r.role === "head" ? "tch" : r.role, r.score) : ""}</td>
       <td>${subOf(r) === "none" ? "—" : `${subOf(r) === "act" ? "🔋" : "🪫"} <b>${T.subs[r.em].left}</b> / ${T.subs[r.em].bought} ${bi("وحدة", "units")}`}
-        <button class="btn ghost" type="button" data-sub="${esc(r.em)}|1" title="${ar() ? "إضافة ما يقابل 1$ بعد وصول المبلغ" : "Add $1 worth once the payment has arrived"}" style="min-height:26px;padding:0 8px">+${perUsd()}</button>${subOf(r) === "act" ? ` <button class="btn ghost" type="button" data-sub="${esc(r.em)}|0" style="min-height:26px;padding:0 8px">${bi("تصفير", "Clear")}</button>` : ""}</td></tr>`).join("")
+        <button class="btn ghost" type="button" data-sub="${esc(r.em)}|1" title="${ar() ? "إضافة وحدات أو خصمها مع السبب" : "Add or deduct units, with the reason"}" style="min-height:26px;padding:0 8px">✏️ ${bi("تعديل", "Edit")}</button></td></tr>`).join("")
       || `<tr><td colspan="7">${bi("لا نتائج.", "No results.")}</td></tr>`;
     $("us-rows").querySelectorAll("select[data-em]").forEach(s => s.onchange = () => setRole(s.dataset.em, s.value, s));
     $("us-rows").querySelectorAll("[data-ltime]").forEach(b => b.onclick = () => labTimeRow(b, b.dataset.ltime, 7));
     $("us-rows").querySelectorAll("[data-qr]").forEach(b => b.onclick = () => { const r = rows.find(x => x.em === b.dataset.qr); if (r && r.uid) bigQR(personLink(r.uid), r.name || r.em, r.em); });
     $("us-rows").querySelectorAll("[data-prof]").forEach(a => a.onclick = e => { e.preventDefault(); openProfile("", a.dataset.prof); });
     $("us-rows").querySelectorAll("[data-sub]").forEach(b => b.onclick = async () => {
-      const [em, n] = b.dataset.sub.split("|"), add = perUsd(), FV = firebase.firestore.FieldValue, ref = firebase.firestore().collection("credits").doc(em);
-      if (!confirm(ar() ? (+n ? `إضافة ${add} وحدة (1$) إلى ${em}؟` : `تصفير رصيد ${em}؟`) : (+n ? `Add ${add} units ($1) to ${em}?` : `Clear the credit of ${em}?`))) return;
-      try { if (+n) await ref.set({bought: FV.increment(add), used: FV.increment(0), by: lowE(T.user.email), topAt: FV.serverTimestamp(), at: FV.serverTimestamp()}, {merge: true});
-        else await firebase.firestore().runTransaction(async tx => { const s = await tx.get(ref); if (s.exists) tx.update(ref, {used: s.data().bought || 0, at: FV.serverTimestamp()}); });
-        const x = (await ref.get()).data() || {}; T.subs[em] = {left: Math.max(0, (x.bought || 0) - (x.used || 0)), bought: x.bought || 0}; draw();
-        say(bi(`رصيد ${esc(em)} الآن: ${T.subs[em].left} وحدة.`, `${esc(em)} now has ${T.subs[em].left} units.`), true);
-      } catch (e) { say(esc(e.code || String(e))); } });
+      const em = b.dataset.sub.split("|")[0], r = rows.find(x => x.em === em) || {};
+      try { const m = await creditFix(em, r.name); if (m) { draw(); say(m, true); } } catch (e) { say(esc(e.code || String(e))); } });
   };
   const setRole = async (em, role, sel) => {
     const r = rows.find(x => x.em === em), prev = r.role;

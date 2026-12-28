@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,writeBatch,serverTimestamp as now,increment,arrayUnion,Timestamp} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,writeBatch,serverTimestamp as now,increment,arrayUnion,Timestamp,query,where} from 'firebase/firestore';
 let env; const mail=u=>u==='own'?'mhmdhmazahkut@gmail.com':u+'@example.test', S=mail('sara'), CODE='ABCDEFGHJK', OLD='MNPQRSTUVW';
 const db=(u,v=true)=>env.authenticatedContext(u,{email:mail(u),email_verified:v,firebase:{sign_in_provider:'password'}}).firestore();
 const seed=f=>env.withSecurityRulesDisabled(x=>f(x.firestore()));
@@ -29,6 +29,18 @@ test('Codes: once, exact units, and approved simulators stay as they were',async
   await seed(async d=>{await setDoc(doc(d,'vouchers','ZZZZZZZZZZ'),{units:120,usd:2,usedBy:null});await setDoc(doc(d,'credits',S),{sims:['comm'],used:5},{merge:true})});
   await no(redeem('sara','ZZZZZZZZZZ',{bought:180,used:0})); await yes(redeem('sara','ZZZZZZZZZZ',{bought:180,used:5}));
   await no(updateDoc(doc(db('zed'),'vouchers',OLD),{usedBy:mail('zed'),usedAt:now()}));
+});
+test('Register: entries are added, never changed; a person adds only the entry of the code being used',async()=>{
+  const O=db('own'),E={email:S,name:'s',kind:'pay',usd:1,units:60,left:60,at:now()};
+  await yes(setDoc(doc(O,'creditLog','a1'),E)); await no(updateDoc(doc(O,'creditLog','a1'),{usd:2})); await no(deleteDoc(doc(O,'creditLog','a1')));
+  await yes(getDoc(doc(db('sara'),'creditLog','a1'))); await no(getDoc(doc(db('zed'),'creditLog','a1'))); await yes(getDocs(query(collection(db('sara'),'creditLog'),where('email','==',S)))); await no(getDocs(collection(db('sara'),'creditLog')));
+  await no(setDoc(doc(db('sara'),'creditLog','a2'),E)); await no(setDoc(doc(db('sara'),'creditLog',CODE),{...E,kind:'code'}));
+  const go=(x={})=>{const d=db('sara'),b=writeBatch(d);b.set(doc(d,'credits',S),{bought:60,used:0,code:CODE,by:'code',topAt:now(),at:now()},{merge:true});b.update(doc(d,'vouchers',CODE),{usedBy:S,usedAt:now()});b.set(doc(d,'creditLog',CODE),{...E,kind:'code',...x});return b.commit()};
+  await no(go({units:600})); await no(go({usd:9})); await no(go({email:mail('zed')})); await yes(go());
+});
+test('Where units were used is kept with the spending only',async()=>{
+  await seed(d=>setDoc(doc(d,'credits',S),{bought:60,used:10,sims:['comm']})); await yes(updateDoc(C('sara'),{used:15,'per.comm':increment(5),at:now()})); await no(updateDoc(C('sara'),{'per.comm':1,at:now()})); await no(updateDoc(C('sara'),{used:16,per:'x',at:now()}));
+  await no(redeem('sara',CODE,{bought:120,used:15,per:{comm:0}})); await yes(redeem('sara',CODE,{bought:120,used:15}));
 });
 test('An older monthly code still works',async()=>{
   const d=db('sara'),b=writeBatch(d);b.set(doc(d,'subs',S),{until:Timestamp.fromMillis(Date.now()+30*864e5),code:OLD,by:'code',at:now()});b.update(doc(d,'vouchers',OLD),{usedBy:S,usedAt:now()});await yes(b.commit());
