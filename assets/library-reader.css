@@ -98,3 +98,10 @@
 #lr-rail.rl-hide{opacity:0;pointer-events:none;transform:translateX(20px)}
 #lr-rail.rl-left.rl-hide{transform:translateX(-20px)}
 #lr-rail{transition:left .2s,right .2s,width .2s,opacity .2s,transform .2s}
+
+/* typing on the page */
+#it-box{position:absolute;inset-inline:0;bottom:14px;margin:auto;width:min(560px,calc(100% - 24px));box-sizing:border-box;z-index:30;background:var(--bg,#fff);color:inherit;border:2px solid #1465a9;border-radius:14px;padding:10px;box-shadow:0 8px 30px #0006}
+#it-box[hidden]{display:none}
+#it-box textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px;border-radius:9px;border:1px solid #9998;background:transparent;color:inherit;resize:vertical}
+#it-box div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#lib-dialog.lr-full #it-box{position:fixed}

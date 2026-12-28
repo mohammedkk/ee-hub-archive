@@ -5,9 +5,9 @@ const cut=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b));
 const X=vm.runInNewContext(cut('const A="','const mem=')+cut('const near=','// pages of one word')+';({norm,words,translate,decode,near,DICT})');
 test('the page and the index write a word the same way',()=>{
   const w=['Transformers','transformer','frequencies','bias','class','buses','gas','Analysis','dc','القواميس','المتغيرات','أسئلة','ﬁlters','loss','Matrices','series'];
-  const py=JSON.parse(execFileSync('python3',['-c','import sys,json;sys.path.insert(0,"scripts");from library_index import norm;print(json.dumps([norm(w) for w in json.loads(sys.argv[1])]))',JSON.stringify(w)],{cwd:R,encoding:'utf8'}));
+  const py=JSON.parse(execFileSync('python3',['-c','import sys,json;sys.path.insert(0,"scripts");from library_index import norm;print(json.dumps([norm(w) for w in json.loads(sys.argv[1])]))',JSON.stringify(w)],{cwd:R,encoding:'utf8',env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}}));
   assert.deepEqual(w.map(X.norm),py);
-  const n=[1,64,3,2049,20000],s=execFileSync('python3',['-c','import sys,json;sys.path.insert(0,"scripts");from library_index import enc;print(enc(json.loads(sys.argv[1])))',JSON.stringify(n)],{cwd:R,encoding:'utf8'}).trim();
+  const n=[1,64,3,2049,20000],s=execFileSync('python3',['-c','import sys,json;sys.path.insert(0,"scripts");from library_index import enc;print(enc(json.loads(sys.argv[1])))',JSON.stringify(n)],{cwd:R,encoding:'utf8',env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}}).trim();
   assert.deepEqual([...X.decode(s)].map(([p,m])=>[p,m]),(()=>{let p=-1;return n.map(x=>[p+=x>>1,x&1])})());
 });
 test('an Arabic term is searched by its English name too',()=>{
