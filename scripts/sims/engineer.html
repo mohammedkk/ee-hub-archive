@@ -56,7 +56,7 @@
 .lout b{display:block;font-size:20px;color:var(--cu);direction:ltr;unicode-bidi:isolate;text-align:start}
 .lmsg{margin:10px 0 0;font-weight:700}
 #lrows input{width:100%;min-width:60px}#lrows td{padding:4px}
-.ok{color:#2e9e5b}.bad{color:#d2452d}
+.ok{color:light-dark(#1b7340,#4fd08a)}.bad{color:light-dark(#b8341d,#ff8a75)}
 </style>
 <script>
 (()=>{
@@ -85,7 +85,7 @@ function cable(sec){const x=vals(sec),V=x.ph==='3'?400:230,pf=Math.min(1,Math.ma
 
 let L=[['مكيف 2 طن','1',2200],['ثلاجة','1',250],['سخان ماء','1',1500],['إنارة LED','10',12],['مبردة هواء','1',250],['تلفزيون','1',120]];
 function loads(){const t=$('#lrows');t.innerHTML=`<tr><th>${bi('الجهاز','Appliance')}</th><th>${bi('العدد','Qty')}</th><th>${bi('القدرة (W)','Power (W)')}</th><th>${bi('المجموع','Total')}</th><th></th></tr>`+
- L.map((r,i)=>`<tr><td><input data-i="${i}" data-c="0" value="${r[0]}"></td><td><input type="number" data-i="${i}" data-c="1" value="${r[1]}" style="width:70px"></td><td><input type="number" data-i="${i}" data-c="2" value="${r[2]}" style="width:100px"></td><td dir="ltr">${f((+r[1]||0)*(+r[2]||0),0)} W</td><td><button type="button" class="cmdel" data-x="${i}">✕</button></td></tr>`).join('');calcLoad()}
+ L.map((r,i)=>`<tr><td><input data-i="${i}" data-c="0" aria-label="الجهاز ${i+1} | Item ${i+1}" value="${r[0]}"></td><td><input type="number" data-i="${i}" data-c="1" aria-label="العدد ${i+1} | Quantity ${i+1}" value="${r[1]}" style="width:70px"></td><td><input type="number" data-i="${i}" data-c="2" aria-label="القدرة بالواط ${i+1} | Watts ${i+1}" value="${r[2]}" style="width:100px"></td><td dir="ltr">${f((+r[1]||0)*(+r[2]||0),0)} W</td><td><button type="button" class="cmdel" data-x="${i}">✕</button></td></tr>`).join('');calcLoad()}
 function calcLoad(){const conn=L.reduce((a,r)=>a+(+r[1]||0)*(+r[2]||0),0),df=Math.min(1,Math.max(.1,+$('#dfac').value||1)),kw=conn*df/1000,kva=kw/0.8,amp=kw*1000/(230*0.9);
  const gen=GEN.find(g=>g>=kva*1.25)||NaN;
  $('#lout').innerHTML=card('الحمل المربوط','Connected load',f(conn/1000,2)+' kW')+card('الحمل الفعلي (بعد معامل الطلب)','Actual load (after demand)',f(kw,2)+' kW')+card('اشتراك المولدة الأهلية (230V)','Neighbourhood generator subscription (230 V)',Math.ceil(amp)+' A')+card('مولدة خاصة مقترحة (+25%)','Suggested own generator (+25%)',(gen||'—')+' kVA');

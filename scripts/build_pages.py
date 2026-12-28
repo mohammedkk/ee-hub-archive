@@ -1005,7 +1005,7 @@ def xlab_pages():
         body = f"""<h1>{ic} {bi(ar, en)}</h1>
 <p class="sub">{bi(da, de)}</p>
 <p><a class="tbtn ghost" href="/vlab/">🔧 {bi('كل المحاكيات', 'All simulators')}</a></p>
-""" + (ROOT / "scripts" / "xlab.html").read_text(encoding="utf-8").replace('/assets/xlab-core.js"', f'/assets/xlab-core.js?v={ver("assets/xlab-core.js")}"').replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/__LAB__.js"', f'/assets/{js}.js?v={ver(f"assets/{js}.js")}"')
+""" + (ROOT / "scripts" / "xlab.html").read_text(encoding="utf-8").replace("{slug}", slug).replace('/assets/xlab-core.js"', f'/assets/xlab-core.js?v={ver("assets/xlab-core.js")}"').replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/__LAB__.js"', f'/assets/{js}.js?v={ver(f"assets/{js}.js")}"')
         (ROOT / "vlab" / slug).mkdir(parents=True, exist_ok=True)
         (ROOT / "vlab" / slug / "index.html").write_text(page(f"vlab/{slug}/", f"{ar} | {en} – بوابة الهندسة الكهربائية", de, body, None,
             [("الرئيسية", "Home", "/"), ("المختبر الافتراضي", "Virtual lab", "/vlab/"), (ar, en, None)]), encoding="utf-8")
