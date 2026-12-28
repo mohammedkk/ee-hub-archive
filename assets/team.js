@@ -361,7 +361,7 @@
     // the exam dashboard (/exam/teacher.html) inside the group; it reads window.MHKGroup for the students and the chat
     const examFrame = (sid, uid) => { const el = $("t-exam"); if (!el) return; let fr = el.querySelector("iframe");
       if (fr) { if (sid && fr.contentWindow.MHKOpenExam) fr.contentWindow.MHKOpenExam(sid, uid); return; }
-      fr = document.createElement("iframe"); fr.title = ar() ? "لوحة الامتحانات الذكية" : "Smart Exams"; fr.allow = "camera; fullscreen; clipboard-write"; fr.allowFullscreen = true;
+      fr = document.createElement("iframe"); fr.title = ar() ? "لوحة الأستاذ" : "Teacher dashboard"; fr.allow = "camera; fullscreen; clipboard-write"; fr.allowFullscreen = true;
       fr.style.cssText = "width:100%;height:max(560px,82vh);border:1px solid var(--line);border-radius:12px;background:var(--bg)";
       fr.src = "/exam/teacher.html?embed=1" + (sid ? `#s=${sid}&u=${uid || ""}` : "#tab=new"); el.appendChild(fr);
       $("t-exfs").onclick = () => { try { (fr.requestFullscreen || fr.webkitRequestFullscreen).call(fr); } catch (e) {} }; };

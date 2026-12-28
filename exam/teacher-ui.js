@@ -109,7 +109,7 @@
     const all = Object.values(C).filter(Boolean);
     const nav = document.createElement("nav"); nav.className = "tnav";
     nav.innerHTML = tabs.map(([id, t]) => `<button type="button" data-tab="${id}">${bi(...t)}</button>`).join("") + `<span class="sp"></span>`
-      + (owner && !EMBED ? (ADMIN ? `<a href="/team/#all">🗂️ ${bi("كل المجاميع", "All groups")}</a><a href="${location.pathname}">📝 ${bi("لوحة الامتحانات الذكية", "Smart Exams dashboard")}</a>` : `<a href="${location.pathname}?admin">🛡️ ${bi("لوحة المطور", "Developer dashboard")}</a>`) : "");
+      + (owner && !EMBED ? (ADMIN ? `<a href="/team/#all">🗂️ ${bi("كل المجاميع", "All groups")}</a><a href="${location.pathname}">👨‍🏫 ${bi("لوحة الأستاذ", "Teacher dashboard")}</a>` : `<a href="${location.pathname}?admin">🛡️ ${bi("لوحة المطور", "Developer dashboard")}</a>`) : "");
     home.prepend(nav);
     const show = id => { id = {tchs: "staff", roles: "stu"}[id] || id;   // names of earlier tabs in saved links
       const t = tabs.find(x => x[0] === id) || tabs[0];

@@ -148,7 +148,7 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
     if (detT && detR === role) return; clearInterval(detT); detR = role; const go = () => detCheck(db, eu, em, role).catch(() => {}); detT = setInterval(go, 5 * 60e3); go();
   }
   async function detCheck(db, eu, em, role) {
-    const tch = role === "tch", K = "mhk-det2:" + (tch ? "t:" : "") + em, KN = "mhk-detn:" + em, was = ls.get(K, 0), wn = ls.get(KN, 0), now = Date.now();
+    const tch = role === "tch", K = "mhk-det3:" + (tch ? "t:" : "") + em, KN = "mhk-detn:" + em, was = ls.get(K, 0), wn = ls.get(KN, 0), now = Date.now();
     if (detOn || was === "ok" || document.hidden || !navigator.onLine || (now - was < H3 && now - wn < H24) || !SU || low(SU.email) !== em) return;
     if (/^\/(exam\/(index\.html)?$|login|vlab\/|sim\/|quiz)/.test(location.pathname) || document.fullscreenElement || document.querySelector(".mhk-ov")) return;
     if (tch && /^\/(exam|hub|labs)\//.test(location.pathname)) return;
@@ -163,6 +163,9 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
       const letter = sc.replace(/صباحي|مسائي|الشعبة|^شعبة|section|[\s.()\-_–·]/gi, "").toUpperCase();
       const V = tch ? {title: raw("title")} : {stage: raw("stage"), section: sc === "بدون شعبة" ? sc : ({A: "أ", B: "ب", C: "ج", D: "د", E: "هـ", F: "و", "ا": "أ", "ه": "هـ"})[letter] || letter, shift: raw("shift") || (sc.match(/صباحي|مسائي/) || [""])[0]};
       if (!tch) Object.keys(F).forEach(k => { if (!F[k][1].some(x => x[0] === V[k])) V[k] = ""; });
+      // a student of a study year with no section or study, or a school leaver who named a section: asked once more, since teachers and
+      // the sections (exam/secdist.js) go by them; what they choose then stays
+      if (!tch && !ls.get("mhk-secq:" + em, 0)) { if (/^(الأولى|الثانية|الثالثة|الرابعة|الخامسة)$/.test(V.stage)) { if (V.section === "بدون شعبة") V.section = ""; if (/^(متخرج|بلا)$/.test(V.shift)) V.shift = ""; } else if (V.stage === "خريج إعدادية" && /^[أبجدهـو]+$/.test(V.section)) V.stage = ""; }
       const nm = String(old.name || rec.name || eu.displayName || "").trim(), full = () => Object.keys(F).every(k => V[k]);
       const save = () => p.exists ? ref.update(V) : ref.get().then(d => d.exists ? ref.update(V) : ref.set({email: em, name: (nm || em.split("@")[0]).slice(0, 80), handle: "", bio: "", role, joined: new Date(), lastSeen: firebase.firestore.FieldValue.serverTimestamp(), ...V}));
       const kept = Object.keys(F).every(k => old[k] === V[k]); let three = !full();
@@ -208,7 +211,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
               ${"Notification" in window && Notification.permission === "default" ? `<button type="button" data-n>🔔 ${bi("تفعيل الإشعارات", "Turn on notifications")}</button>` : ""}
               <button type="button" data-later>${saved && !rest.length ? bi("إغلاق", "Close") : bi("لاحقاً", "Later")}</button></div><p class="e" role="alert"></p></form>`;
           box.firstElementChild.onsubmit = async e => { e.preventDefault(); if (!full()) return; const ok = box.querySelector("[type=submit]"); ok.disabled = true;
-            try { await save(); three = false; if (!rest.length) { ls.set(K, "ok"); SRC.det = []; merge("det"); close(); if (ON_ME) location.reload(); return; } paint(true); box.querySelector("a,button").focus(); }
+            try { await save(); ls.set("mhk-secq:" + em, 1); three = false; if (!rest.length) { ls.set(K, "ok"); SRC.det = []; merge("det"); close(); if (ON_ME) location.reload(); return; } paint(true); box.querySelector("a,button").focus(); }
             catch (x) { ok.disabled = false; box.querySelector(".e").textContent = (en() ? "Not saved: " : "لم تُحفظ البيانات: ") + (x.code || x); } };
         };
         box.onclick = e => { const b = e.target.closest("button,a"); if (!b) return; if ("later" in b.dataset) return close();
@@ -560,7 +563,12 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
             const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? "Department · " : "القسم · ") + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
             (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
-          ls.set(K, c); } per.a = c.L; put(); };
+          // a teacher's coming invigilation turns, from the published exam timetables
+          if (role === "tch" && a && b) { const q = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("exams").where("pub", "==", true).get().catch(() => ({docs: []})), d0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10);
+            c.V = q.docs.flatMap(d => (d.data().rows || []).filter(r => r.date >= d0 && (r.inv || []).some(v => low(v.e) === em)).map(r => ({date: r.date, from: r.from, to: r.to, c: r.c, h: (r.halls || []).join("، ")}))); }
+          ls.set(K, c); }
+        const dn = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10);   // reminded the day before, and again on the day
+        per.a = c.L.concat((c.V || []).filter(r => r.date === dn(0) || r.date === dn(1)).map(r => { const td = r.date === dn(0); return {key: "iv:" + r.date + r.from + (td ? ":0" : ":1"), at: Date.parse(dn(0) + "T00:00:00+03:00"), em: "🧑‍🏫", title: en() ? `Invigilation ${td ? "today" : "tomorrow"} at ${r.from}` : `مراقبة امتحانية ${td ? "اليوم" : "غداً"} الساعة ${r.from}`, body: [r.c, r.h && (en() ? "Hall " : "قاعة ") + r.h, r.from + "–" + r.to].filter(Boolean).join(" · "), url: "/exam/dept.html#inv"}; })); put(); };
       pull().catch(() => {}); const iv = setInterval(() => { if (!document.hidden) pull().catch(() => {}); }, 31 * 60e3); un.push(() => clearInterval(iv));
     } catch (e) {} })();
     // lab equipment faults: new reports on my devices (all of them for the developer), and news of the ones I sent
@@ -589,6 +597,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           const b = await c.collection("rounds").doc(x.id).collection("by").doc(eu.uid).get(), v = b.exists ? b.data() : null, at = v && r.slots[v.k] ? t0(r.slots[v.k].s) : 0; if (v && (at < n0 || at > n0 + 864e5)) continue;
           const key = (v ? "bd:" : "bk:") + x.id, w = at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(at)) : "";
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: v ? n0 : t0(r.at), em: v ? "⏰" : "🗓️", title: v ? (en() ? `Your lab booking: board ${v.b}` : `موعد حجزك في المختبر: اللوحة ${v.b}`) : (en() ? "Lab board booking is open" : "فُتح حجز لوحات المختبر"), body: [r.title, w].filter(Boolean).join(" · "), url: "/exam/booking.html"}); } } catch (e) {} }));
+      // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
+      await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
+        for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
       ls.set(PQ, {t: Date.now(), sig, L: out}); show(out); };
     un.push(db.collectionGroup("members").where("uid", "==", eu.uid).live(async q => {
       prepOf(q.docs); MINE.clear(); q.docs.forEach(d => MINE.add(d.ref.parent.parent.id)); if (feedDraw) feedDraw();

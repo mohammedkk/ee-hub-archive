@@ -99,6 +99,63 @@ P.read = async (file, step, want) => {
   return {rows, cols: 0, col: 0};
 };
 
+/* ---------- a mark sheet: the names and every column of numbers beside them ----------
+   sheet(file, onStep) → {rows: [{n, img, bad}], cols: [{h, v: [{m, img, bad}]}]}. A number is read at two sizes: when the readings differ, or a
+   place holds ink that is no number, it is marked for the teacher to look at beside its own picture. An empty place stays empty. */
+P.num = s => { const m = String(s || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,،]/g, ".").replace(/[^\d.]/g, "").replace(/^\.+|\.+$/g, ""); return /^\d{1,3}(\.\d{1,2})?$/.test(m) ? +m : null; };
+async function number(W, T, c) { const got = [], h = c.y1 - c.y0;
+  for (const px of [48, 72, 36]) { const {data} = await W.recognize(crop(T, c, 14, Math.max(0.5, Math.min(3, px / h)))), m = P.num(data.text); if (m !== null && data.confidence > 40) { if (got.some(g => g.m === m)) return {m, bad: false}; got.push({m, c: data.confidence}); } }
+  got.sort((a, b) => b.c - a.c); return {m: got.length ? got[0].m : null, bad: true}; }
+// The digits ٠١٢٣٤٥٦٧٨٩ are few plain shapes that the reader's own data mixes up with 0-9, so they are compared with their drawings in
+// the device's fonts. blobs: the separate pieces of ink in a cell, from left to right
+function blobs(T, c) {
+  const w = c.x1 - c.x0, h = c.y1 - c.y0, b = new Uint8Array(w * h), seen = new Uint8Array(w * h), out = []; let lo = 255; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) lo = Math.min(lo, T.flat[(c.y0 + y) * T.w + c.x0 + x]); const cut = Math.min(185, (lo + 245) / 2);
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) b[y * w + x] = T.flat[(c.y0 + y) * T.w + c.x0 + x] < cut ? 1 : 0;
+  for (let s = 0; s < b.length; s++) { if (!b[s] || seen[s]) continue; const st = [s], P1 = []; seen[s] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (st.length) { const p = st.pop(), x = p % w, y = (p - x) / w; P1.push(p); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (b[q] && !seen[q]) { seen[q] = 1; st.push(q); } } }
+    const W1 = x1 - x0 + 1, H1 = y1 - y0 + 1, edge = (y0 <= 3 || y1 >= h - 4) && H1 < 6 || (x0 <= 3 || x1 >= w - 4) && W1 < 6; if (P1.length < 8 || edge) continue;
+    const m = new Uint8Array(W1 * H1); P1.forEach(p => { const x = p % w; m[((p - x) / w - y0) * W1 + x - x0] = 1; }); out.push({x0, x1, y0, y1, w: W1, h: H1, n: P1.length, m}); }
+  return out.sort((a, z) => a.x0 - z.x0); }
+const GW = 14, GH = 20;
+// a shape in a fixed grid, its proportions kept, softened so that a pixel's shift matters little
+function grid(o) { const g = new Float32Array(GW * GH), k = Math.min(GW / o.w, GH / o.h), dx = (GW - o.w * k) / 2, dy = (GH - o.h * k) / 2, cnt = new Float32Array(GW * GH); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let s = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const X = Math.floor((x + (i + .5) / 3 - dx) / k), Y = Math.floor((y + (j + .5) / 3 - dy) / k); if (X >= 0 && Y >= 0 && X < o.w && Y < o.h) s += o.m[Y * o.w + X]; } cnt[y * GW + x] = s / 9; }
+  let q = 0, mean = 0; for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let s = 0, n = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = x + i, Y = y + j, f = i || j ? (i && j ? .5 : .75) : 1; n += f; if (X >= 0 && Y >= 0 && X < GW && Y < GH) s += f * cnt[Y * GW + X]; } g[y * GW + x] = s / n; mean += s / n; } mean /= g.length; for (let i = 0; i < g.length; i++) { g[i] -= mean; q += g[i] * g[i]; } q = Math.sqrt(q) || 1; for (let i = 0; i < g.length; i++) g[i] /= q; return g; }
+let SHAPES = null;
+function shapes() { if (SHAPES) return SHAPES; SHAPES = []; const S = 90, c = canvas(S * 2, S * 2), x = c.getContext("2d", {willReadFrequently: true});
+  for (const f of ["Arial", "Tahoma", "'Times New Roman'", "'Segoe UI'", "Calibri", "'IBM Plex Sans Arabic'", "'Noto Naskh Arabic'", "'Noto Sans Arabic'", "'Geeza Pro'", "sans-serif", "serif"]) for (const b of [400, 700]) "١٢٣٤٥٦٧٨٩".split("").forEach((ch, i) => { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000"; x.font = `${b} ${S}px ${f}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(ch, S, S);
+    const d = x.getImageData(0, 0, c.width, c.height).data, flat = new Uint8Array(c.width * c.height); for (let k = 0; k < flat.length; k++) flat[k] = d[k * 4]; const B = blobs({flat, w: c.width}, {x0: 0, y0: 0, x1: c.width, y1: c.height}); if (B.length === 1) { const g = grid(B[0]); if (!SHAPES.some(s => s.d === i + 1 && s.r === B[0].w / B[0].h && s.g[60] === g[60])) SHAPES.push({d: i + 1, r: B[0].w / B[0].h, g}); } });
+  return SHAPES; }
+// tall = the usual height of a digit on this sheet: what is much smaller is ٠ or the decimal mark
+function eastern(T, c, tall) { const B = blobs(T, c).filter(o => o.h < tall * 1.9); if (!B.length) return {m: null, bad: true, s: 0}; let s = "", bad = false, sum = 0;
+  const cy = o => (o.y0 + o.y1) / 2, low = (o, i) => { const R = B.filter((b, j) => j !== i && b.h >= tall * .62); return R.length && cy(o) - R.reduce((a, b) => a + cy(b), 0) / R.length > tall * .2; };
+  B.forEach((o, i) => { if (i > 0 && i < B.length - 1 && !s.includes(".") && o.w < tall * .6 && o.h < tall && low(o, i)) { s += "."; sum += .8; return; }
+    if (o.h < tall * .62 && o.w < tall * .62) { s += "0"; if (o.w > o.h * 2.2 || o.h > o.w * 1.8) bad = true; sum += .8; return; }
+    const g = grid(o), r = o.w / o.h, best = {}; for (const q of shapes()) { let v = 0; for (let k = 0; k < g.length; k++) v += g[k] * q.g[k]; v -= Math.min(.25, Math.abs(Math.log(r / q.r)) * .15); if (!(best[q.d] >= v)) best[q.d] = v; }
+    const L = Object.entries(best).sort((a, z) => z[1] - a[1]); s += L[0][0]; sum += L[0][1]; if (L[0][1] < .62 || L[0][1] - L[1][1] < .06) bad = true; });
+  const m = P.num(s); return {m, bad: bad || m === null, s: sum / B.length}; }
+const running = v => v.length < 3 ? 0 : v.filter((m, j) => m !== null && (m === j + 1 || (j && v[j - 1] !== null && m === v[j - 1] + 1))).length / v.length;
+P.sheet = async (file, step) => {
+  step && step(0, 0); const [G, W] = await Promise.all([gray(file).catch(() => { throw new Error("image"); }), reader()]), T = table(G);
+  if (!T || T.cols.length < 2) throw new Error("table");
+  const most = Math.max(...T.cols.map(c => c.cells.length)); let nc = 0; T.cols.forEach((c, i) => { if (c.cells.length >= most * 0.6 && (c.wide > T.cols[nc].wide || T.cols[nc].cells.length < most * 0.6)) nc = i; });
+  const pic = c => crop(T, c, 0, 1).toDataURL("image/jpeg", 0.8), rows = [], C = [], N = T.cols[nc].cells, total = N.length * T.cols.length; let k = 0, top = null;
+  await W.setParameters({tessedit_pageseg_mode: "7", tessedit_char_whitelist: ""});
+  for (const c of N) { step && step(++k, total); if (c.ink < 20) continue; const d = await careful(W, T, c); if (P.isHead(d.text)) { top = c; continue; } const r = row(d.text, d.confidence, ""); if (r.n) rows.push({...r, img: pic(c), c}); }
+  const beside = (col, c) => col.cells.find(x => { const a = Math.max(x.y0, c.y0), z = Math.min(x.y1, c.y1); return z - a > (c.y1 - c.y0) * 0.5; });
+  const others = T.cols.map((col, i) => ({col, i, cs: rows.map(r => { const c = beside(col, r.c); return c && c.ink >= 3 ? c : null; })})).filter(o => o.i !== nc && o.cs.some(Boolean));
+  const hs = others.flatMap(o => o.cs.filter(Boolean).flatMap(c => blobs(T, c).map(b => b.h))).sort((a, b) => a - b), tall = hs[Math.floor(hs.length * .7)] || 20;
+  const east = o => o.cs.map(c => c ? eastern(T, c, tall) : {m: null, bad: false, s: 0}), west = async o => { await W.setParameters({tessedit_char_whitelist: "0123456789."}); const v = []; for (const c of o.cs) { step && step(Math.min(++k, total), total); if (!c) { v.push({m: null, bad: false}); continue; } const x = await number(W, T, c); if (Number.isInteger(x.m) && blobs(T, c).some((b, i, L) => i && i < L.length - 1 && b.h < tall * .4)) x.bad = true;   // a decimal point that was not read
+    v.push(x); } return v; };
+  // which digits the sheet is written in: the serial column (1, 2, 3 …) tells; without one, both readings are weighed and all is marked for a look
+  others.forEach(o => { o.e = east(o); }); let kind = others.some(o => running(o.e.map(x => x.m)) >= .7) ? "e" : ""; if (!kind) { for (const o of others) { o.w = await west(o); if (running(o.w.map(x => x.m)) >= .7) { kind = "w"; break; } } }
+  const sure = !!kind; if (!kind) { const f = L => { const v = L.flat().filter(x => x.m !== null); return v.filter(x => !x.bad).length; }; kind = f(others.map(o => o.e)) > f(others.map(o => o.w)) ? "e" : "w"; }
+  for (const o of others) { const v = kind === "e" ? o.e : o.w || await west(o); let h = ""; const n = v.filter(x => x.m !== null).length; if (!n || running(v.map(x => x.m)) >= .7 && !C.serial) { if (n) C.serial = 1; continue; } if (n < Math.min(3, rows.length * .2)) continue;
+    const hc = top && beside(o.col, top); if (hc && hc.ink > 8) { await W.setParameters({tessedit_char_whitelist: ""}); h = (await careful(W, T, hc)).text.replace(/[\u200e\u200f]/g, "").replace(/\s+/g, " ").trim().slice(0, 60); }
+    C.push({h, v: v.map((x, j) => ({m: x.m, bad: x.bad || !sure && x.m !== null, img: o.cs[j] ? pic(o.cs[j]) : ""}))}); }
+  await W.setParameters({tessedit_char_whitelist: ""});
+  return {rows: rows.map(({c, ...r}) => r), cols: [...C], kind, sure};
+};
+
 /* ---------- a real Excel file (.xlsx), right to left, written here without a library ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
 function zip(files) {

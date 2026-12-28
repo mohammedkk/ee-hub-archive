@@ -131,7 +131,9 @@ async function teacher(u, em, owner) {
       T.lec = q.docs.map(d => ({id: d.id, ...d.data()})).sort(byDate);
       T.lec.forEach(l => { if (tasks(l).length && !T.subs["p" + l.id]) { T.subs["p" + l.id] = 1; un.push(lref(l.id).collection("prep").onSnapshot(s => { T.prep[l.id] = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); draw(); }, () => {})); }
         if (!T.subs[l.id]) { T.subs[l.id] = 1; un.push(lref(l.id).collection("in").onSnapshot(s => { T.rec[l.id] = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); draw(); }, fail)); } });
-      if (T.open && !T.lec.some(l => l.id === T.open)) { T.open = null; $("at-live").hidden = true; } draw(); }, e => { $("at-reg").hidden = true; fail(e); }));
+      if (T.open && !T.lec.some(l => l.id === T.open)) { T.open = null; $("at-live").hidden = true; } draw();
+      // from the section's timetable (exam/section.js): the form of that day's lecture, with its date filled in
+      const day0 = H.get("d"); if (day0 && !T.gone && cid === H.get("class") && /^\d{4}-\d\d-\d\d$/.test(day0)) { T.gone = 1; if (!T.lec.some(l => l.date === day0)) { form(null, day0 > new Date(Date.now() + 108e5).toISOString().slice(0, 10)); $("af-d").value = day0; } } }, e => { $("at-reg").hidden = true; fail(e); }));
   }
 
   // a lecture was closed: whoever is on leave granted by the coordinator becomes excused, and the coordinator gets the count

@@ -73,12 +73,14 @@ C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >=
 
 // "2:30–4:30" → ["14:30", "16:30"]: an hour before 7 is in the afternoon
 C.times = t => { const m = String(t || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/); if (!m) return null; const f = (h, i) => String(+h < 7 ? +h + 12 : +h).padStart(2, "0") + ":" + i, a = f(m[1], m[2]); let b = f(m[3], m[4]); if (b <= a) b = String(+m[3] + 12).padStart(2, "0") + ":" + m[4]; return [a, b]; };
+// the times of a day's lectures in their order: an evening's «7:30–8:30» after «6:30–7:30» is 19:30, not the morning
+C.slotTimes = slots => { let last = ""; const up = x => String(+x.slice(0, 2) + 12).padStart(2, "0") + x.slice(2); return (slots || []).map(s => { let t = C.times(s); if (t && t[0] < last && +t[0].slice(0, 2) < 12) t = [up(t[0]), +t[1].slice(0, 2) < 12 ? up(t[1]) : t[1]]; if (t) last = t[0]; return t; }); };
 // the people named in a timetable cell («م.م سالم + م.م هدى»), without their titles
 C.names = t => String(t || "").split(/\+|،|\n/).map(x => norm(x.replace(/^\s*(?:[أام]\s*\.\s*)*(?:[دمأا]\s*[.\s]\s*)?/, ""))).filter(Boolean);
 // is this teacher in the cell: by the linked email, or by a name of two words or more that lies inside theirs, in order from the first
 C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = norm(String(name || "").replace(/^.*[:：]/, "")).split(" "); return C.names(c.t).some(n => { const w = n.split(" "); return w.length > 1 && w[0] === W[0] && w.every(x => W.includes(x)); }); };
 // lectures of following hours joined: [{d, s, n hours, c, t, te, h, k, tm: [from, to]}]
-C.blocks = (cells, slots) => { const out = []; [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = C.times((slots || [])[c.s]); if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
+C.blocks = (cells, slots) => { const out = [], ST = C.slotTimes(slots); [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = ST[c.s] || null; if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
 // clashes in the weekly timetables: the same teacher, hall or section at the same time of the same study
 C.clashes = (cells, all) => { const out = [];
   cells.forEach((c, i) => { all.concat(cells.map((x, j) => ({...x, _j: j}))).forEach(o => { if (o._j === i || (o._j !== undefined && o._j < i)) return;

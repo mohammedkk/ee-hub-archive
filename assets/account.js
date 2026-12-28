@@ -5,7 +5,7 @@
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
 (() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=71b1eb77"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=2a47c66e"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
 (() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=9fc2dc11"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
@@ -1173,7 +1173,7 @@ async function reqBox(u) {
   const go = `<a class="tbtn" href="/exam/teacher.html#requests">${bi("افتح الطلبات واقبلها أو ارفضها", "Open the requests to accept or reject")}</a>`;
   let ea; try { ea = firebase.app("exam"); } catch (e) { try { ea = firebase.initializeApp({apiKey: "AIzaSyC3b99ygVIeJUlly9amj1MCodZhj5eA4iA", authDomain: "exam-test2026.firebaseapp.com", projectId: "exam-test2026", storageBucket: "exam-test2026.firebasestorage.app", messagingSenderId: "150655928165", appId: "1:150655928165:web:cfb84e17d973b42aac038c"}, "exam"); } catch (x) { box.innerHTML = go; return; } }
   const eu = await new Promise(res => { const off = ea.auth().onAuthStateChanged(x => { off(); res(x); }, () => res(null)); });
-  if (!eu || (eu.email || "").toLowerCase() !== (u.email || "").toLowerCase()) { box.innerHTML = `<p style="margin:0 0 6px">${bi("لعرض عدد الطلبات هنا افتح لوحة الامتحانات الذكية وسجّل الدخول فيها مرة واحدة بنفس الحساب.", "To see the count here, open the exam dashboard and sign in there once with the same account.")}</p>` + go; return; }
+  if (!eu || (eu.email || "").toLowerCase() !== (u.email || "").toLowerCase()) { box.innerHTML = `<p style="margin:0 0 6px">${bi("لعرض عدد الطلبات هنا افتح لوحة الأستاذ وسجّل الدخول فيها مرة واحدة بنفس الحساب.", "To see the count here, open the exam dashboard and sign in there once with the same account.")}</p>` + go; return; }
   try {
     const d = ea.firestore(), [sr, tr] = await Promise.all([d.collection("studentRequests").where("status", "==", "pending").get(), d.collection("teacherRequests").where("status", "==", "pending").get()]);
     const nm = q => q.docs.slice(0, 6).map(x => esc(x.data().name || x.id)).join("، ") + (q.size > 6 ? " …" : "");
