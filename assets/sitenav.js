@@ -57,6 +57,7 @@ const MENU = [
   {ar: "ℹ️ حول التطبيق", en: "ℹ️ About", about: true, items: [
     ["/credit/#pay", "💳 آلية الدفع وشحن الرصيد", "💳 Payment and top-up"],
     ["/credit/#balance", "🔋 رصيدي المتبقي", "🔋 My remaining credit"],
+    ["/privacy/", "🔒 الخصوصية وبيانات المستخدمين", "🔒 Privacy and user data"],
     ["#about-app", "🔄 إصدار التطبيق وتحديثه", "🔄 App version and update"]]}
 ];
 const bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e}</span>`;
