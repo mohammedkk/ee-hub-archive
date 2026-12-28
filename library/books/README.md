@@ -1,6 +1,6 @@
 # Openly licensed books hosted in the library
 
-**Moved (24 December 2026):** the books themselves are now kept encrypted in the repository mohammedkk/books and served at /books/*.bin. They open only in the library reader, for approved accounts (key: Firestore manualKeys/library in the exam project). New books: fetch as before, then encrypt with the same key into mohammedkk/books and list them in scripts/library_hosted.json.
+**Where the books are:** in the repository mohammedkk/books, served at /books/*.pdf and opened by the library reader, which also keeps them on the device for reading offline. They are not encrypted: they are openly licensed, and the developer decided on 27 December 2026 that the library need not be private. New books: fetch them (scripts/library_fetch.py), add the PDFs to mohammedkk/books and list their sizes in scripts/library_hosted.json. Keep that repository under 1 GB.
 
 Each PDF was copied from its publisher's own site (scripts/library_fetch.py), or made from its author's public repository, on 23 and 24 December 2026. The licence of each book is the author's; it is also printed inside the book. Use is non-commercial and free of charge.
 

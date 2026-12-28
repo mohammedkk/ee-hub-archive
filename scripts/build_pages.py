@@ -804,8 +804,8 @@ def course_refs():
     # a fifth item in an open book's entry is its file in library/books/: the PDF is kept on this site and read offline
     def hosted(k):
         if len(O[k]) < 5: return None
-        n = O[k][4]; sz = HOSTED_BOOKS.get(n)   # books live encrypted in the "books" repository (mohammedkk.github.io/books/)
-        return {"id": "h-" + n, "title": O[k][0], "pdf": "/books/" + n + ".bin", "aad": "library/" + n, "bytes": sz} if sz else None
+        n = O[k][4]; sz = HOSTED_BOOKS.get(n)   # the books are in the "books" repository (mohammedkk.github.io/books/)
+        return {"id": "h-" + n, "title": O[k][0], "pdf": "/books/" + n + ".pdf", "bytes": sz} if sz else None
     HOSTED = [h for h in map(hosted, O) if h]
     def ob(k):
         t, a, lic, u = O[k][:4]; h = hosted(k)
