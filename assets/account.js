@@ -250,18 +250,24 @@ async function credit(u) {
   const [d, req, pay] = await Promise.all([g("credits", em), g("creditReqs", em), g("config", "pay").catch(() => ({}))]);
   const bought = d.bought || 0, used = Math.min(bought, (d.used || 0) + pending(u));
   const at = x => x && x.toMillis ? x.toMillis() : 0;
+  // units the developer added directly (without a request) are announced here once, at no extra read
+  const top = at(d.topAt), seen = lsGet("mhk-ctop:" + em); if (top && top !== seen) { lsSet("mhk-ctop:" + em, top);
+    if (d.by !== "code" && Date.now() - top < 7 * 864e5 && Math.abs(top - at(req.done)) > 5000) note3(bi(`🔋 أُضيف رصيد إلى حسابك، وأصبح رصيدك ${bought - used} وحدة.`, `🔋 Credit was added. You now have ${bought - used} units.`)); }
   lsSet("mhk-cleft", {u: u.uid, n: bought - used});     // shown in the «About» menu
   lsSet("mhk-creq:" + em, req.status === "new" ? 1 : 0);   // the bell listens for the answer only while a request waits
   const st = lsGet(K(u, "st")); if (st) lsSet(K(u, "st"), {...st, left: bought - used, bought, sims: d.sims || [], open: pay.open === true, wait: req.status === "new" ? req.sims : []});
-  return {bought, used, left: bought - used, sims: d.sims || [], open: pay.open === true, req: req.status ? {...req, at: at(req.at), done: at(req.done)} : null, topAt: d.topAt ? d.topAt.toMillis() : 0};
+  return {bought, used, left: bought - used, per: d.per || {}, sims: d.sims || [], open: pay.open === true, req: req.status ? {...req, at: at(req.at), done: at(req.done)} : null, topAt: d.topAt ? d.topAt.toMillis() : 0};
 }
+// a short message over the page, inside full screen too
+function note3(h) { const o = document.createElement("div"); o.setAttribute("role", "status"); o.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;max-width:92vw;background:#0b4f6c;color:#fff;padding:12px 18px;border-radius:12px;font:700 15px/1.7 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)"; o.innerHTML = h;
+  const put = () => (document.fullscreenElement || document.body).append(o); if (document.body) put(); else addEventListener("DOMContentLoaded", put); setTimeout(() => o.remove(), 9000); }
 let flushing = null;
 function flushCredit(u) {
   if (flushing) return flushing; const n = pending(u); if (!n || !db || !navigator.onLine) return Promise.resolve();
-  const ref = db.collection("credits").doc(u.email.toLowerCase());
+  const ref = db.collection("credits").doc(u.email.toLowerCase()), per = lsGet(K(u, "per")) || {};   // per = in which simulator the units were used
   return flushing = db.runTransaction(async tx => { const s = await tx.get(ref); if (!s.exists) return; const d = s.data(), used = Math.min(d.bought || 0, (d.used || 0) + n);
-    if (used > (d.used || 0)) tx.update(ref, {used, at: firebase.firestore.FieldValue.serverTimestamp()}); })
-    .then(() => lsSet(K(u, "pend"), Math.max(0, pending(u) - n))).catch(() => {}).finally(() => { flushing = null; });
+    if (used > (d.used || 0)) { const w = {used, at: firebase.firestore.FieldValue.serverTimestamp()}; Object.keys(per).forEach(k => { w["per." + k] = firebase.firestore.FieldValue.increment(per[k]); }); tx.update(ref, w); } })
+    .then(() => { lsSet(K(u, "pend"), Math.max(0, pending(u) - n)); const now = lsGet(K(u, "per")) || {}; Object.keys(per).forEach(k => { now[k] = (now[k] || 0) - per[k]; if (now[k] <= 0) delete now[k]; }); lsSet(K(u, "per"), now); }).catch(() => {}).finally(() => { flushing = null; });
 }
 const M = {on: false, panel: false, timer: null, left: 0, act: 0, u: null, el: null};
 ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(e => addEventListener(e, () => { M.act = Date.now(); }, {passive: true, capture: true}));
@@ -270,7 +276,7 @@ function meterPaint(paused) {
   if (!M.el) { M.el = document.createElement("a"); M.el.id = "mhk-meter"; M.el.href = "/credit/#balance"; M.el.target = "_blank";
     M.el.style.cssText = "position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:9991;padding:6px 14px;border-radius:20px;font:700 14px system-ui,sans-serif;color:#fff;text-decoration:none;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.35)"; }
   const host = document.fullscreenElement || document.webkitFullscreenElement || document.body; if (M.el.parentNode !== host) host.appendChild(M.el);
-  M.el.style.background = M.left <= 5 ? "#b3261e" : paused ? "#5b6b75" : "#0b4f6c";
+  M.el.style.background = M.left <= 10 ? "#b3261e" : paused ? "#5b6b75" : "#0b4f6c";
   M.el.innerHTML = (paused ? "⏸️ " : "🔋 ") + bi(`الرصيد المتبقي: ${M.left} وحدة${paused ? " · العدّ متوقف" : ""}`, `${M.left} units left${paused ? " · paused" : ""}`);
 }
 function startMeter(u, c, panel) {
@@ -279,7 +285,9 @@ function startMeter(u, c, panel) {
   M.timer = setInterval(() => {
     const paused = document.hidden || Date.now() - M.act > IDLE; if (paused) return meterPaint(true);
     let sec = (lsGet(K(u, "sec")) || 0) + TICK;
-    if (sec >= 60) { sec -= 60; lsSet(K(u, "pend"), pending(u) + 1); M.left--; lsSet("mhk-cleft", {u: u.uid, n: M.left}); const st = lsGet(K(u, "st")); if (st) lsSet(K(u, "st"), {...st, left: M.left}); if (pending(u) >= 5) flushCredit(u); }
+    if (sec >= 60) { sec -= 60; lsSet(K(u, "pend"), pending(u) + 1); const id = simId(SIM_KEY), per = lsGet(K(u, "per")) || {}; if (/^[\w-]{1,30}$/.test(id)) { per[id] = (per[id] || 0) + 1; lsSet(K(u, "per"), per); } M.left--;
+      if (M.left === 10) note3(bi(`⚠️ بقي في رصيدك 10 وحدات. احفظ نتائجك أو <a href="${esc(payHref())}" target="_blank" style="color:#ffd9a8">اشحن رصيدك</a> لتكمل دون انقطاع.`, `⚠️ 10 units left. Save your results or <a href="${esc(payHref())}" target="_blank" style="color:#ffd9a8">top up</a> to go on without a break.`));
+      lsSet("mhk-cleft", {u: u.uid, n: M.left}); const st = lsGet(K(u, "st")); if (st) lsSet(K(u, "st"), {...st, left: M.left}); if (pending(u) >= 5) flushCredit(u); }
     lsSet(K(u, "sec"), sec); meterPaint();
     if (M.left <= 0) { stopMeter(); lockPaid(u, {spent: true}); }
   }, TICK * 1000);
@@ -302,7 +310,8 @@ async function enter(u, key, o) {
   const a = await simAccess(u, key).catch(() => ({ok: false}));
   if (a.ok && a.credit) { await askCredit(a.credit); closeOverlay(); startMeter(u, a.credit); } else lockPaid(u, {...o, spent: a.spent});
 }
-window.MHKCredit = {read: async u => { await flushCredit(u); lsSet(K(u, "st"), null); return credit(u); }, sims: simConfig,
+window.MHKCredit = {log: async u => (await db.collection("creditLog").where("email", "==", u.email.toLowerCase()).limit(100).get()).docs.map(d => d.data()).sort((a, b) => (b.at ? b.at.toMillis() : 0) - (a.at ? a.at.toMillis() : 0)),
+  read: async u => { await flushCredit(u); lsSet(K(u, "st"), null); return credit(u); }, sims: simConfig,
   // a request to the developer: usd paid (0 = use the credit already there), the simulators wanted, and how to find the transfer
   send: async (u, o) => { const em = u.email.toLowerCase();
     await db.collection("creditReqs").doc(em).set({uid: u.uid, email: em, name: nameOf(u).slice(0, 80), usd: o.usd, sims: o.sims.slice(0, 30), ref: String(o.ref || "").trim().slice(0, 200), status: "new", at: firebase.firestore.FieldValue.serverTimestamp()});
@@ -346,6 +355,7 @@ window.mhkRedeem = async code => {
     const v = await tx.get(vref); if (!v.exists) throw new Error("bad"); if (v.data().usedBy) throw new Error("used");
     const units = v.data().units;
     if (units) { const s = await tx.get(cref), d = s.exists ? s.data() : {}; out.units = units;
+      tx.set(db.collection("creditLog").doc(code), {email: em, name: nameOf(u).slice(0, 80), kind: "code", usd: v.data().usd || 0, units, left: Math.max(0, (d.bought || 0) - (d.used || 0)) + units, at: now});
       tx.set(cref, {bought: (d.bought || 0) + units, used: d.used || 0, code, by: "code", topAt: now, at: now}, {merge: true}); }
     else { const s = await tx.get(sref), cur = s.exists && s.data().until ? s.data().until.toMillis() : 0;
       out.until = Math.max(cur, Date.now()) + (v.data().months || 1) * 30 * 864e5;
@@ -1417,5 +1427,11 @@ function certificate(name, min, tch) {
   <div class="s"><div>التاريخ: ${d}<br>رمز الشهادة: <span dir="ltr">${id}</span></div><div>محمد حمزة خضر<br>مطوّر البوابة</div></div></div></body></html>`);
   w.document.close();
 }
+// simulator inputs whose caption stands before them without being tied to them: a tap on the caption and a screen reader both find the input
+if (SIM) { let n = 0; const tie = () => document.querySelectorAll("main input:not([type=hidden]),main select,main textarea").forEach(e => {
+  if ((e.labels && e.labels.length) || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.title) return;
+  const p = e.previousElementSibling, l = p && p.tagName === "LABEL" ? p : p && p.querySelector && p.querySelector("label"); if (l && !l.htmlFor) { l.htmlFor = e.id = e.id || "mhk-f" + (++n); return; }
+  const c = document.documentElement.dataset.lang === "en" ? "ar" : "en", td = e.closest("td"), h = td && td.closest("table").rows[0].cells[td.cellIndex], x = (h && h !== td ? h : p || e.parentElement).cloneNode(true); x.querySelectorAll(`[lang="${c}"],select,input,option`).forEach(y => y.remove()); const t = x.textContent.replace(/\s+/g, " ").trim(); if (t) e.setAttribute("aria-label", t.slice(0, 80)); });
+  addEventListener("load", () => { tie(); setTimeout(tie, 1500); }); document.addEventListener("focusin", tie); }
 })();
 

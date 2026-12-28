@@ -14,7 +14,7 @@ const fold = s => num(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").rep
 const DAY = 864e5, MIN = 3, KEEP = {}, num = s => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, "").replace(/٫/g, ".").replace(/٬/g, "");
 // the text a person sees in a cell: one language, the chosen option of a list, what is typed in a box
 function text(c) {
-  if (!c) return ""; const s = c.querySelector("select"), i = c.querySelector("input"); if (s) return (s.selectedOptions[0] || {}).textContent || ""; if (i) return i.type === "checkbox" || i.type === "radio" ? (c.textContent.trim() ? plain(c) : i.checked ? tx("نعم", "Yes") : tx("لا", "No")) : i.value; return plain(c); }
+  if (!c) return ""; const on = c.querySelector(".at-s"); if (on) { const b = on.querySelector("[aria-pressed=true]"); return b ? plain(b) : ""; } const s = c.querySelector("select"), i = c.querySelector("input"); if (s) return (s.selectedOptions[0] || {}).textContent || ""; if (i) return i.type === "checkbox" || i.type === "radio" ? (c.textContent.trim() ? plain(c) : i.checked ? tx("نعم", "Yes") : tx("لا", "No")) : i.value; return plain(c); }
 const plain = c => plain0(c).replace(/[\u2066-\u2069]/g, "");   // without the invisible marks sitenav.js puts round values
 function plain0(c) { if (!c.querySelector("[lang],svg,style,br,small,button")) return c.textContent.trim(); const d = c.cloneNode(true); d.querySelectorAll(`[lang="${en() ? "ar" : "en"}"],svg,style,button`).forEach(x => x.remove()); d.querySelectorAll("br,small,div").forEach(x => x.before("\n")); return d.textContent.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); }
 const first = s => s.split("\n")[0].trim();
