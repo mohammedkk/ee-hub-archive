@@ -535,7 +535,8 @@ VIEW.abs = el => {
 };
 
 /* ---------- evening lecture pay: the teachers' forms, checked here, then signed by the head (exam/evepay.js) ---------- */
-VIEW.pay = el => EVEPAY.office(el, {D: D(), em: S.em, me: S.owner && !S.me ? tx("المطور", "Developer") : tname(S.me), role: S.head ? "head" : "crd", tts: Object.values(S.tt), tch: S.tch.filter(t => C.did(t.inst, t.dept) === S.did), dept: S.dept, info: {univ: S.info.univ, college: S.info.college || S.dept.college || "", dept: S.info.dept}, now, B, stampL, note: (b, e, n, t) => note(b, e, null, {n}, t), say, busy});
+VIEW.pay = el => EVEPAY.office(el, {D: D(), em: S.em, me: S.owner && !S.me ? tx("المطور", "Developer") : tname(S.me), role: S.head ? "head" : "crd", tts: Object.values(S.tt), tch: S.tch.filter(t => C.did(t.inst, t.dept) === S.did), dept: S.dept, info: {univ: S.info.univ, college: S.info.college || S.dept.college || "", dept: S.info.dept}, now, B, stampL, note: (b, e, n, t) => note(b, e, null, {n}, t), say, busy,
+  unpub: rolls().filter(r => r.shift === "مسائي" && !(S.tt[r.id] || {}).pub).map(r => C.rname(r, !ar()))});
 
 /* ---------- the deputy ---------- */
 VIEW.dep = async el => {
