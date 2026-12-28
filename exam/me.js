@@ -50,6 +50,7 @@
         const uid = JOIN.u.uid, ref = db.collection("profiles").doc(uid), p = await ref.get().then(d => d.exists ? d.data() : null).catch(() => null);
         if (p) { const u = {name: x.name, role: "stu", univ: x.univ, dept: x.dept, stage: x.stage, section: x.section, shift: x.shift, ...(x.college ? {college: x.college} : {})}, h = db.collection("handles").doc(x.h);
           if (x.h) await h.set({uid}).then(() => { u.handle = x.h; }, () => {});
+          (p.lock || []).forEach(k => delete u[k]);   // what the developer set stays
           await ref.update(u).then(() => (u.handle && p.handle && p.handle !== x.h ? db.collection("handles").doc(p.handle).delete() : 0)).catch(e2 => console.warn("page", e2.code || e2)); }
         m.className = "msg ok"; m.innerHTML = bi("🎉 فُعّل حسابك، وصرت طالباً موثّقاً.", "🎉 Activated: you are a verified student."); setTimeout(() => location.reload(), 1500);
       } catch (er) { m.className = "msg err"; m.innerHTML = er.code === "permission-denied" ? bi("تعذّر التفعيل. ربما استُعمل الرابط، أو لم تؤكّد بريدك بعد.", "Could not activate: the link may be used, or your email is not confirmed yet.") : esc(er.code || String(er)); const k = $("ac-ok"); if (k) k.disabled = false; } };

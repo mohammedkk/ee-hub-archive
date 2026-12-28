@@ -22,7 +22,7 @@ window.PROBLEMS = (() => {
   const ROLE = {stu: ["طالب موثّق", "Verified student"], sub: ["مستخدم غير موثّق", "User, not verified"], tch: ["أستاذ", "Teacher"], crd: ["مقرر القسم", "Coordinator"]}, TO = {tch: ["الأستاذ", "Teacher"], crd: ["مقرر القسم", "Coordinator"], own: ["المطور", "Developer"]};
   P.steps = (t, me) => (me === "own" ? OWN[t.ask || ""] || OWN[""] : (P.KINDS[t.k] || P.KINDS.other)[me] || P.KINDS.other[me] || []);
   // what a problem's own diagnosis says, in words (the keys of exam/dept-notes.js)
-  const DIAG = {mail: "بريده غير مؤكَّد", exam: "لا حساب له في لوحة الامتحانات", ver: "غير موثّق كطالب", list: "اسمه غير مرتبط بالقائمة الرسمية", diff: "بيانات ملفه تختلف عن القائمة", page: "ملفه الشخصي ناقص"};
+  const DIAG = {mail: "بريده غير مؤكَّد", exam: "صفحته في الامتحانات لم تُنشأ بعد (تُنشأ تلقائياً بعد تأكيد بريده)", ver: "غير موثّق كطالب", list: "اسمه غير مرتبط بالقائمة الرسمية", diff: "بيانات ملفه تختلف عن القائمة", page: "ملفه الشخصي ناقص"};
   P.cause = d => (d || []).map(k => DIAG[k]).filter(Boolean).join("، ");
   P.id = (em, k) => low(em) + "~" + k;
 
@@ -77,7 +77,7 @@ window.PROBLEMS = (() => {
     await P.draw(box, {db, em, name, me: "tch", found: found.slice(0, 200), refresh: h => P.teacher(box, {db, em, name}).then(() => { if (h) { const m = box.querySelector("[data-m]"); m.hidden = false; m.className = "msg ok"; m.innerHTML = h; } }), count: P.badge}); };
 
   // the card «مشاكل المستخدمين» of exam/teacher.html, for a teacher and, with ?admin, for the developer
-  const card = () => { const c = document.getElementById("c-prob"); if (!c || typeof EXA === "undefined") return; const u = EXA.auth().currentUser; c.hidden = !u; if (!u || window.MHKTab !== "prob") return; const b = document.getElementById("pb-box"), db = EXA.firestore(), em = low(u.email), adm = /[?&]admin\b/.test(location.search); (adm && X().isAdmin(u) ? P.own(b, {db, em}) : P.teacher(b, {db, em, name: u.displayName || em})).catch(e => { b.innerHTML = `<p class="msg err">${esc(e.code || String(e))}</p>`; }); };
+  const card = () => { const c = document.getElementById("c-prob"); if (!c || typeof EXA === "undefined") return; const u = EXA.auth().currentUser; c.hidden = !u; if (!u || window.MHKTab !== "prob") return; const b = document.getElementById("pb-box"), db = EXA.firestore(), em = low(u.email), adm = /[?&]admin\b/.test(location.search), fx = document.getElementById("fx-in"); if (fx) { fx.hidden = !(adm && X().isAdmin(u) && window.OWNPROF); if (!fx.hidden) OWNPROF.inbox(document.getElementById("fx-list"), {db}); } (adm && X().isAdmin(u) ? P.own(b, {db, em}) : P.teacher(b, {db, em, name: u.displayName || em})).catch(e => { b.innerHTML = `<p class="msg err">${esc(e.code || String(e))}</p>`; }); };
   addEventListener("mhk-tab", card); if (typeof EXA !== "undefined") EXA.auth().onAuthStateChanged(card);
   return P;
 })();
