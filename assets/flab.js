@@ -496,7 +496,7 @@ function table() {
   $('ftab').innerHTML = h + `<tbody>${b || `<tr><td colspan="${E.cols.length + 2}">${tx('لا توجد قراءات بعد', 'No readings yet')}</td></tr>`}</tbody>`;
 }
 // tells the preparation task (assets/prelab.js) whether this reading was taken on a complete circuit and matches theory
-function announce(r) { const f = nets(), j = E.cols.map((c, k) => judge(r, k)); window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, need: 1,
+function announce(r) { const f = nets(), j = E.cols.map((c, k) => judge(r, k)); window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, need: 1, zero: r.v.every(v => v === null || Math.abs(v) <= 1e-9) && !j.some(x => x[0] === '❌'),
   wired: E.w.every(([a, b]) => f(a) === f(b)) && setItems().filter((x, k) => k < ['M1', 'M2'].filter(n => (E.set || {})[n]).length).every(x => x[1]),
   ok: r.v.some(v => v !== null && Math.abs(v) > 1e-9) && !j.some(x => x[0] === '❌') && (!E.th || j.some(x => x[0] === '✅'))}})); }
 function record() { const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); rows.push(r0); save(); table(); snd('rec'); return XM.push(); } rows.push(r0); announce(r0); save(); table(); snd('rec'); if (window.XLABR) window.XLABR.onRecord(rows.filter(r => r.e === E.id).length); }

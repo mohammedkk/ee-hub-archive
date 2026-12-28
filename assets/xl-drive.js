@@ -81,7 +81,10 @@ function invStep(S, sim, dt) {
 }
 function dcMotor(S, dt, I) { if (S.ld !== 'M') return; const T = DCM.k * I, TL = S.w > 0.5 ? S.TL : Math.min(S.TL, T); S.w = Math.max(0, S.w + (T - TL - 0.002 * S.w) / DCM.J * dt); S.n = S.w * 60 / (2 * Math.PI); }
 /* ---------------- VFD (frame-rate model) ---------------- */
-function vfdStep(S, R, dt, X) {
+// The motor's torque curve is steep: with one step per frame a slow phone (under 25 frames a second) made the speed swing and showed twice the real
+// starting current. The frame is cut into steps of 4 ms, whatever the device.
+function vfdStep(S, R, dt, X) { const n = Math.max(1, Math.ceil(dt / 0.004)); for (let i = 0; i < n; i++) vfdSub(S, R, dt / n, X); R.hist.push([R.t, S.n, R.fo, R.I, R.vdc]); while (R.hist.length && R.t - R.hist[0][0] > 12) R.hist.shift(); }
+function vfdSub(S, R, dt, X) {
   const v = S.vf; R.vdc = R.vdc == null ? 540 : R.vdc; R.fo = R.fo == null ? 0 : R.fo;
   if (v.trip) { R.fo = 0; }
   else if (v.dol) R.fo = 50;
@@ -104,7 +107,6 @@ function vfdStep(S, R, dt, X) {
   if (v.br && R.vdc > 700) { R.vdc = 700 + (R.vdc - 700) * Math.exp(-dt / 0.01); R.brOn = true; } else R.brOn = false;
   if (R.vdc > 800 && !v.trip) { v.trip = ['خطأ OV: جهد ناقل DC تجاوز 800 V أثناء الإبطاء', 'OV fault: DC bus above 800 V while decelerating']; v.run = false; X.SND.play('warn'); R.ovTrip = true; }
   R.T = T; R.I = I; R.pkI = Math.max(R.pkI || 0, I);
-  R.hist.push([R.t, S.n, f, I, R.vdc]); while (R.hist.length && R.t - R.hist[0][0] > 12) R.hist.shift();
   X.SND.hum('im', Math.min(1, Math.abs(S.n) / 1500 * 0.8 + (I > 2 * IM.In ? 0.4 : 0)), 30 + Math.abs(S.n) / 1500 * 70);
   X.SND.hum('pwm', S.vf.dol || f < 0.2 ? 0 : 0.25, 2000, 'sine');
 }
