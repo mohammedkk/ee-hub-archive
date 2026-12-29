@@ -607,7 +607,9 @@ service cloud.firestore {
       allow update: if verified() && resource.data.st == 'new' && request.time < resource.data.until
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'em', 'usedAt'])
         && request.resource.data.st == 'used' && request.resource.data.em == email() && request.resource.data.usedAt == request.time
-        && !ownerEmail(email()) && !exists(/databases/$(database)/documents/teachers/$(email())) && !exists(/databases/$(database)/documents/coordinators/$(email()));
+        && !ownerEmail(email()) && !exists(/databases/$(database)/documents/teachers/$(email())) && !exists(/databases/$(database)/documents/coordinators/$(email()))
+        // one already tied to a name on the department's lists cannot use up a classmate's code
+        && !exists(/databases/$(database)/documents/depts/$(resource.data.did)/people/$(email()));
       // the name on the list has been tied to that account
       allow update: if (owner() || (crd() && resource.data.did == crdDoc().did)) && resource.data.st == 'used'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st']) && request.resource.data.st == 'done';
