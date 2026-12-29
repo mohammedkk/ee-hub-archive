@@ -18,7 +18,7 @@ function bone(w) {
 const mid = w => { const x = w.slice(1, -1); return /[\u0621-\u064A]/.test(w) ? (/ي/.test(x) ? "i" : /و/.test(x) ? "u" : "") : (/[iey]/.test(x) ? "i" : ""); };
 const word = w => ({w, a: /[\u0621-\u064A]/.test(w), k: bone(w), v: mid(w)});
 // words of a name; عبد + the next word are one name
-M.words = s => norm(s).replace(/([a-z])[^\u0621-\u064Aa-z]+/g, "$1 ").replace(/[^\u0621-\u064Aa-z ]+/g, " ").replace(/(^| )(عبد|abd|abdul|abdal|abdel) +(?=\S)/g, "$1$2").replace(/(^| )ام +البنين/g, "$1امالبنين").replace(/(^| )(ابو|بن|ibn|bin|al|el) +(?=\S)/g, "$1").split(/ +/).filter(x => x.length > 1).map(word);
+M.words = s => norm(s).replace(/([a-z])[^\u0621-\u064Aa-z]+/g, "$1 ").replace(/[^\u0621-\u064Aa-z ]+/g, " ").replace(/(^| )(عبد|abd|abdul|abdal|abdel) +(?=\S)/g, "$1$2").replace(/(^| )ام +البنين/g, "$1امالبنين").replace(/(^| )ابو(?=ال..)/g, "$1").replace(/(^| )(ابو|بن|ibn|bin|al|el) +(?=\S)/g, "$1").split(/ +/).filter(x => x.length > 1).map(word);
 const edit = M.gap = (a, b) => { let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = c; } return p[b.length]; };
 function same(x, y) {
   if (x.w === y.w) return 1;
