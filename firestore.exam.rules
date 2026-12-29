@@ -1008,7 +1008,8 @@ service cloud.firestore {
       }
       match /in/{uid} {
         allow read: if mine() || (verified() && request.auth.uid == uid);
-        allow create: if student() && request.auth.uid == uid && ex().status in ['open', 'running']
+        // joining ends when the teacher presses Start
+        allow create: if student() && request.auth.uid == uid && ex().status == 'open'
           && request.resource.data.keys().hasOnly(['email', 'name', 'code', 'at'])
           && request.resource.data.email == email() && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && request.resource.data.at == request.time
@@ -1021,6 +1022,7 @@ service cloud.firestore {
       match /key/{k} {
         allow read: if mine() || (classOk() && ex().status == 'running' &&
           exists(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.done == false &&
           // lk 2: the teacher approves each phone (att.lk) before its paper opens
           (ex().get('lk', 0) != 2 || get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.get('lk', '') != ''));
         allow write: if mine();
@@ -1034,7 +1036,8 @@ service cloud.firestore {
       // Each student's attempt (online mode).
       match /att/{uid} {
         allow read: if mine() || (classOk() && request.auth.uid == uid);
-        allow create: if classOk() && request.auth.uid == uid && ex().status in ['open', 'running']
+        // registration ends when the teacher presses Start; whoever registered before it may come back
+        allow create: if classOk() && request.auth.uid == uid && ex().status == 'open'
           && request.resource.data.keys().hasOnly(['uid', 'name', 'stage', 'joined', 'ans', 'exits', 'done', 'board', 'tk'])
           // the board number is optional; the changing screen code is required only when the teacher turned it on
           && request.resource.data.get('board', '1').matches('^[1-9][0-9]?$')
