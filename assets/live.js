@@ -30,7 +30,8 @@
   .mhl-bar button,.mhl-bar a{font:inherit;font-size:13px;min-height:34px;padding:3px 10px;border-radius:9px;border:1px solid #ffffff40;background:#ffffff14;color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
   .mhl-bar .go{background:#e5372c;border-color:#e5372c}.mhl-bar .meet{background:#1a73e8;border-color:#1a73e8}.mhl-bar .code{font:700 17px/1 ui-monospace,Consolas,monospace;letter-spacing:2px;direction:ltr}
   .mhl-bar .t{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .mhl-inv{position:fixed;top:118px;inset-inline-end:12px;z-index:2147483000;max-width:min(380px,calc(100vw - 24px));background:#fff;color:#12212b;border-radius:14px;box-shadow:0 8px 26px #0005;
+  .mhl-stack{position:fixed;top:118px;inset-inline-end:12px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 24px))}
+  .mhl-inv{background:#fff;color:#12212b;border-radius:14px;box-shadow:0 8px 26px #0005;
     border-inline-start:5px solid #e5372c;padding:12px 14px;font:500 14px/1.45 "IBM Plex Sans Arabic","IBM Plex Sans",Tahoma,sans-serif}
   [data-theme=dark] .mhl-inv{background:#14303d;color:#fff}
   .mhl-inv h4{margin:0 0 4px;font-size:15px}.mhl-inv .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
@@ -43,6 +44,7 @@
   let bar = null;
   const putBar = html => { if (!bar) { bar = document.createElement("div"); bar.className = "mhl-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "live session"); document.body.appendChild(bar); } bar.innerHTML = html; return bar; };
   const dropBar = () => { if (bar) { bar.remove(); bar = null; } };
+  const stack = () => document.querySelector(".mhl-stack") || document.body.appendChild(Object.assign(document.createElement("div"), {className: "mhl-stack"}));
 
   /* ---------- firebase ---------- */
   const app = () => { try { return firebase.app("exam"); } catch (e) { return null; } };
@@ -70,7 +72,9 @@
     try { const q = await DB.collectionGroup("members").where("uid", "==", EU.uid).get();
       cls = q.docs.filter(d => d.ref.parent.parent && d.ref.parent.parent.parent.id === "classes" && (d.data().status || "approved") === "approved").map(d => d.ref.parent.parent.id); } catch (e) {}
     try { const p = (await DB.collection("profiles").doc(EU.uid).get()).data() || {}; did = didOf(p.univ, p.dept); } catch (e) {}
-    const o = {t: Date.now(), em, own, tch: !!tc, crd: cr ? {did: cr.did || "", name: cr.deptName || cr.dept || ""} : null, stu: !!ap, cls, did};
+    // the sections whose representative (ممثل الشعبة) I am: named by the section's teacher in classes/{cid}.reps
+    let reps = []; try { reps = (await DB.collection("classes").where("reps", "array-contains", em).get()).docs.map(d => ({id: d.id, name: d.data().name || d.id, sub: d.data().subjectName || "", teacher: d.data().ownerEmail || "", tname: d.data().teacher || ""})); } catch (e) {}
+    const o = {t: Date.now(), em, own, tch: !!tc, crd: cr ? {did: cr.did || "", name: cr.deptName || cr.dept || ""} : null, stu: !!ap, cls, did, reps};
     ss.set(KM, o); return o;
   }
   const mayHost = m => m && (m.own || m.tch || m.crd);
@@ -171,7 +175,7 @@
     catch (e) { if (e && e.code !== "permission-denied") throw e; }   // already joined: the record stays as first written
     const j = {id, code: d.code, title: d.title, hostName: d.hostName || d.host, meet: MEET_OK.test(d.meet || "") ? d.meet : "", follow: true};
     ss.set(KJ, j); ss.set(KX, null);
-    document.querySelectorAll(".mhl-inv").forEach(x => x.remove());
+    document.querySelectorAll(".mhl-iv").forEach(x => x.remove());
     if (j.meet && !meetWin) window.open(j.meet, "_blank", "noopener");
     let st = null; try { st = (await DB.collection("live").doc(id).collection("s").doc("now").get()).data(); } catch (e) {}
     const to = st && st.p ? st.p : d.page;
@@ -189,19 +193,38 @@
   function invites(m) {
     if (invOff) invOff();
     invOff = DB.collection("live").where("state", "==", "live").limit(20).onSnapshot(q => {
-      document.querySelectorAll(".mhl-inv").forEach(x => x.remove());
+      document.querySelectorAll(".mhl-iv").forEach(x => x.remove());
       if (ss.get(KJ) || ss.get(KH) || /\/exam\/live\.html$/.test(location.pathname)) return;
       const hide = ss.get(KX) || [];
       const d = q.docs.map(x => ({id: x.id, ...x.data()})).filter(x => meantFor(x, m) && !hide.includes(x.id)).sort((a, b) => ms(b.at) - ms(a.at))[0];
       if (!d) return;
-      const box = document.createElement("div"); box.className = "mhl-inv"; box.setAttribute("role", "alert");
+      const box = document.createElement("div"); box.className = "mhl-inv mhl-iv"; box.setAttribute("role", "alert");
       box.innerHTML = `<h4>🔴 ${bi("جلسة مباشرة الآن", "Live now")}</h4><div><b>${esc(d.title)}</b></div><div style="opacity:.8">${esc(d.hostName || d.host)}</div>
         <div class="row"><button type="button" class="go">${bi("انضم الآن", "Join now")}</button><button type="button" class="no">${bi("لاحقاً", "Later")}</button></div>`;
-      document.body.appendChild(box);
+      stack().appendChild(box);
       box.querySelector(".no").onclick = () => { ss.set(KX, hide.concat(d.id)); box.remove(); };
       box.querySelector(".go").onclick = () => { const w = MEET_OK.test(d.meet || "") ? window.open(d.meet, "_blank", "noopener") : null;
         join(d.id, d, true).catch(e => alert(e.message || e)); box.remove(); void w; };
     }, () => {});
+  }
+
+  /* ---------- a representative's requests: the teacher hears of new ones, the representative of the answer ---------- */
+  function notice(key, html, href) {
+    if (/\/exam\/live\.html$/.test(location.pathname)) return;
+    let seen = []; try { seen = JSON.parse(localStorage.getItem("mhk-live-seen") || "[]"); } catch (e) {}
+    if (seen.includes(key) || document.querySelector(`.mhl-inv[data-k="${key}"]`)) return;
+    const box = document.createElement("div"); box.className = "mhl-inv"; box.dataset.k = key; box.setAttribute("role", "status");
+    box.innerHTML = html + `<div class="row"><button type="button" class="go">${bi("عرض", "Open")}</button><button type="button" class="no">${bi("إخفاء", "Hide")}</button></div>`;
+    stack().appendChild(box);
+    const done = () => { try { localStorage.setItem("mhk-live-seen", JSON.stringify(seen.concat(key).slice(-200))); } catch (e) {} box.remove(); };
+    box.querySelector(".no").onclick = done; box.querySelector(".go").onclick = () => { done(); location.assign(href); };
+  }
+  function requests(m) {
+    if (m.tch || m.own) DB.collection("liveReq").where("teacher", "==", m.em).where("status", "==", "pending").limit(20).onSnapshot(q => q.docs.forEach(d => { const r = d.data();
+      notice("rq:" + d.id, `<h4>📥 ${bi("طلب محاضرة أونلاين", "Online lecture request")}</h4><div><b>${esc(r.title)}</b></div><div style="opacity:.8">${esc(r.byName)} · ${bi("ممثل الشعبة", "Section representative")} · ${esc(r.clsName)}</div>
+        <div style="opacity:.8">${r.kind === "propose" ? bi("يطلب موافقتك ليقدّمها بنفسه", "Asks your approval to host it himself") : bi("يطلب أن تقدّمها أنت", "Asks you to give it")}</div>`, "/exam/live.html#req"); }), () => {});
+    if ((m.reps || []).length) DB.collection("liveReq").where("by", "==", m.em).limit(30).onSnapshot(q => q.docs.forEach(d => { const r = d.data(); if (!/^(approved|refused)$/.test(r.status)) return;
+      notice("ra:" + d.id + ":" + r.status, `<h4>${r.status === "approved" ? "✅ " + bi("وافق الأستاذ على طلبك", "The teacher approved your request") : "❌ " + bi("اعتذر الأستاذ عن طلبك", "The teacher declined your request")}</h4><div><b>${esc(r.title)}</b></div>${r.reply ? `<div style="opacity:.8">${esc(r.reply)}</div>` : ""}`, "/exam/live.html#req"); }), () => {});
   }
 
   /* ---------- the 🔴 button on lab pages (hosts only) ---------- */
@@ -224,6 +247,7 @@
     const m = await me().catch(() => null); if (!m) return;
     if (mayHost(m)) labButton();
     if (!h) invites(m);
+    requests(m);
   }
   window.MHKLive = {
     join: (id, d) => join(id, d), byCode, didOf, end, leave, me: () => me(), mayHost,

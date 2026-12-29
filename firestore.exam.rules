@@ -1374,7 +1374,7 @@ service cloud.firestore {
     // live/{id}/s/now: the host's current page and simulator state; live/{id}/joined/{uid}: who joined (the host reads it).
     match /live/{id} {
       function lv(d) {
-        return d.keys().hasOnly(['code', 'title', 'host', 'hostName', 'kind', 'cls', 'clsNames', 'did', 'meet', 'page', 'state', 'at', 'until', 'ended'])
+        return d.keys().hasOnly(['code', 'title', 'host', 'hostName', 'kind', 'cls', 'clsNames', 'did', 'meet', 'page', 'state', 'at', 'until', 'ended', 'req'])
           && d.host == email() && d.code is string && d.code.matches('[0-9]{6}') && d.title is string && d.title.size() > 0 && d.title.size() <= 120
           && d.hostName is string && d.hostName.size() <= 80 && d.page is string && d.page.size() <= 200 && d.page.matches('/.*')
           && d.meet is string && d.meet.size() <= 300
@@ -1382,7 +1382,13 @@ service cloud.firestore {
           && d.state in ['live', 'ended'] && d.until is timestamp
           && ((d.kind == 'all' && owner())
             || (d.kind == 'dept' && d.did is string && d.did != '' && (owner() || crdAt(d.did, 1)))
-            || (d.kind == 'cls' && staff() && d.cls is list && d.cls.size() >= 1 && d.cls.size() <= 20 && d.clsNames is list && d.clsNames.size() <= 20));
+            || (d.kind == 'cls' && staff() && d.cls is list && d.cls.size() >= 1 && d.cls.size() <= 20 && d.clsNames is list && d.clsNames.size() <= 20)
+            || (d.kind == 'cls' && d.get('req', '') is string && d.get('req', '') != '' && repHost(d)));
+      }
+      // a section's representative hosts a lecture his section's teacher approved (liveReq, kind propose)
+      function repHost(d) {
+        let r = get(/databases/$(database)/documents/liveReq/$(d.req)).data;
+        return r.by == email() && r.kind == 'propose' && r.status == 'approved' && d.cls == [r.cid] && d.clsNames is list && d.clsNames.size() <= 1;
       }
       allow read: if signedIn();
       allow create: if lv(request.resource.data) && request.resource.data.state == 'live' && request.resource.data.at == request.time
@@ -1401,6 +1407,22 @@ service cloud.firestore {
         allow read: if uid == request.auth.uid || owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email();
         allow delete: if owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email();
       }
+    }
+
+    // Requests of a section's representative (ممثل الشعبة, named by the section's teacher in classes/{cid}.reps): ask the teacher for
+    // an online lecture (ask), or ask to host one himself (propose). Only that teacher (or the developer) answers.
+    match /liveReq/{id} {
+      function cls(c) { return get(/databases/$(database)/documents/classes/$(c)).data; }
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['cid', 'clsName', 'teacher', 'by', 'byName', 'kind', 'title', 'when', 'meet', 'note', 'status', 'at'])
+        && request.resource.data.by == email() && request.resource.data.status == 'pending' && request.resource.data.at == request.time
+        && request.resource.data.kind in ['ask', 'propose'] && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500 && request.resource.data.meet is string && request.resource.data.meet.size() <= 300
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.clsName is string && request.resource.data.clsName.size() <= 120
+        && email() in cls(request.resource.data.cid).get('reps', []) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
+      allow read: if signedIn() && (resource.data.by == email() || resource.data.teacher == email() || owner());
+      allow update: if (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
+        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300;
+      allow delete: if resource.data.by == email() || resource.data.teacher == email() || owner();
     }
 
     match /{document=**} { allow read, write: if false; }

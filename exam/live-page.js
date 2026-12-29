@@ -35,6 +35,9 @@ async function draw(u, m) {
     ${host ? card(startForm(m)) : ""}
   </div>
   ${host ? card(`<h2 style="margin-top:0">🗂️ ${bi("جلساتي المباشرة", "My live sessions")}</h2><div id="lv-mine"><p class="lead">…</p></div>`) : ""}
+  ${(m.tch || m.own) ? card(`<h2 style="margin-top:0" id="req">📥 ${bi("طلبات المحاضرات الأونلاين من ممثلي الشُّعب", "Online lecture requests from section representatives")}</h2><div id="lv-rq"><p class="lead">…</p></div>
+    <h3>🙋 ${bi("ممثلو الشُّعب", "Section representatives")}</h3><p style="margin-top:0">${bi("ممثل الشعبة طالب من طلبتها تختاره أنت: يطلب منك محاضرة أونلاين، أو يطلب موافقتك على محاضرة أونلاين يقدّمها هو لشعبته.", "A section's representative is one of its students you choose: he asks you for an online lecture, or asks your approval to give one to his section himself.")}</p><div id="lv-reps"><p class="lead">…</p></div>`) : ""}
+  ${(m.reps || []).length ? card(repForm(m)) : ""}
   <div id="lv-att"></div>`;
   const go = async () => { const c = $("lv-c").value.replace(/\D/g, ""), msg = $("lv-jm");
     if (c.length !== 6) { msg.hidden = false; msg.className = "msg err"; msg.innerHTML = bi("الرمز 6 أرقام.", "The code has 6 digits."); return; }
@@ -45,7 +48,11 @@ async function draw(u, m) {
   if (/^\d{6}$/.test(Q.get("c") || "")) { $("lv-c").value = Q.get("c"); go(); }
   nowList(m);
   if (host) { wireStart(u, m); mine(u); }
+  if (m.tch || m.own) { teacherReqs(u, m); repsAdmin(m); }
+  if ((m.reps || []).length) repSide(u, m);
   const s = H().get("s"); if (s) attendance(s);
+  if (location.hash === "#start") setTimeout(() => { const e = $("lv-go"); if (e) e.scrollIntoView({behavior: "smooth", block: "center"}); }, 900);
+  if (location.hash === "#req") setTimeout(() => { const e = $("req") || $("lv-rep"); if (e) e.scrollIntoView({behavior: "smooth"}); }, 900);
   addEventListener("hashchange", () => { const k = H().get("s"); if (k) attendance(k); });
 }
 
@@ -83,7 +90,7 @@ async function wireStart(u, m) {
   let cls = [];
   if (m.tch || m.own) { try { cls = (await db.collection("classes").where("ownerEmail", "==", m.em).get()).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) {} }
   const showCls = () => { const k = (document.querySelector("[name=lv-k]:checked") || {}).value;
-    $("lv-cls").innerHTML = k !== "cls" ? "" : cls.length ? cls.map(c => `<label><input type="checkbox" value="${esc(c.id)}" checked> ${esc(c.name || c.id)}${c.subjectName ? " · " + esc(c.subjectName) : ""}</label>`).join("")
+    $("lv-cls").innerHTML = k !== "cls" ? "" : cls.length ? cls.map(c => `<label><input type="checkbox" value="${esc(c.id)}"${!Q.get("cls") || Q.get("cls") === c.id ? " checked" : ""}> ${esc(c.name || c.id)}${c.subjectName ? " · " + esc(c.subjectName) : ""}</label>`).join("")
       : `<p class="msg err" style="margin:0">${bi("لا توجد شُعب دراسية لديك بعد. أنشئ الشعبة أولاً من لوحة الأستاذ.", "You have no sections yet. Create one from the teacher's dashboard first.")}</p>`; };
   document.querySelectorAll("[name=lv-k]").forEach(r => r.onchange = showCls); showCls();
   $("lv-go").onclick = async () => {
@@ -100,7 +107,8 @@ async function wireStart(u, m) {
       clsNames: kind === "cls" ? cls.filter(c => ids.includes(c.id)).map(c => String(c.name || c.id).slice(0, 80)).slice(0, 20) : [], did, meet, page: $("lv-pg").value || "/vlab/",
       state: "live", at: FV.serverTimestamp(), until: firebase.firestore.Timestamp.fromMillis(Date.now() + hrs * 3600e3)};
     $("lv-go").disabled = true; say("…", true);
-    try { const r = await db.collection("live").add(d); MHKLive.host(r.id); if (meet) window.open(meet, "_blank", "noopener"); location.assign(d.page); }
+    try { const r = await db.collection("live").add(d); MHKLive.host(r.id);
+      if (Q.get("rq")) await db.collection("liveReq").doc(Q.get("rq")).update({status: "done"}).catch(() => {}); if (meet) window.open(meet, "_blank", "noopener"); location.assign(d.page); }
     catch (e) { $("lv-go").disabled = false; say(why(e)); }
   };
 }
@@ -120,6 +128,89 @@ function mine(u) {
       if (h) { const d = L.find(z => z.id === h.dataset.h); MHKLive.host(d.id); location.assign(d.page || "/vlab/"); }
       if (x && confirm(tx("إنهاء الجلسة لكل الحاضرين؟", "End the session for everyone?"))) MHKLive.end(x.dataset.e); };
   }, e => { $("lv-mine").innerHTML = `<p class="msg err">${why(e)}</p>`; });
+}
+
+/* ---------- section representatives (ممثل الشعبة) ---------- */
+const RK = {ask: ["يطلب من الأستاذ تقديم محاضرة أونلاين", "Asks the teacher to give an online lecture"], propose: ["يقدّم المحاضرة بنفسه بموافقة الأستاذ", "Gives the lecture himself, with the teacher's approval"]};
+const RS = {pending: ["بانتظار رد الأستاذ", "Waiting for the teacher"], approved: ["موافَق عليه", "Approved"], refused: ["معتذَر عنه", "Declined"], done: ["تمّت", "Done"]};
+const whenL = v => v ? new Date(v).toLocaleString(ar() ? "ar-IQ" : "en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "—";
+
+// the teacher names up to 3 representatives in each of his sections (classes/{cid}.reps)
+async function repsAdmin(m) {
+  const box = $("lv-reps");
+  let cls = []; try { cls = (await db.collection("classes").where("ownerEmail", "==", m.em).get()).docs.map(d => ({id: d.id, ...d.data()})); } catch (e) { box.innerHTML = `<p class="msg err">${why(e)}</p>`; return; }
+  if (!cls.length) { box.innerHTML = `<p style="opacity:.75">${bi("لا توجد شُعب دراسية لديك بعد.", "You have no sections yet.")}</p>`; return; }
+  const mem = {}; await Promise.all(cls.map(c => db.collection("classes").doc(c.id).collection("members").where("status", "==", "approved").get()
+    .then(q => { mem[c.id] = q.docs.map(d => d.data()).filter(x => x.email).sort((a, b) => String(a.name).localeCompare(String(b.name), "ar")); }).catch(() => { mem[c.id] = []; })));
+  const draw = () => { box.innerHTML = `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("المادة", "Course")}</th><th>${bi("الممثلون", "Representatives")}</th><th>${bi("إضافة ممثل", "Add a representative")}</th></tr></thead><tbody>
+    ${cls.map(c => { const R = c.reps || [], nm = e => (mem[c.id].find(x => low(x.email) === e) || {}).name || e;
+      return `<tr><td>${esc(c.name || c.id)}</td><td>${esc(c.subjectName || "")}</td><td>${R.length ? R.map(e => `<span class="lv-row" style="gap:4px">${esc(nm(e))} <button class="btn ghost" type="button" style="min-height:30px;padding:0 8px" data-rm="${esc(c.id)}|${esc(e)}" title="${tx("إزالة", "Remove")}">✖</button></span>`).join("<br>") : "—"}</td>
+      <td>${R.length >= 3 ? bi("الحد 3 ممثلين", "Up to 3") : `<div class="lv-row"><select data-sel="${esc(c.id)}" aria-label="${tx("الطالب", "Student")}"><option value="">${esc(tx("— اختر طالباً من الشعبة —", "— choose a student —"))}</option>${mem[c.id].filter(x => !R.includes(low(x.email))).map(x => `<option value="${esc(low(x.email))}">${esc(x.name || x.email)}</option>`).join("")}</select>
+        <button class="btn" type="button" data-add="${esc(c.id)}">${bi("تعيين", "Name")}</button></div>`}</td></tr>`; }).join("")}</tbody></table></div>`; };
+  draw();
+  box.onclick = async e => { const a = e.target.closest("[data-add]"), r = e.target.closest("[data-rm]");
+    try {
+      if (a) { const c = cls.find(x => x.id === a.dataset.add), v = box.querySelector(`[data-sel="${a.dataset.add}"]`).value; if (!v) return;
+        await db.collection("classes").doc(c.id).update({reps: FV.arrayUnion(v)}); c.reps = (c.reps || []).concat(v); draw(); }
+      if (r) { const [cid, em] = r.dataset.rm.split("|"), c = cls.find(x => x.id === cid);
+        await db.collection("classes").doc(cid).update({reps: FV.arrayRemove(em)}); c.reps = (c.reps || []).filter(x => x !== em); draw(); }
+    } catch (x) { alert(x.code || x); } };
+}
+
+// requests reaching the teacher
+function teacherReqs(u, m) {
+  db.collection("liveReq").where("teacher", "==", m.em).limit(100).onSnapshot(q => {
+    const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => ms(b.at) - ms(a.at)), box = $("lv-rq");
+    box.innerHTML = L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("ممثل الشعبة", "Representative")}</th><th>${bi("نوع الطلب", "Request")}</th><th>${bi("العنوان", "Title")}</th><th>${bi("الموعد المقترح", "Proposed time")}</th><th>${bi("تاريخ الطلب", "Sent")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الإجراءات", "Actions")}</th></tr></thead><tbody>
+      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${esc(r.byName)}<br><small dir="ltr">${esc(r.by)}</small></td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}</td><td>${esc(whenL(r.when))}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}</td>
+        <td class="lv-row">${r.status === "pending" ? `<button class="btn" type="button" data-ok="${esc(r.id)}">✅ ${bi("موافقة", "Approve")}</button><button class="btn ghost" type="button" data-no="${esc(r.id)}">❌ ${bi("اعتذار", "Decline")}</button>` : ""}
+          ${r.kind === "ask" && r.status === "approved" ? `<a class="btn" href="?start=1&title=${encodeURIComponent(r.title)}&cls=${encodeURIComponent(r.cid)}&rq=${encodeURIComponent(r.id)}#start">🔴 ${bi("ابدأ المحاضرة الآن", "Start it now")}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p style="opacity:.75">${bi("لا توجد طلبات.", "No requests.")}</p>`;
+    box.onclick = async e => { const ok = e.target.closest("[data-ok]"), no = e.target.closest("[data-no]"); if (!ok && !no) return;
+      const reply = (prompt(tx("ملاحظة إلى ممثل الشعبة (اختيارية):", "A note to the representative (optional):")) || "").trim().slice(0, 300);
+      try { await db.collection("liveReq").doc((ok || no).dataset[ok ? "ok" : "no"]).update({status: ok ? "approved" : "refused", reply}); } catch (x) { alert(x.code || x); } };
+  }, e => { $("lv-rq").innerHTML = `<p class="msg err">${why(e)}</p>`; });
+}
+
+// the representative's side: a request form, his requests, and starting an approved lecture of his own
+function repForm(m) {
+  return `<h2 style="margin-top:0" id="lv-rep">🙋 ${bi("ممثل الشعبة: محاضرة أونلاين", "Section representative: online lecture")}</h2>
+    <label>${bi("الشعبة", "Section")}<select id="rq-c">${m.reps.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.sub ? " · " + esc(c.sub) : ""}</option>`).join("")}</select></label>
+    <fieldset style="border:0;padding:0;margin:8px 0"><legend><b>${bi("نوع الطلب", "Request")}</b></legend>
+      <label class="lv-rad"><input type="radio" name="rq-k" value="ask" checked> ${bi("أطلب من الأستاذ أن يقدّم محاضرة أونلاين", "Ask the teacher to give an online lecture")}</label>
+      <label class="lv-rad"><input type="radio" name="rq-k" value="propose"> ${bi("أقدّم محاضرة أونلاين لشعبتي بنفسي بموافقة الأستاذ", "Give an online lecture to my section myself, with the teacher's approval")}</label></fieldset>
+    <label>${bi("موضوع المحاضرة", "Topic")}<input type="text" id="rq-t" maxlength="120" placeholder="${tx("مثال: مراجعة التجربة 5 قبل الامتحان", "e.g. Review of experiment 5 before the exam")}"></label>
+    <label>${bi("الموعد المقترح", "Proposed time")}<input type="datetime-local" id="rq-w"></label>
+    <label id="rq-ml" hidden>${bi("رابط الاجتماع (Google Meet أو Zoom أو Teams)", "Meeting link (Google Meet, Zoom or Teams)")}<input type="text" inputmode="url" id="rq-m" dir="ltr" maxlength="300" placeholder="https://meet.google.com/abc-defg-hij"></label>
+    <label>${bi("ملاحظة للأستاذ (اختيارية)", "A note to the teacher (optional)")}<input type="text" id="rq-n" maxlength="500"></label>
+    <button class="btn" type="button" id="rq-go" style="margin-top:10px">📨 ${bi("إرسال الطلب إلى الأستاذ", "Send to the teacher")}</button><p id="rq-msg" class="msg" hidden></p>
+    <h3>${bi("طلباتي", "My requests")}</h3><div id="rq-mine"><p class="lead">…</p></div>`;
+}
+function repSide(u, m) {
+  document.querySelectorAll("[name=rq-k]").forEach(r => r.onchange = () => { $("rq-ml").hidden = r.value !== "propose" || !r.checked; });
+  $("rq-go").onclick = async () => {
+    const say = (h, ok) => { const x = $("rq-msg"); x.hidden = false; x.className = "msg" + (ok ? " ok" : " err"); x.innerHTML = h; };
+    const c = m.reps.find(x => x.id === $("rq-c").value), kind = (document.querySelector("[name=rq-k]:checked") || {}).value, title = $("rq-t").value.trim(), meet = $("rq-m").value.trim();
+    if (!title) return say(bi("اكتب موضوع المحاضرة.", "Type the topic."));
+    if (kind === "propose" && meet && !MEET.test(meet)) return say(bi("الرابط يجب أن يكون رابط Google Meet أو Zoom أو Teams.", "The link must be a Google Meet, Zoom or Teams link."));
+    const w = $("rq-w").value ? new Date($("rq-w").value).getTime() : 0;
+    try { await db.collection("liveReq").add({cid: c.id, clsName: String(c.name).slice(0, 120), teacher: c.teacher, by: m.em, byName: (u.displayName || m.em.split("@")[0]).slice(0, 80), kind, title: title.slice(0, 120),
+        when: w, meet: kind === "propose" ? meet : "", note: $("rq-n").value.trim().slice(0, 500), status: "pending", at: FV.serverTimestamp()});
+      say("✅ " + bi("أُرسل الطلب إلى أستاذ الشعبة، وسيصلك رده هنا وفي إشعار على أي صفحة.", "Sent to the section's teacher; his answer comes here and as a notice on any page."), true); $("rq-t").value = ""; $("rq-n").value = ""; }
+    catch (e) { say(why(e)); } };
+  db.collection("liveReq").where("by", "==", m.em).limit(50).onSnapshot(q => {
+    const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => ms(b.at) - ms(a.at));
+    $("rq-mine").innerHTML = L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("نوع الطلب", "Request")}</th><th>${bi("الموضوع", "Topic")}</th><th>${bi("الموعد المقترح", "Proposed time")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الإجراءات", "Actions")}</th></tr></thead><tbody>
+      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}</td><td>${esc(whenL(r.when))}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}</td>
+        <td class="lv-row">${r.kind === "propose" && r.status === "approved" ? `<button class="btn" type="button" data-st="${esc(r.id)}">🔴 ${bi("ابدأ المحاضرة", "Start the lecture")}</button>` : ""}${r.status === "pending" ? `<button class="btn ghost" type="button" data-del="${esc(r.id)}">${bi("سحب الطلب", "Withdraw")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p style="opacity:.75">${bi("لم ترسل طلباً بعد.", "No requests yet.")}</p>`;
+    $("rq-mine").onclick = async e => { const st = e.target.closest("[data-st]"), del = e.target.closest("[data-del]");
+      if (del) { try { await db.collection("liveReq").doc(del.dataset.del).delete(); } catch (x) { alert(x.code || x); } }
+      if (st) { const r = L.find(x => x.id === st.dataset.st);
+        const d = {code: String(Math.floor(100000 + Math.random() * 900000)), title: r.title.slice(0, 120), host: m.em, hostName: (u.displayName || m.em.split("@")[0]).slice(0, 80), kind: "cls", cls: [r.cid], clsNames: [String(r.clsName).slice(0, 80)],
+          did: "", meet: MEET.test(r.meet || "") ? r.meet : "", page: "/vlab/", state: "live", at: FV.serverTimestamp(), until: firebase.firestore.Timestamp.fromMillis(Date.now() + 2 * 3600e3), req: r.id};
+        try { const x = await db.collection("live").add(d); MHKLive.host(x.id); if (d.meet) window.open(d.meet, "_blank", "noopener"); location.assign(d.page); } catch (x) { alert(x.code || x); } } };
+  }, e => { $("rq-mine").innerHTML = `<p class="msg err">${why(e)}</p>`; });
 }
 
 /* who joined one session */
