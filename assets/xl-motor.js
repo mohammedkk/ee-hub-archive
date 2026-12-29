@@ -299,7 +299,8 @@ function tick(S, R, dt, X) {
   S.th += (Math.min(rr * rr, 9) - S.th) / 40 * dt;
   if (!S.olT && S.th > 1.32) { S.olT = true; X.SND.play('relayoff'); X.SND.play('warn'); if (R.ovStart != null) { R.tripT = R.time - R.ovStart; R.tripI = Iol; R.tripR = R.ovR; R.tripTh0 = R.th0; } R.msg = [['مرحّل الحمل الزائد F3 فصل', 'Overload relay F3 tripped']]; }
   /* tank and float switch */
-  S.h = clamp(S.h + (Math.max(0, S.n2) / NS * 6 - S.valve * 0.6) * dt, 0, 100);
+  /* the outlet valve draws water only while the panel is energised, so the tank does not run dry while the student is still wiring */
+  S.h = clamp(S.h + (Math.max(0, S.n2) / NS * 6 - ((S.Q1 || S.F2) ? S.valve * 0.6 : 0)) * dt, 0, 100);
   if (S.h <= 25) S.fl = true; if (S.h >= 85) S.fl = false;
   /* sounds */
   X.SND.hum('m1', Math.abs(S.n1) / NS * 0.8 + (c1.mode === 'P' ? 0.6 : 0), 30 + Math.abs(S.n1) / NS * 70);

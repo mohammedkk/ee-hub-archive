@@ -168,7 +168,7 @@
   }
 
   // the empty academic fields of the main profile are filled from منصة الباحث; what the teacher wrote stays
-  async function fill(p, rp) { const u = {}; if (!p.title && rp.title) u.title = rp.title; if (!p.spec && (rp.spec || rp.gen)) u.spec = rp.spec || rp.gen; if (!Object.keys(u).length) return;
+  async function fill(p, rp) { const u = {}; if (!p.title && rp.title) u.title = rp.title; if (!p.spec && (rp.spec || rp.gen)) u.spec = rp.spec || rp.gen; (p.lock || []).forEach(k => delete u[k]); if (!Object.keys(u).length) return;
     try { await db().collection("profiles").doc(p.uid).update(u); Object.assign(p, u); } catch (e) { console.warn("profile", e.code || e); } }
 
   // ---------- the teacher's form ----------

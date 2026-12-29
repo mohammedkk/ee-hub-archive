@@ -89,8 +89,8 @@ GOALS = json.loads((ROOT / "scripts" / "course_goals.json").read_text(encoding="
 QUIZ = {k: v for k, v in json.loads((ROOT / "scripts" / "quizzes.json").read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 QUIZ_JS = """<script>(()=>{const box=document.getElementById('quiz');if(!box)return;let Q=JSON.parse(document.getElementById('quiz-data').textContent);const ALL=Q,pick=+box.dataset.pick||0;
-const o=(x,i)=>Array.isArray(x)?x[i]:x;const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-function render(){if(pick)Q=sh(ALL).slice(0,pick);box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${q[0]}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${q[4]}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
+const o=(x,i)=>Array.isArray(x)?x[i]:'<bdi dir="ltr">'+x+'</bdi>';const cd=s=>s.replace(/(^|[\\s:(])([A-Za-z_][\\w.]*[\\[(][^()\\[\\]\\u0600-\\u06ff]*[\\])])/g,'$1<bdi dir="ltr">$2</bdi>');const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function render(L){if(L)Q=sh(L);else if(pick)Q=sh(ALL).slice(0,pick);else Q=ALL;box.innerHTML=Q.map((q,n)=>{const ord=sh(q[2].map((_,i)=>i));return `<fieldset class="qz" data-c="${q[3]}"><legend><b>${n+1}.</b> <span lang="ar">${cd(q[0])}</span><span lang="en">${q[1]}</span></legend>`+ord.map(i=>`<label><input type="radio" name="q${n}" value="${i}"> <span lang="ar">${o(q[2][i],0)}</span><span lang="en">${o(q[2][i],1)}</span></label>`).join('')+`<p class="why" hidden><span lang="ar">${cd(q[4])}</span><span lang="en">${q[5]}</span></p></fieldset>`}).join('')+
 `<div class="ta"><button class="tbtn" type="button" id="qzgo"><span lang="ar">صحّح إجاباتي</span><span lang="en">Check my answers</span></button><button class="tbtn ghost" type="button" id="qzre" hidden><span lang="ar">أعد الاختبار</span><span lang="en">Try again</span></button></div><p id="qzres" class="out" style="margin-top:12px"></p>`;
 document.getElementById('qzgo').onclick=check;document.getElementById('qzre').onclick=()=>{render();box.scrollIntoView({behavior:'smooth'})}}
 function check(){const fs=[...box.querySelectorAll('.qz')];let ok=0,miss=0;fs.forEach(f=>{const c=f.dataset.c,s=f.querySelector('input:checked');f.classList.remove('good','bad');
@@ -98,8 +98,8 @@ function check(){const fs=[...box.querySelectorAll('.qz')];let ok=0,miss=0;fs.fo
  if(miss){fs.forEach(f=>{f.classList.remove('good','bad');f.querySelectorAll('input').forEach(i=>i.disabled=false);f.querySelectorAll('.right').forEach(l=>l.classList.remove('right'));f.querySelector('.why').hidden=true});
   document.getElementById('qzres').innerHTML=`<span lang="ar">بقيت ${miss} أسئلة بلا إجابة.</span><span lang="en">${miss} questions are unanswered.</span>`;return}
  const pc=Math.round(100*ok/fs.length);document.getElementById('qzres').innerHTML=`<span lang="ar">نتيجتك ${ok} من ${fs.length} (${pc}%)</span><span lang="en">You scored ${ok} of ${fs.length} (${pc}%)</span>`;
- document.getElementById('qzgo').hidden=true;document.getElementById('qzre').hidden=false;document.dispatchEvent(new CustomEvent('quizdone',{detail:{ok,n:fs.length}}))}
-render()})()</script>"""
+ document.getElementById('qzgo').hidden=true;document.getElementById('qzre').hidden=false;document.dispatchEvent(new CustomEvent('quizdone',{detail:{ok,n:fs.length,res:fs.map((f,i)=>[Q[i][0],f.classList.contains('good')])}}))}
+window.MHKQuiz={run:render};render()})()</script>"""
 
 
 def load_teach():
@@ -127,6 +127,7 @@ def stamp_alerts():
     t2 = re.sub(r'/assets/bell\.js\?v=\w+', "/assets/bell.js?v=" + ver("assets/bell.js"), t2)
     t2 = re.sub(r'/assets/link\.js\?v=\w+', "/assets/link.js?v=" + ver("assets/link.js"), t2)
     t2 = re.sub(r'/assets/helper\.js\?v=\w+', "/assets/helper.js?v=" + ver("assets/helper.js"), t2)
+    t2 = re.sub(r'/assets/live\.js\?v=\w+', "/assets/live.js?v=" + ver("assets/live.js"), t2)
     if t2 != t: p.write_text(t2, encoding="utf-8")
     p = ROOT / "exam" / "exam-fb.js"; t = p.read_text(encoding="utf-8")   # loads assets/link.js too
     t2 = re.sub(r'/assets/link\.js\?v=\w+', "/assets/link.js?v=" + ver("assets/link.js"), t)
@@ -181,7 +182,7 @@ def sync_sitenav():
         t2 = re.sub(r"/assets/account\.js\?v=\w+", "/assets/account.js?v=" + ver("assets/account.js"), t2)
         if t2 != t: hp.write_text(t2, encoding="utf-8")
     # exam pages: every /exam/*.js they load carries its version, so the installed app gets a change at once
-    for f in ["exam/index.html", "exam/me.html", "exam/teacher.html", "exam/attendance.html", "exam/devices.html", "exam/safety.html", "exam/sim.html", "exam/booking.html", "exam/coordinator.html", "exam/committee.html", "exam/dept.html", "exam/role-request.html", "exam/invigilator.html", "exam/section.html", "exam/manual.html"]:
+    for f in ["exam/live.html", "exam/index.html", "exam/me.html", "exam/teacher.html", "exam/attendance.html", "exam/devices.html", "exam/safety.html", "exam/sim.html", "exam/booking.html", "exam/coordinator.html", "exam/committee.html", "exam/dept.html", "exam/role-request.html", "exam/invigilator.html", "exam/section.html", "exam/tasks.html", "exam/manual.html"]:
         p = ROOT / f
         if not p.exists(): continue
         t = p.read_text(encoding="utf-8")
@@ -192,6 +193,12 @@ def sync_sitenav():
         t2 = re.sub(r"/assets/bell\.js\?v=\w+", "/assets/bell.js?v=" + ver("assets/bell.js"), t2)
         t2 = re.sub(r'"/assets/combo\.js(?:\?v=\w+)?"', '"/assets/combo.js?v=' + ver("assets/combo.js") + '"', t2)
         t2 = re.sub(r"/assets/calendar\.js\?v=\w+", "/assets/calendar.js?v=" + ver("assets/calendar.js"), t2)
+        t2 = re.sub(r"/assets/tables\.js\?v=\w+", "/assets/tables.js?v=" + ver("assets/tables.js"), t2)
+        t2 = re.sub(r"/assets/prelab-q\.js\?v=\w+", "/assets/prelab-q.js?v=" + ver("assets/prelab-q.js"), t2)
+        # live sessions on every exam page too: invitations, the host's bar and following (assets/live.js)
+        if "/assets/live.js" not in t2 and "/assets/alerts.js" in t2 and f not in ("exam/sim.html", "exam/index.html"):
+            t2 = re.sub(r'(<script src="/assets/alerts\.js[^"]*"></script>)', r'\1\n<script src="/assets/live.js?v=0"></script>', t2, count=1)
+        t2 = re.sub(r"/assets/live\.js\?v=\w+", "/assets/live.js?v=" + ver("assets/live.js"), t2)
         if f == "exam/sim.html": t2 = re.sub(r'src="/assets/([\w-]+\.js)(?:\?v=\w+)?"', lambda m: 'src="/assets/' + m.group(1) + "?v=" + ver("assets/" + m.group(1)) + '"', t2)
         if t2 != t: p.write_text(t2, encoding="utf-8")
     ix0 = ROOT / "index.html"; t = ix0.read_text(encoding="utf-8")
@@ -254,6 +261,30 @@ def page(path, title, desc, body, ld, crumbs, extra_head=""):
 </body>
 </html>
 """
+
+
+def privacy_page():
+    sec = lambda a, e, items: f"<h2>{bi(a, e)}</h2><ul>" + "".join(f"<li>{bi(x, y)}</li>" for x, y in items) + "</ul>"
+    body = f"""<h1>{bi('الخصوصية وبيانات المستخدمين', 'Privacy and user data')}</h1>
+<p>{bi('توضّح هذه الصفحة ما تحفظه البوابة عنك، ومن يراه، وكيف تأخذ نسخة منه أو تطلب حذفه.', 'What the portal keeps about you, who sees it, and how to take a copy of it or ask for it to be deleted.')}</p>
+<div class="card" id="pv"><h2 style="margin-top:0">{bi('بياناتي', 'My data')}</h2><div id="pv-act"><p>…</p></div></div>
+""" + sec('ما الذي نحفظه', 'What is kept', [
+        ('بيانات الحساب: الاسم والبريد الإلكتروني والصورة، ورقم الهاتف لمن وثّقه.', 'Account: name, email and photo, and the phone number of those who verified one.'),
+        ('الملف الشخصي: الجامعة والكلية والقسم والمرحلة والشعبة ونوع الدراسة والرقم الجامعي.', 'Profile: university, college, department, year, section, study and university number.'),
+        ('نشاطك: تقدّمك في المختبرات وملاحظاتك ووقت الاستخدام وآخر ظهور، ورسائلك داخل البوابة.', 'Activity: lab progress, notes, time of use and last visit, and your messages inside the portal.'),
+        ('الامتحانات والحضور: إجاباتك ودرجاتك والصور التي تلتقطها داخل الامتحان وسجل حضورك.', 'Exams and attendance: your answers, marks, the pictures you take inside an exam, and your attendance.')]) + sec('من يراها', 'Who sees it', [
+        ('درجات الامتحانات يراها أستاذ المادة ومطور البوابة، ودرجات السعي يراها أيضاً مقرر القسم واللجنة الامتحانية. لا يراها زملاؤك.', 'Exam marks are seen by the course teacher and the developer; coursework marks also by the department coordinator and the exam committee. Other students do not see them.'),
+        ('ملفك الشخصي يظهر لمستخدمي البوابة المسجّلين. الرقم الجامعي ورقم الهاتف لا يظهران فيه.', 'Your profile is visible to signed-in users. The university number and the phone number are not shown on it.'),
+        ('لا تُباع البيانات ولا تُعطى لجهات إعلانية.', 'Data is not sold or given to advertisers.')]) + sec('الخدمات التي نستخدمها', 'Services used', [
+        ('تُحفظ البيانات في خدمة Firebase التابعة لشركة Google، ويُستضاف الموقع على GitHub Pages.', 'Data is stored in Google Firebase; the site is hosted on GitHub Pages.'),
+        ('تُستخدم Google Analytics لمعرفة عدد الزيارات والصفحات الأكثر استخداماً.', 'Google Analytics counts visits and the most used pages.'),
+        ('يُحفظ جزء من بياناتك على جهازك لتعمل البوابة دون إنترنت. مسح بيانات الموقع من المتصفح يزيله من الجهاز.', 'Some of your data is kept on your device so the portal works offline. Clearing the site data in the browser removes it from the device.')]) + sec('الحذف', 'Deletion', [
+        ('عند طلب الحذف يراجع المطور الطلب ثم يحذف الحساب وبياناته.', 'When you ask, the developer reviews the request and then deletes the account and its data.'),
+        ('قد تبقى درجات الامتحانات الرسمية لدى الأستاذ لأنها جزء من سجل المادة.', "Official exam marks may stay with the teacher as part of the course's record.")]) + f"""
+<p>{bi('للاستفسار:', 'Questions:')} <a href="mailto:mhmdhmazahkut@gmail.com" dir="ltr">mhmdhmazahkut@gmail.com</a></p>
+<script defer src="/assets/privacy.js?v={ver('assets/privacy.js')}"></script>"""
+    return page("privacy/", "الخصوصية وبيانات المستخدمين | بوابة الهندسة الكهربائية", "ما تحفظه بوابة الهندسة الكهربائية عن المستخدم ومن يراه، وتنزيل نسخة من البيانات وطلب حذف الحساب.", body, None,
+                [("الرئيسية", "Home", "/"), ("الخصوصية", "Privacy", None)])
 
 
 def vlink(t, v):
@@ -388,7 +419,7 @@ def lab_page(t, teach):
     if t["id"] in QUIZ:
         qd = json.dumps(QUIZ[t["id"]], ensure_ascii=False).replace("</", "<\\/")
         quiz = f"""<h2 id="quiz-h">{bi('اختبر نفسك', 'Test yourself')} <span class="note" style="font-size:14px;font-weight:400">{(bi(f'(10 أسئلة عشوائية من {len(QUIZ[t["id"]])} · تُحفظ أفضل نتيجة لك إذا كنت مسجّلاً)', f'(10 random questions of {len(QUIZ[t["id"]])} · your best score is saved when signed in)') if len(QUIZ[t["id"]]) > 15 else bi(f'({len(QUIZ[t["id"]])} أسئلة · تُحفظ أفضل نتيجة لك إذا كنت مسجّلاً)', f'({len(QUIZ[t["id"]])} questions · your best score is saved when signed in)'))}</span></h2>
-<div id="quiz"{' data-pick="10"' if len(QUIZ[t["id"]]) > 15 else ''}></div><p id="qzsave" class="note"></p><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}"""
+<div id="quiz"{' data-pick="10"' if len(QUIZ[t["id"]]) > 15 else ''}></div><p id="qzsave" class="note"></p><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}<script src="/assets/review.js?v={ver('assets/review.js')}" defer></script>"""
     offi = ""
     if COURSES_OF.get(t["id"]):
         YR = {1: ("الأولى", "1st"), 2: ("الثانية", "2nd"), 3: ("الثالثة", "3rd"), 4: ("الرابعة", "4th")}
@@ -420,6 +451,9 @@ def sim_page(k):
     frag = (ROOT / "scripts" / "sims" / f"{k}.html").read_text(encoding="utf-8")
     if "/*LAWS*/" in frag:
         frag = frag.replace("/*LAWS*/[]", json.dumps(load_laws(), ensure_ascii=False).replace("</", "<\\/"))
+    # tie each field to the label written before it: screen readers name the field, and a tap on the label opens it
+    frag += """
+<script>document.querySelectorAll("main label:not([for])").forEach((l,i)=>{if(l.querySelector("input,select,textarea"))return;const f=l.nextElementSibling,q="input,select,textarea",c=f&&(f.matches(q)?f:f.querySelector(q));if(!c)return;if(!c.id)c.id="fl"+i;l.htmlFor=c.id})</script>"""
     body = f"<h1>{bi(a, e)}</h1><p class='sub'>{bi(ba, be)}</p>\n" + frag
     ld = {"@context": "https://schema.org", "@type": "WebApplication", "name": e, "alternateName": a,
           "applicationCategory": "EducationalApplication", "operatingSystem": "Any", "isAccessibleForFree": True,
@@ -520,14 +554,15 @@ def quiz_hub(teach):
         labs = [t for t in teach if t["s"] == st and t["id"] in QUIZ]
         if not labs: continue
         groups += f"<h2>{bi(*STAGE[st])}</h2><div class='sims'>" + "".join(
-            f'<a href="/labs/{t["id"]}.html#quiz-h"><b>{bi(t["ar"], t["en"])}</b><span>{bi(str(len(QUIZ[t["id"]])) + " أسئلة", str(len(QUIZ[t["id"]])) + " questions")}</span> <span class="chip qzb" data-qz="{t["id"]}" hidden></span></a>'
+            f'<a href="/labs/{t["id"]}.html#quiz-h"><b>{bi(t["ar"], t["en"])}</b><span>{bi(str(len(QUIZ[t["id"]])) + (" سؤالاً" if len(QUIZ[t["id"]]) > 10 else " أسئلة"), str(len(QUIZ[t["id"]])) + " questions")}</span> <span class="chip qzb" data-qz="{t["id"]}" hidden></span></a>'
             for t in labs) + "</div>"
     qd = json.dumps(pool, ensure_ascii=False).replace("</", "<\\/")
     body = f"""<h1>{bi('اختبر نفسك', 'Test yourself')}</h1>
 <p class="sub">{bi(f'{len(pool)} سؤالاً في {len(QUIZ)} مختبراً، بالعربي والإنكليزي. اختر مختبراً، أو جرّب الاختبار الشامل. إذا كنت مسجّلاً تُحفظ أفضل نتيجة لك في كل مختبر.', f'{len(pool)} questions across {len(QUIZ)} labs, in Arabic and English. Pick a lab or try the mixed quiz. Signed-in students keep their best score for each lab.')}</p>
+<div class="card" id="rv"></div>
 {groups}
 <h2 id="quiz-h">{bi('الاختبار الشامل', 'Mixed quiz')} <span class="note" style="font-size:14px;font-weight:400">{bi('(10 أسئلة عشوائية من كل المختبرات، تتغير في كل مرة)', '(10 random questions from every lab, different each time)')}</span></h2>
-<div id="quiz" data-pick="10"></div><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}"""
+<div id="quiz" data-pick="10"></div><script type="application/json" id="quiz-data">{qd}</script>{QUIZ_JS}<script src="/assets/review.js?v={ver('assets/review.js')}" defer></script>"""
     return page("quiz.html", "اختبر نفسك | Test yourself – بوابة الهندسة الكهربائية",
                 "Self-test quizzes for every electrical engineering lab at the University of Wasit, in Arabic and English.", body, None,
                 [("الرئيسية", "Home", "/"), ("اختبر نفسك", "Test yourself", None)])
@@ -579,14 +614,18 @@ def account_page(teach):
 <div class="ml-lab" hidden><h3 style="margin:14px 0 4px">🧪 {bi('ملاحظات المختبرات', 'Lab notes')}</h3><div id="a-notes"></div></div>
 <div class="ta" style="margin-top:10px"><a class="tbtn ghost" href="/library.html#refs">📚 {bi('المكتبة الرئيسية', 'Main library')}</a><a class="tbtn ghost" href="/library.html#notebook">📝 {bi('دفتر الملاحظات', 'Notebook')}</a></div></div>
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
+<div id="dep-notes"></div>
 </div></div>
 <script>window.LABS={json.dumps(labs, ensure_ascii=False)};</script>
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
-<script defer src="/exam/lib/jsQR.min.js"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
 <script defer src="/exam/labexps.js?v={ver('exam/labexps.js')}"></script>
 <script defer src="/exam/role-perms.js?v={ver('exam/role-perms.js')}"></script>
+<script defer src="/exam/dept-notes.js?v={ver('exam/dept-notes.js')}"></script>
+<script defer src="/exam/problems.js?v={ver('exam/problems.js')}"></script>
+<script defer src="/exam/rollmatch.js?v={ver('exam/rollmatch.js')}"></script>
+<script defer src="/exam/markstate.js?v={ver('exam/markstate.js')}"></script>
 <script defer src="/exam/me.js?v={ver('exam/me.js')}"></script>
 <script defer src="/exam/profile-lists.js?v={ver('exam/profile-lists.js')}"></script>
 <script defer src="/assets/combo.js?v={ver('assets/combo.js')}"></script>
@@ -624,7 +663,7 @@ def credit_page():
 <script defer src="/assets/credit.js?v={ver('assets/credit.js')}"></script>"""
     return page("credit/", "الدفع والرصيد | Payment and credit – بوابة الهندسة الكهربائية", "How to pay, top up and check the credit for the simulators.", body, None,
                 [("الرئيسية", "Home", "/"), ("الدفع والرصيد", "Payment and credit", None)], f"""<link rel="stylesheet" href="/exam/exam.css?v={ver('exam/exam.css')}">
-<style>#ex-acct{{display:none}}.cr-t{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}}.cr-t a{{flex:1 1 200px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--bg)}}.cr-t a[aria-current]{{background:var(--cu);border-color:var(--cu);color:#fff}}.cr-p{{display:flex;gap:10px;flex-wrap:wrap}}.cr-p button{{flex:1 1 130px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.6}}.cr-p button[aria-pressed=true]{{border-color:var(--cu)}}.cr-p b{{font-size:1.4em;display:block}}#cr-root .card{{margin:0 0 14px}}#cr-root h2{{margin-top:0}}.cr-n{{font-size:3em;font-weight:700;line-height:1.2}}.cr-bar{{height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0}}.cr-bar i{{display:block;height:100%;background:var(--cu)}}#cr-code{{letter-spacing:2px;text-transform:uppercase}}</style>
+<style>#ex-acct{{display:none}}.cr-t{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}}.cr-t a{{flex:1 1 200px;text-align:center;padding:12px;border:1px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--bg)}}.cr-t a[aria-current]{{background:var(--cu);border-color:var(--cu);color:var(--on-cu,#fff)}}.cr-p{{display:flex;gap:10px;flex-wrap:wrap}}.cr-p button{{flex:1 1 130px;font:inherit;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;line-height:1.6}}.cr-p button[aria-pressed=true]{{border-color:var(--cu)}}.cr-p b{{font-size:1.4em;display:block}}#cr-root .card{{margin:0 0 14px}}#cr-root h2{{margin-top:0}}.cr-n{{font-size:3em;font-weight:700;line-height:1.2}}.cr-bar{{height:14px;border-radius:8px;background:var(--line);overflow:hidden;margin:10px 0}}.cr-bar i{{display:block;height:100%;background:var(--cu)}}#cr-code{{letter-spacing:2px;text-transform:uppercase}}</style>
 """)
 
 
@@ -647,7 +686,7 @@ def writing_page():
 
 def timetable_page():
     body = f"""<div id="tt-root"><div class="card"><p>⏳</p></div></div>
-<style>.tg-tabs{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}}.tg-tabs button{{flex:1 1 180px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}}.tg-tabs button[aria-selected=true]{{background:var(--cu);border-color:var(--cu);color:#fff}}.tg-row{{display:flex;gap:8px;flex-wrap:wrap}}.tg-step{{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}}</style>
+<style>.tg-tabs{{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}}.tg-tabs button{{flex:1 1 180px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}}.tg-tabs button[aria-selected=true]{{background:var(--cu);border-color:var(--cu);color:var(--on-cu,#fff)}}.tg-row{{display:flex;gap:8px;flex-wrap:wrap}}.tg-step{{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}}</style>
 <script defer src="/assets/schedule.js?v={ver('assets/schedule.js')}"></script>
 <script>addEventListener("DOMContentLoaded",()=>MHKSched.page(document.getElementById("tt-root")))</script>"""
     return page("timetable/", "جدول المحاضرات | Lecture timetable – بوابة الهندسة الكهربائية", "A lecture timetable opened from its QR code.", body, None,
@@ -686,7 +725,36 @@ FONT_CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@4
 FB_SDK = [f"https://www.gstatic.com/firebasejs/10.12.2/firebase-{x}-compat.js" for x in ("app", "auth", "firestore")]
 
 
+def offline_mb():
+    """Size on the device of everything saved for offline use, in MB, from the last offline list."""
+    try: L = json.loads((ROOT / "assets" / "offline-list.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): return 14
+    L = L if isinstance(L, list) else [u for v in L.values() if isinstance(v, list) for u in v]
+    files = []
+    for u in (x if isinstance(x, str) else x[0] for x in L):
+        if u.startswith("/"): f = u.split("?")[0].lstrip("/"); files.append(ROOT / (f + "index.html" if not f or f.endswith("/") else f))
+    return max(1, round(sum(f.stat().st_size for f in files if f.is_file()) / 1e6))
+
+
+def notfound_page():
+    """GitHub Pages shows /404.html for any address that does not exist (an old link, a mistyped QR)."""
+    links = [("/", "🏠", "الصفحة الرئيسية", "Home page"), ("/#teaching", "🧪", "المختبرات الدراسية", "Teaching laboratories"), ("/vlab/", "🛠️", "المختبر الافتراضي", "Virtual laboratory"),
+             ("/library.html", "📚", "المكتبة", "Library"), ("/exam/", "📝", "النظام الامتحاني", "Examination system"), ("/account.html", "👤", "صفحتي", "My page")]
+    cards = "".join(f'<li><a class="tbtn ghost" href="{u}">{i} {bi(a, e)}</a></li>' for u, i, a, e in links)
+    body = f"""<h1>{bi('الصفحة غير موجودة', 'Page not found')}</h1>
+<p class="sub">{bi('العنوان المطلوب غير موجود في البوابة: قد يكون الرابط قديماً أو كُتب ناقصاً. ابحث عمّا تريد أو انتقل إلى أحد الأقسام.', 'This address does not exist on the portal: the link may be old or incomplete. Search for what you need, or open one of the sections.')}</p>
+<p class="note" dir="ltr" id="nf-p" style="overflow-wrap:anywhere"></p>
+<form action="/search.html" method="get" role="search" style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 20px"><label for="nf-q" style="flex-basis:100%;font-weight:700">{bi('البحث في البوابة', 'Search the portal')}</label>
+<input id="nf-q" name="q" type="search" dir="auto" autocomplete="off" style="flex:1 1 220px;min-height:44px;font:inherit;padding:0 14px;border:1.5px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink)"><button class="tbtn" type="submit" style="min-height:44px">🔍 {bi('بحث', 'Search')}</button></form>
+<ul style="list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px">{cards}</ul>
+<script>(()=>{{const p=location.pathname;let t=p;try{{t=decodeURIComponent(p)}}catch(e){{}}document.getElementById("nf-p").textContent=t.slice(0,160);
+document.getElementById("nf-q").value=(t.split("/").filter(Boolean).pop()||"").replace(/\\.[a-z]+$/i,"").replace(/[-_]+/g," ").slice(0,60)}})()</script>"""
+    return page("404.html", "الصفحة غير موجودة | Page not found", "The requested page does not exist on the Electrical Engineering Hub.", body, None,
+                [("الرئيسية", "Home", "/"), ("الصفحة غير موجودة", "Page not found", None)], '<meta name="robots" content="noindex">\n')
+
+
 def app_page():
+    N_LABS = len(load_teach())
     body = f"""<div id="app-root">
 <h1>{bi('تطبيق بوابة الهندسة الكهربائية', 'The Electrical Engineering Hub app')}</h1>
 <p class="sub">{bi('ثبّت الموقع كتطبيق على جوالك أو حاسوبك. بعد التثبيت تفتح المختبرات والمحاكيات والحاسبات والاختبارات والبحث حتى دون إنترنت، وتُحفظ علامات «أنجزت» وملاحظاتك على الجهاز ثم تُرفع إلى حسابك عندما يعود الاتصال.', 'Install the site as an app on your phone or computer. Labs, simulators, calculators, quizzes and search then open without the internet, and your ticks and notes are kept on the device and synced when you reconnect.')}</p>
@@ -723,12 +791,12 @@ def app_page():
 <li>{bi('دون إنترنت: افتح الأيقونة، أو اكتب عنوان الموقع في المتصفح نفسه، وستعمل المحاكيات كلها.', 'Offline: open the icon, or type the site address in the same browser, and every simulator works.')}</li></ol>
 <p class="note" style="margin:10px 0 0;line-height:1.9">⚠️ {bi('استخدم المتصفح نفسه دائماً (ما يحفظه Chrome لا يراه Edge). لا تستخدم التصفح المتخفي (Incognito) لأنه يمسح كل شيء عند الإغلاق، ولا تمسح بيانات التصفح؛ وإن مسحتها فافتح الموقع متصلاً مرة أخرى. Firefox يشغّل المحاكيات دون إنترنت لكنه لا يثبّت الموقع كتطبيق.', 'Always use the same browser (what Chrome saves, Edge cannot see). Don’t use Incognito, which wipes everything when closed, and don’t clear browsing data; if you do, open the site online once again. Firefox runs the simulators offline but cannot install the site as an app.')}</p></div>
 <div class="card" style="margin-top:16px"><h2 style="margin-top:0">{bi('٢. الحفظ للعمل دون إنترنت', '2. Save for offline use')}</h2>
-<p class="note" style="margin:0">{bi('يُحفظ كل شيء تلقائياً بعد أول فتح للموقع. للتأكد، أو إذا كان الحفظ ناقصاً، اضغط الزر وأنت متصل بالإنترنت (حوالي 4 ميغابايت).', 'Everything is saved automatically after the first visit. To make sure, or if something is missing, press the button while online (about 4 MB).')}</p>
+<p class="note" style="margin:0">{bi(f'يُحفظ كل شيء تلقائياً بعد أول فتح للموقع. للتأكد، أو إذا كان الحفظ ناقصاً، اضغط الزر وأنت متصل بالإنترنت (حوالي {offline_mb()} ميغابايت على الجهاز).', f'Everything is saved automatically after the first visit. To make sure, or if something is missing, press the button while online (about {offline_mb()} MB on the device).')}</p>
 <div id="off-state" style="margin-top:8px">…</div>
 <button id="off-go" class="tbtn" type="button" hidden>⬇️ {bi('احفظ كل شيء الآن', 'Save everything now')}</button></div>
 <div class="card" style="margin-top:16px"><h2 style="margin-top:0">{bi('ما الذي يعمل دون إنترنت؟', 'What works offline?')}</h2>
 <ul style="margin:0;line-height:2">
-<li>✅ {bi('صفحات المختبرات الـ17 وقوائم التجارب', 'All 17 lab pages and experiment lists')}</li>
+<li>✅ {bi(f'صفحات المختبرات الدراسية ({N_LABS}) وقوائم التجارب', f'All {N_LABS} laboratory pages and experiment lists')}</li>
 <li>✅ {bi('المحاكيات، وحاسبات القوانين الـ27', 'Simulators and the 27 law calculators')}</li>
 <li>✅ {bi('اختبر نفسك والبحث في الموقع', 'Self-tests and site search')}</li>
 <li>✅ {bi('علامات «أنجزت» والملاحظات (تُرفع لاحقاً)', 'Ticks and notes (synced later)')}</li>
@@ -810,10 +878,14 @@ def course_refs():
         n = O[k][4]; sz = HOSTED_BOOKS.get(n)   # the books are in the "books" repository (mohammedkk.github.io/books/)
         return {"id": "h-" + n, "title": O[k][0], "pdf": "/books/" + n + ".pdf", "bytes": sz} if sz else None
     HOSTED = [h for h in map(hosted, O) if h]
+    # who published it, for the filter by source
+    SRC = [("MIT", "mit"), ("Kuphaldt", "kup"), ("Fiore", "mvcc"), ("William Hunt", "mvcc"), ("OpenStax", "rice"), ("Hong Kong", "hkust"), ("Siegen", "siegen"), ("Virginia Tech", "vt"), ("Michigan", "umich"), ("Janawalkar", "qut"),
+           ("Aalto", "aalto"), ("Technical University of Denmark", "dtu"), ("Toronto", "tmu")]
     def ob(k):
         t, a, lic, u = O[k][:4]; h = hosted(k)
         dl = (f' <a class="lib-lic" href="{esc(u)}" target="_blank" rel="noopener">{bi("المصدر والترخيص", "Source and licence")}</a>') if h else ""
-        return (f'<li class="lb-o"><button type="button" class="lib-read" data-title="{esc(t)}">📖 <b dir="ltr">{esc(t)}</b></button>'
+        src = next((s for w, s in SRC if w in a), "other"); sol = 1 if re.search(r"solution|answer", t, re.I) else 0; lang = "ar" if re.search(r"[\u0600-\u06ff]", t) else "en"
+        return (f'<li class="lb-o" data-src="{src}" data-sol="{sol}" data-l="{lang}"{" data-h=1" if h else ""}><button type="button" class="lib-read" data-title="{esc(t)}">📖 <b dir="ltr">{esc(t)}</b></button>'
                 f' <span dir="ltr" style="opacity:.8">— {esc(a)}</span> <span class="tag" dir="ltr">{esc(lic)}</span>{dl}</li>')
     def sb(k):
         t, a, pub = S[k]; q = urllib.parse.quote_plus(f"{t} {a.split(',')[0]}")
@@ -825,7 +897,7 @@ def course_refs():
     def groups(op):
         by = {}
         for k in op: by.setdefault((O[k][5] if len(O[k]) > 5 else "book") if hosted(k) else "other", []).append(k)
-        return "".join(f"""<details class="lb-g" data-g="{g}"{" open" if g == "book" else ""}><summary>{ic} {bi(a, e)} <span class="lb-k">{len(by[g])}</span></summary><ul dir="ltr" style="text-align:left">{''.join(ob(k) for k in by[g])}</ul></details>""" for g, ic, a, e in GR if g in by)
+        return "".join(f"""<details class="lb-g" data-g="{g}"{" open" if g == "book" else ""}><summary>{ic} {bi(a, e)} <span class="lb-k">{len(by[g])}</span></summary><ol>{''.join(ob(k) for k in by[g])}</ol></details>""" for g, ic, a, e in GR if g in by)
     stage = {}
     for y, yr in enumerate(json.loads((ROOT / "scripts" / "curriculum.json").read_text(encoding="utf-8"))["years"], 1):
         for c in re.findall(r"(?:UoWEE|WUO|COE|WU|EE)\s?\d+", json.dumps(yr, ensure_ascii=False)): stage.setdefault(c.replace(" ", ""), y)
@@ -837,38 +909,46 @@ def course_refs():
 <p style="margin:6px 0 0"><a href="https://www.youtube.com/playlist?list={esc(v["list"])}" target="_blank" rel="noopener">▶️ {bi("افتح القائمة في يوتيوب", "Open the playlist on YouTube")}</a></p></details>""" for c in codes for v in ([V[c]] if c in V else []))
         LX = L.get("lectures", {}).get(codes[0], [])
         if LX:
-            vid += f"""<details class="lb-g" data-g="lec" open><summary>🎥 {bi('محاضرات مصوّرة من جامعات عالمية', 'Recorded lectures from universities')} <span class="lb-k">{len(LX)}</span></summary><ul dir="ltr" style="text-align:left">""" + "".join(
-                f'<li><a href="{esc(u)}" target="_blank" rel="noopener">🎥 <b>{esc(t)}</b></a> <span style="opacity:.8">— {esc(a)}</span></li>' for t, a, u in LX) + "</ul></details>"
+            vid += f"""<details class="lb-g" data-g="lec" open><summary>🎥 {bi('محاضرات مصوّرة من جامعات عالمية', 'Recorded lectures from universities')} <span class="lb-k">{len(LX)}</span></summary><ol>""" + "".join(
+                f'<li><a href="{esc(u)}" target="_blank" rel="noopener">🎥 <b dir="ltr">{esc(t)}</b></a> <span dir="ltr" style="opacity:.8">— {esc(a)}</span></li>' for t, a, u in LX) + "</ol></details>"
         cards += f"""<section class="lb-c" id="c-{esc(codes[0].replace(' ', ''))}" data-y="{sy}" data-k="{esc((ar + ' ' + en + ' ' + ' '.join(codes) + ' ' + ' '.join(O[k][0] + ' ' + O[k][1] for k in op) + ' ' + ' '.join(S[k][0] + ' ' + S[k][1] for k in st)).lower())}">
 <h3 style="margin:0 0 4px">{bi(esc(ar), esc(en))}</h3><div style="font-size:.85em;opacity:.7" dir="ltr">{' · '.join(esc(c) for c in codes)}</div>
 {vid}{groups(op)}
-<details class="lb-g" data-g="std"><summary>📚 {bi('المراجع العالمية الأكثر اعتماداً في المقرر', 'Most widely adopted textbooks')} <span class="lb-k">{len(st)}</span></summary><ul dir="ltr" style="text-align:left">{''.join(sb(k) for k in st)}</ul></details></section>"""
+<details class="lb-g" data-g="std"><summary>📚 {bi('المراجع العالمية الأكثر اعتماداً في المقرر', 'Most widely adopted textbooks')} <span class="lb-k">{len(st)}</span></summary><ol>{''.join(sb(k) for k in st)}</ol></details></section>"""
     return f"""<h2 id="refs">{bi('مراجع المقررات الدراسية', 'Course references')}</h2>
 <p class="sub">{bi('افتح المرجع داخل قارئ المكتبة، واكتب أو ظلّل أو سطّر ملاحظاتك الخاصة بعد تسجيل الدخول. النسخ غير المتاحة أو التي تحتاج ترخيصاً لا تُفتح خارج الموقع. المصادر المفتوحة تخضع لترخيصها الأصلي. الكتب المؤشَّرة بعبارة «PDF داخل الموقع» يمكن حفظها على جهازك لقراءتها والكتابة عليها بلا إنترنت، وتُرسل كتابتك إلى حسابك عند عودة الاتصال.', 'Open references in the library reader and sign in to write, highlight and underline privately. Unavailable or unlicensed copies do not redirect elsewhere. Open references retain their original licenses. Books marked “PDF on this site” can be saved on your device to read and annotate offline; your notes reach your account when the connection returns.')}</p>
 <div class="ta"><button id="lib-notes" class="tbtn" type="button">📝 {bi("سجل ملاحظاتك", "My reading notebook")}</button></div>
-<h3>{bi("مراجع محمية حسب الصلاحيات الحالية", "Protected references — existing permissions")}</h3><div id="lib-protected" class="ta"></div>
+<details class="lb-man" id="lib-pbox"><summary style="cursor:pointer"><h3 style="display:inline">🔒 {bi("ملازم المختبرات الافتراضية المحمية", "Protected virtual lab manuals")}</h3> <span class="lb-k" id="lib-pn"></span></summary><p class="note" style="margin:6px 0">{bi("تُفتح بحساب معتمد لديه صلاحية القراءة.", "They open for an approved account with permission to read them.")}</p><div id="lib-protected"></div></details>
 <link rel="stylesheet" href="/assets/library-reader.css?v={ver('assets/library-reader.css')}">
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
 <script>window.LIB_HOSTED={json.dumps(HOSTED, ensure_ascii=False)};</script>
-<script defer src="/assets/library-store.js?v={ver('assets/library-store.js')}"></script>
+<script defer src="/assets/library-store.js?v={ver('assets/library-store.js')}"></script><script defer src="/assets/library-search.js?v={ver('assets/library-search.js')}"></script>
 <script defer src="/assets/library-reader.js?v={ver('assets/library-reader.js')}"></script>
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
+<section id="lx" data-all="{json.loads((ROOT / 'scripts' / 'library_index.json').read_text())['all']}" style="border:2px solid #1465a9;border-radius:14px;padding:14px;margin:12px 0" data-v="{json.loads((ROOT / 'scripts' / 'library_index.json').read_text())['v']}"><h3 style="margin:0 0 4px">🔎 {bi('البحث داخل نصوص جميع الكتب', 'Search inside all the books')}</h3>
+<p class="note" style="margin:0 0 8px">{bi('اكتب مصطلحاً بالعربية أو الإنكليزية، فتظهر الكتب والصفحات التي ورد فيها. تُطبَّق عليه خيارات تصفية المراجع الموجودة أدناه.', 'Type a term in English or Arabic to see the books and pages that contain it. The filters below apply to it.')}</p>
+<form id="lx-f" role="search" style="display:flex;gap:8px;flex-wrap:wrap"><input id="lx-q" type="search" list="lx-d" maxlength="80" autocomplete="off" enterkeyhint="search" aria-label="البحث داخل نصوص جميع الكتب · Search inside all the books" placeholder="transformer · المحولة · power factor" style="flex:1 1 220px;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit"><datalist id="lx-d"></datalist><button class="tbtn" type="submit">{bi('بحث', 'Search')}</button></form><p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0"><button type="button" class="tbtn ghost" id="lx-off" hidden></button><span id="lx-offm" class="note" role="status" aria-live="polite" style="margin:0"></span></p><p id="lx-m" class="note" role="status" aria-live="polite" style="margin:8px 0 0"></p><ol id="lx-r"></ol></section>
 <input id="lb-q" type="search" placeholder="🔎 ابحث باسم المقرر أو الكتاب أو المؤلف أو الرمز · Search course, book, author or code" style="width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit;margin:6px 0 10px">
 <div class="lb-f" id="lb-fy" role="group" aria-label="المرحلة الدراسية">{"".join(f'<button type="button" class="tbtn ghost" data-v="{v}" aria-pressed="{"true" if not v else "false"}">{bi(a, e)}</button>' for v, a, e in [("", "كل المراحل", "All stages"), ("1", "المرحلة الأولى", "Stage 1"), ("2", "المرحلة الثانية", "Stage 2"), ("3", "المرحلة الثالثة", "Stage 3"), ("4", "المرحلة الرابعة", "Stage 4")])}</div>
 <div class="lb-f" id="lb-fg" role="group" aria-label="نوع المرجع">{"".join(f'<button type="button" class="tbtn ghost" data-v="{v}" aria-pressed="{"true" if not v else "false"}">{bi(a, e)}</button>' for v, a, e in [("", "كل الأنواع", "All types"), ("book", "الكتب", "Textbooks"), ("notes", "المحاضرات", "Lecture notes"), ("qa", "الأسئلة والحلول", "Questions and solutions"), ("exam", "الامتحانات", "Exams")])}</div>
+<div class="lb-s" id="lb-s">{"".join(f'<label>{bi(a, e)}<select data-f="{f}"><option value="">' + "الكل · All</option>" + "".join(f'<option value="{v}">{esc(x)}</option>' for v, x in o) + "</select></label>" for f, a, e, o in [
+    ("src", "الجهة الناشرة", "Publisher", [("mit", "MIT"), ("kup", "Tony R. Kuphaldt"), ("mvcc", "Mohawk Valley Community College"), ("rice", "OpenStax, Rice University"), ("hkust", "Hong Kong University of Science and Technology"), ("siegen", "University of Siegen"), ("vt", "Virginia Tech"), ("umich", "University of Michigan"), ("qut", "Queensland University of Technology"), ("aalto", "Aalto University"), ("dtu", "Technical University of Denmark"), ("tmu", "Toronto Metropolitan University"), ("other", "جهات أخرى · Other")]),
+    ("sol", "الحلول", "Solutions", [("1", "مع الحلول أو الأجوبة · With solutions"), ("0", "بلا حلول مذكورة · None stated")]),
+    ("l", "لغة المرجع", "Language", [("en", "English"), ("ar", "العربية · Arabic")]),
+    ("off", "القراءة بلا إنترنت", "Offline reading", [("1", "محفوظ على جهازي · On my device"), ("0", "غير محفوظ على جهازي · Not on my device")])])}<button type="button" class="tbtn ghost" id="lb-x" hidden>{bi("مسح التصفية", "Clear filters")}</button></div>
 <p id="lb-n" class="note" style="margin:0 0 8px"></p>
-<style>.lb-c{{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:14px;margin:12px 0}}.lb-c ul{{margin:0;padding-inline-start:20px}}.lb-c li{{margin:5px 0;line-height:1.6}}.lb-c .tag{{white-space:nowrap;font-size:.75em;padding:1px 7px;border-radius:8px;background:rgba(46,160,90,.18)}}.lb-v summary,.lb-g summary{{cursor:pointer;font-weight:700;margin-top:8px;padding:6px 0}}.lb-k{{font-size:.8em;padding:1px 8px;border-radius:9px;background:rgba(127,127,127,.22)}}.lb-f{{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}}.lb-f button{{padding:6px 12px;font-size:.9em}}.lb-f button[aria-pressed=true]{{background:#1465a9;color:#fff;border-color:#1465a9}}@media print{{#lb-q,#lb-n,.lb-v{{display:none}}}}</style>
+<style>.lb-c{{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:14px;margin:12px 0}}.lb-c ol{{margin:0;padding-inline-start:30px}}.lb-c li::marker{{font-weight:700}}.lb-c li b[dir=ltr],.lb-c li span[dir=ltr]{{unicode-bidi:isolate}}.lb-s{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:end}}.lb-s label{{display:flex;flex-direction:column;gap:3px;font-size:.88em;flex:1 1 170px}}.lb-s select{{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:var(--bg,#fff);color:inherit;min-width:0}}.lb-c li{{margin:5px 0;line-height:1.6}}.lb-c .tag{{white-space:nowrap;font-size:.75em;padding:1px 7px;border-radius:8px;background:rgba(46,160,90,.18)}}.lb-v summary,.lb-g summary{{cursor:pointer;font-weight:700;margin-top:8px;padding:6px 0}}.lb-k{{font-size:.8em;padding:1px 8px;border-radius:9px;background:rgba(127,127,127,.22)}}.lb-f{{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}}.lb-f button{{padding:6px 12px;font-size:.9em}}.lb-f button[aria-pressed=true]{{background:#1465a9;color:#fff;border-color:#1465a9}}@media print{{#lb-q,#lb-n,.lb-v{{display:none}}}}</style>
 <div id="lb-list">{cards}</div>
 <script>(()=>{{const q=document.getElementById('lb-q'),n=document.getElementById('lb-n'),C=[...document.querySelectorAll('.lb-c')];
 const norm=s=>s.toLowerCase().replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
-const F={{y:'',g:''}},n0=[...document.querySelectorAll('.lb-g')].map(d=>d.open);
-const run=()=>{{const w=norm(q.value).split(/\\s+/).filter(Boolean),on=w.length||F.y||F.g;let k=0,m=0;C.forEach(c=>{{const head=norm([...c.querySelectorAll('h3,h3+div')].map(e=>e.textContent).join(' '));let any=false;
-c.querySelectorAll('.lb-g').forEach(d=>{{const gok=!F.g||d.dataset.g===F.g;let v=0;d.querySelectorAll('li').forEach(li=>{{const t=head+' '+norm(li.textContent);const ok=gok&&w.every(x=>t.includes(x));li.hidden=!ok;v+=ok}});d.hidden=!v;if(on&&v&&(F.g||w.length))d.open=true;any=any||v>0;if(d.dataset.g!=='std')d.dataset.v=v}});
+window.LBPASS=()=>new Set([...document.querySelectorAll('li.lb-o')].filter(li=>keep(li)&&(!F.g||li.closest('.lb-g').dataset.g===F.g)&&(!F.y||(' '+li.closest('.lb-c').dataset.y+' ').includes(' '+F.y+' '))).map(li=>(li.querySelector('[data-book]')||li).dataset.book));const F={{y:'',g:'',src:'',sol:'',l:'',off:''}},keep=li=>{{if(!(F.src||F.sol||F.l||F.off))return true;if(!li.classList.contains('lb-o'))return false;return(!F.src||li.dataset.src===F.src)&&(!F.sol||li.dataset.sol===F.sol)&&(!F.l||li.dataset.l===F.l)&&(!F.off||(li.dataset.h?(li.dataset.off==='1'?'1':'0'):'')===F.off)}},n0=[...document.querySelectorAll('.lb-g')].map(d=>d.open);
+const run=()=>{{const w=norm(q.value).split(/\\s+/).filter(Boolean),fx=F.src||F.sol||F.l||F.off,on=w.length||F.y||F.g||fx;document.getElementById('lb-x').hidden=!on;let k=0,m=0;C.forEach(c=>{{const head=norm([...c.querySelectorAll('h3,h3+div')].map(e=>e.textContent).join(' '));let any=false;
+c.querySelectorAll('.lb-g').forEach(d=>{{const gok=!F.g||d.dataset.g===F.g;let v=0;d.querySelectorAll('li').forEach(li=>{{const t=head+' '+norm(li.textContent);const ok=gok&&keep(li)&&w.every(x=>t.includes(x));li.hidden=!ok;v+=ok}});d.hidden=!v;if(on&&v&&(F.g||w.length||fx))d.open=true;any=any||v>0;if(d.dataset.g!=='std')d.dataset.v=v}});
 const ok=any&&(!F.y||(' '+c.dataset.y+' ').includes(' '+F.y+' '));c.hidden=!ok;k+=ok;if(ok)c.querySelectorAll('.lb-g:not([data-g=std])').forEach(d=>m+=+d.dataset.v)}});
-if(!on)document.querySelectorAll('.lb-g').forEach((d,i)=>d.open=n0[i]);n.textContent=on?(document.documentElement.dataset.lang==='en'?k+' course group(s), '+m+' reference(s)':'مجموعات المقررات المطابقة: '+k+' · المراجع: '+m):''}};
+if(!on)document.querySelectorAll('.lb-g').forEach((d,i)=>d.open=n0[i]);n.textContent=on?(document.documentElement.dataset.lang==='en'?k+' course group(s), '+m+' reference(s)':'مجموعات المقررات المطابقة: '+k+' · المراجع: '+m):'';dispatchEvent(new Event('lb-filter'))}};
 for(const [id,f] of [['lb-fy','y'],['lb-fg','g']])document.getElementById(id).addEventListener('click',e=>{{const b=e.target.closest('button');if(!b)return;F[f]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));run()}});
-q.addEventListener('input',run);if(location.hash.startsWith('#c-')){{const e=document.getElementById(location.hash.slice(1));if(e)e.scrollIntoView()}}}})();</script>"""
+document.querySelectorAll('#lb-s select').forEach(s=>s.onchange=()=>{{F[s.dataset.f]=s.value;run()}});document.getElementById('lb-x').onclick=()=>{{for(const k in F)F[k]='';q.value='';document.querySelectorAll('#lb-s select').forEach(s=>s.value='');document.querySelectorAll('.lb-f button').forEach(b=>b.setAttribute('aria-pressed',String(!b.dataset.v)));run()}};addEventListener('eelib-saved',()=>{{if(F.off)run()}});q.addEventListener('input',run);if(location.hash.startsWith('#c-')){{const e=document.getElementById(location.hash.slice(1));if(e)e.scrollIntoView()}}}})();</script>"""
 
 
 def library_page(teach):
@@ -883,12 +963,13 @@ def library_page(teach):
     rc = "".join(f'<tr><td><i style="display:inline-block;width:18px;height:18px;border-radius:50%;background:{c};border:1px solid #0004;vertical-align:middle"></i> {n}</td><td>{d_}</td><td>{m}</td></tr>' for n, c, d_, m in COL)
     E12 = "1.0 1.2 1.5 1.8 2.2 2.7 3.3 3.9 4.7 5.6 6.8 8.2"; E24 = "1.0 1.1 1.2 1.3 1.5 1.6 1.8 2.0 2.2 2.4 2.7 3.0 3.3 3.6 3.9 4.3 4.7 5.1 5.6 6.2 6.8 7.5 8.2 9.1"
     awg = "".join(f"<tr><td>{n if n > 0 else str(1 - n) + '/0'}</td><td>{0.127 * 92 ** ((36 - n) / 39):.3f}</td><td>{(0.127 * 92 ** ((36 - n) / 39)) ** 2 * 3.14159 / 4:.3f}</td></tr>" for n in [-3, -2, -1, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30])
-    man = "".join(f'<tr><td><a href="/labs/{t["id"]}.html">{bi(t["ar"], t["en"])}</a></td><td>{(f"<a class=tbtn href={esc(t[chr(112)+chr(100)+chr(102)])} download>📄 PDF</a>") if t["pdf"] else bi("تُضاف قريباً", "Coming soon")}</td></tr>' for t in teach)
-    refs = course_refs()
+    man = "".join(f'<tr><td>{i}</td><td><a href="/labs/{t["id"]}.html">{bi(t["ar"], t["en"])}</a></td><td>{(f"<a class=tbtn href={esc(t[chr(112)+chr(100)+chr(102)])} download>📄 PDF</a>") if t["pdf"] else bi("تُضاف قريباً", "Coming soon")}</td></tr>' for i, t in enumerate(teach, 1)); npdf = sum(1 for t in teach if t["pdf"])
+    refs = course_refs(); a, b = refs.index('<section id="lx"'), refs.index("</section>", refs.index('<section id="lx"')) + 10; find, refs = refs[a:b], refs[:a] + refs[b:]   # the search across all books comes first on the page
     body = f"""<h1>{bi('مكتبة الملفات والجداول', 'Files and reference tables')}</h1>
 <p class="sub">{bi('الملازم، وجداول مرجعية جاهزة للطباعة، وقالب تقرير المختبر، ورموز التطبيق. اضغط «اطبع» لتحصل على نسخة ورقية أو PDF.', 'Manuals, printable reference tables, the lab report template and the app QR codes. Press “Print” for paper or PDF.')}</p>
 <div class="ta"><button class="tbtn" type="button" onclick="print()">🖨️ {bi('اطبع الجداول', 'Print the tables')}</button><a class="tbtn tpl" href="/assets/lab-report-template.docx" download="تقرير-مختبر.docx">📝 {bi('قالب تقرير المختبر (Word)', 'Lab report template (Word)')}</a></div>
-<h2>{bi('الملازم', 'Lab manuals')}</h2><div style="overflow-x:auto"><table class="tbl">{man}</table></div>
+{find}
+<details class="lb-man"{" open" if npdf else ""}><summary style="cursor:pointer"><h2 style="display:inline">{bi('الملازم', 'Lab manuals')}</h2> <span class="lb-k">{npdf} / {len(teach)}</span> <span class="note">{bi('المتاح منها من المجموع', 'available, of the total')}</span></summary><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>{bi('المقرر أو المختبر', 'Course or lab')}</th><th>{bi('ملف الملزمة', 'Manual file')}</th></tr></thead><tbody>{man}</tbody></table></div></details>
 {refs}
 <h2>{bi('الكابلات والقواطع (نحاس PVC، داخل أنبوب، 30°C)', 'Cables and breakers (copper PVC, in conduit, 30 °C)')}</h2>
 <div style="overflow-x:auto"><table class="tbl" style="direction:ltr;text-align:center"><tr><th>mm²</th><th>I_z (A)</th><th>{bi('أكبر قاطع', 'Max breaker')} (A)</th><th>{bi('استخدام شائع', 'Typical use')}</th></tr>{cab}</table></div>
@@ -1036,7 +1117,7 @@ def fund_page():
     body = f"""<h1>{bi('مختبر القياسات الافتراضي', 'Virtual measurements lab')}</h1>
 <p class="sub">{bi('منضدة مختبر القياسات (الأسس الكهربائية) في جامعة واسط بأجهزتها نفسها مجمّعة في منصة واحدة: مجهزا القدرة UNI-T UTP3313TFL-II، والملتيميتران المنضديان UT801، ولوحة القطع بكل مقابسها. صِل الأسلاك، اضبط الجهد وحد التيار وتدريج الملتيميتر، وسجّل القراءات ليقارنها المحاكي بالقيمة النظرية. التجارب الخمس عشرة كما في ملزمة المختبر.', 'The Wasit measurements (electrical fundamentals) bench with its own instruments on one console: two UNI-T UTP3313TFL-II supplies, two UT801 bench meters and the component board with every jack live. Run the cords, set voltage, current limit and meter range, and record readings that the simulator checks against theory. The fifteen experiments follow the lab manual.')}</p>
 <p><a class="tbtn ghost" href="/labs/fund.html">📘 {bi('صفحة مختبر الأسس', 'Fundamentals lab page')}</a> <a class="tbtn ghost" href="/vlab/">🔧 {bi('كل المحاكيات', 'All simulators')}</a></p>
-""" + (ROOT / "scripts" / "flab.html").read_text(encoding="utf-8").replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/flab.js"', f'/assets/flab.js?v={ver("assets/flab.js")}"').replace('/assets/prelab.js"', f'/assets/prelab.js?v={ver("assets/prelab.js")}"').replace('/assets/vlab-engine.js"', f'/assets/vlab-engine.js?v={ver("assets/vlab-engine.js")}"')
+""" + (ROOT / "scripts" / "flab.html").read_text(encoding="utf-8").replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/flab.js"', f'/assets/flab.js?v={ver("assets/flab.js")}"').replace('/assets/prelab.js"', f'/assets/prelab.js?v={ver("assets/prelab.js")}"').replace('/assets/prelab-q.js"', f'/assets/prelab-q.js?v={ver("assets/prelab-q.js")}"').replace('/assets/vlab-engine.js"', f'/assets/vlab-engine.js?v={ver("assets/vlab-engine.js")}"')
     (ROOT / "vlab" / "fund").mkdir(parents=True, exist_ok=True)
     (ROOT / "vlab" / "fund" / "index.html").write_text(page("vlab/fund/", "مختبر القياسات الافتراضي | Virtual measurements lab – بوابة الهندسة الكهربائية",
         "Simulator of the Wasit measurements / electrical fundamentals bench: two UTP3313TFL-II supplies, two UT801 meters and the component board, with the fifteen lab experiments.", body, None,
@@ -1047,7 +1128,7 @@ def del003_page():
     body = f"""<h1>{bi('محاكي لوحة التقنيات الرقمية DEL 003', 'DEL 003 digital trainer simulator')}</h1>
 <p class="sub">{bi('لوحة DEL 003 كما في المختبر: كل شريحة في مقطعها وأطرافها على مقابس، مع المفاتيح المنطقية ومؤشرات LED والشاشتين السباعيتين ومولّد النبضات وأزرار النبضة والفاحص المنطقي. اختر التجربة، صِل حسب الخطوات أو بالتوصيل التلقائي، شغّل القدرة، وسجّل جدول الحقيقة ليقارنه المحاكي بالنظري.', 'The DEL 003 board as in the lab: every chip in its block with each pin on a jack, plus logic switches, LEDs, two 7-segment displays, the clock generator, pulse buttons and the logic tester. Pick an experiment, wire it by the steps or with auto-wire, switch the power on and record the truth table; the simulator checks it against theory.')}</p>
 <p><a class="tbtn ghost" href="/labs/dig.html">📘 {bi('صفحة مختبر التقنيات الرقمية', 'Digital Techniques lab page')}</a> <a class="tbtn ghost" href="/vlab/">🔧 {bi('المختبر الافتراضي العام', 'General virtual lab')}</a></p>
-""" + (ROOT / "scripts" / "dlab.html").read_text(encoding="utf-8").replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/dlab.js"', f'/assets/dlab.js?v={ver("assets/dlab.js")}"').replace('/assets/prelab.js"', f'/assets/prelab.js?v={ver("assets/prelab.js")}"').replace('/assets/vlab-logic.js"', f'/assets/vlab-logic.js?v={ver("assets/vlab-logic.js")}"').replace('/assets/vlab-engine.js"', f'/assets/vlab-engine.js?v={ver("assets/vlab-engine.js")}"')
+""" + (ROOT / "scripts" / "dlab.html").read_text(encoding="utf-8").replace('/assets/xlab-report.js"', f'/assets/xlab-report.js?v={ver("assets/xlab-report.js")}"').replace('/assets/schem.js"', f'/assets/schem.js?v={ver("assets/schem.js")}"').replace('/assets/dlab.js"', f'/assets/dlab.js?v={ver("assets/dlab.js")}"').replace('/assets/prelab.js"', f'/assets/prelab.js?v={ver("assets/prelab.js")}"').replace('/assets/prelab-q.js"', f'/assets/prelab-q.js?v={ver("assets/prelab-q.js")}"').replace('/assets/vlab-logic.js"', f'/assets/vlab-logic.js?v={ver("assets/vlab-logic.js")}"').replace('/assets/vlab-engine.js"', f'/assets/vlab-engine.js?v={ver("assets/vlab-engine.js")}"')
     (ROOT / "vlab" / "del003").mkdir(parents=True, exist_ok=True)
     (ROOT / "vlab" / "del003" / "index.html").write_text(page("vlab/del003/", "محاكي لوحة DEL 003 | DEL 003 trainer simulator – بوابة الهندسة الكهربائية",
         "Simulator of the DEL 003 digital trainer: chip blocks, switches, LEDs, 7-segment displays, clock and truth-table checking for the Digital Techniques experiments.", body, None,
@@ -1056,8 +1137,8 @@ def del003_page():
 
 def write_sw(teach):
     arts = load_articles()
-    pages = ["/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
-    assets = [f"/assets/credit.js?v={ver('assets/credit.js')}", f"/assets/sub.css?v={ver('assets/sub.css')}", f"/assets/account.js?v={ver('assets/account.js')}", f"/assets/bell.js?v={ver('assets/bell.js')}", f"/assets/link.js?v={ver('assets/link.js')}", f"/assets/db.js?v={ver('assets/db.js')}", f"/assets/helper.js?v={ver('assets/helper.js')}", f"/assets/alerts.js?v={ver('assets/alerts.js')}", f"/assets/app.js?v={ver('assets/app.js')}", "/assets/app.js", f"/assets/sitenav.js?v={ver('assets/sitenav.js')}", f"/assets/challenges.js?v={ver('assets/challenges.js')}", "/assets/challenges.json", f"/assets/writing-academic.js?v={ver('assets/writing-academic.js')}", f"/assets/writing-guide.js?v={ver('assets/writing-guide.js')}", f"/assets/vlab-engine.js?v={ver('assets/vlab-engine.js')}", f"/assets/vlab-logic.js?v={ver('assets/vlab-logic.js')}", f"/assets/mlab.js?v={ver('assets/mlab.js')}", f"/assets/clab.js?v={ver('assets/clab.js')}", f"/assets/dlab.js?v={ver('assets/dlab.js')}", f"/assets/flab.js?v={ver('assets/flab.js')}", f"/assets/nlab.js?v={ver('assets/nlab.js')}", f"/assets/xlab-core.js?v={ver('assets/xlab-core.js')}", f"/assets/xlab-report.js?v={ver('assets/xlab-report.js')}", f"/assets/schem.js?v={ver('assets/schem.js')}"] + [f"/assets/{x[1]}.js?v={ver('assets/' + x[1] + '.js')}" for x in XLABS if x[1]] + [
+    pages = ["/", "/exam/live.html", "/privacy/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/tasks.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
+    assets = [f"/assets/review.js?v={ver('assets/review.js')}", f"/assets/credit.js?v={ver('assets/credit.js')}", f"/assets/sub.css?v={ver('assets/sub.css')}", f"/assets/account.js?v={ver('assets/account.js')}", f"/assets/bell.js?v={ver('assets/bell.js')}", f"/assets/link.js?v={ver('assets/link.js')}", f"/assets/db.js?v={ver('assets/db.js')}", f"/assets/helper.js?v={ver('assets/helper.js')}", f"/assets/alerts.js?v={ver('assets/alerts.js')}", f"/assets/app.js?v={ver('assets/app.js')}", "/assets/app.js", f"/assets/sitenav.js?v={ver('assets/sitenav.js')}", f"/assets/challenges.js?v={ver('assets/challenges.js')}", "/assets/challenges.json", f"/assets/writing-academic.js?v={ver('assets/writing-academic.js')}", f"/assets/writing-guide.js?v={ver('assets/writing-guide.js')}", f"/assets/vlab-engine.js?v={ver('assets/vlab-engine.js')}", f"/assets/vlab-logic.js?v={ver('assets/vlab-logic.js')}", f"/assets/mlab.js?v={ver('assets/mlab.js')}", f"/assets/clab.js?v={ver('assets/clab.js')}", f"/assets/dlab.js?v={ver('assets/dlab.js')}", f"/assets/flab.js?v={ver('assets/flab.js')}", f"/assets/nlab.js?v={ver('assets/nlab.js')}", f"/assets/xlab-core.js?v={ver('assets/xlab-core.js')}", f"/assets/xlab-report.js?v={ver('assets/xlab-report.js')}", f"/assets/schem.js?v={ver('assets/schem.js')}"] + [f"/assets/{x[1]}.js?v={ver('assets/' + x[1] + '.js')}" for x in XLABS if x[1]] + [
               f"/assets/search-index.json?v={ver('assets/search-index.json')}", "/manifest.webmanifest",
               "/icons/favicon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/qr-android.svg", "/icons/qr-ios.svg", FONT_CSS] + FB_SDK
     # the library's PDF engine (the books themselves are saved one by one, by the reader's choice: assets/library-store.js)
@@ -1067,7 +1148,8 @@ def write_sw(teach):
     imgs += [u for u in ("/icons/favicon-48.png",) if (ROOT / u.lstrip("/")).exists()]
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
-    assets += ["/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")
@@ -1101,8 +1183,9 @@ def write_sw(teach):
     vf = ROOT / "assets" / "version.json"
     try: vd = json.loads(vf.read_text(encoding="utf-8"))
     except Exception: vd = {"n": 0, "cache": ""}
-    # devices update only to a higher number, so it never goes back (an unreadable file after a merge once restarted it at 1)
-    for x in subprocess.run(["git", "log", "-15", "--format=%H", "--", "assets/version.json"], cwd=ROOT, capture_output=True, text=True).stdout.split():
+    # devices update only to a higher number, so it never goes back (an unreadable file after a merge once restarted it at 1).
+    # --full-history: after a merge the plain log follows one side only, and once took 254 when 278 was live.
+    for x in subprocess.run(["git", "log", "--full-history", "-80", "--format=%H", "--", "assets/version.json"], cwd=ROOT, capture_output=True, text=True).stdout.split():
         try: old = json.loads(subprocess.run(["git", "show", x + ":assets/version.json"], cwd=ROOT, capture_output=True, text=True).stdout)
         except Exception: continue
         if int(old.get("n", 0)) > int(vd.get("n", 0)): vd = {"n": int(old["n"]), "cache": ""}
@@ -1111,16 +1194,37 @@ def write_sw(teach):
         vd = {"n": int(vd.get("n", 0)) + 1, "cache": cache, "date": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%Y-%m-%d %H:%M")}
         vf.write_text(json.dumps(vd, ensure_ascii=False), encoding="utf-8")
     (ROOT / "assets" / "offline-list.json").write_text(json.dumps({"cache": cache, "urls": urls}, ensure_ascii=False), encoding="utf-8")
+    def stamp(u):   # the content's stamp in the service worker; an outside address carries its version in itself
+        if u.startswith("http"): return "cdn"
+        f = ROOT / (u.split("?")[0].lstrip("/") + ("index.html" if u.split("?")[0].endswith("/") else ""))
+        return hashlib.sha1(f.read_bytes()).hexdigest()[:8] if f.exists() else ""
     sw = """// Generated by scripts/build_pages.py: do not edit by hand.
 // Saves every page, simulator, quiz and the search index so the installed app works offline.
 const CACHE=%s;
 const VER=%s;
 const PRE=%s;
+const SUM=%s;
 // «حول التطبيق» asks the running copy which version it is
 self.addEventListener('message',e=>{if(e.data==='ver'&&e.source)e.source.postMessage({ver:VER})});
 self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(x=>x.url.includes('/exam/'));return c?c.focus().then(w=>w&&w.navigate?w.navigate(u):0):self.clients.openWindow(u)}))});
 // a slow phone connection must not hold an update back: the new version takes over after 20 s at most, the saving goes on behind it
-self.addEventListener('install',e=>{const pre=caches.open(CACHE).then(c=>Promise.allSettled(PRE.map(u=>fetch(u,{mode:u.startsWith('http')?'cors':'same-origin',cache:'reload'}).then(r=>r.ok?c.put(u,r):0))));e.waitUntil(Promise.race([pre,new Promise(r=>setTimeout(r,20000))]).then(()=>self.skipWaiting()))});
+// Only what changed is downloaded: SUM holds a stamp of each file's content. A file whose stamp is the same in the copy already on the device is
+// taken from there (a full copy is 14 MB, and the portal is updated many times a day). The stamps of what was really saved are kept beside the files.
+const MAN='/__stamps';
+const sum=async r=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',await r.arrayBuffer()))].slice(0,4).map(b=>b.toString(16).padStart(2,'0')).join('');
+const pre=async()=>{
+  const c=await caches.open(CACHE),have={},from=[];
+  for(const k of (await caches.keys()).filter(k=>k.startsWith('eehub-')).reverse()){const o=await caches.open(k),m=await o.match(MAN);if(m)from.push([o,await m.json().catch(()=>({}))])}
+  const note=()=>c.put(MAN,new Response(JSON.stringify(have),{headers:{'Content-Type':'application/json'}}));
+  const todo=[];
+  await Promise.all(PRE.map(async(u,i)=>{const h=SUM[i];if(h)for(const [o,m] of from)if(m[u]===h){const r=await o.match(u);if(r){await c.put(u,r);have[u]=h;return}}todo.push([u,h])}));
+  await note();let n=0;
+  const one=async()=>{for(let x;x=todo.shift();){const [u,h]=x;try{const r=await fetch(u,{mode:u.startsWith('http')?'cors':'same-origin',cache:'no-cache'});if(!r.ok)continue;const same=!h||h==='cdn'||await sum(r.clone())===h;
+    // an edge server may still hold the previous file for some minutes: it is kept for now without a stamp, so the next update asks for it again
+    if(!same&&u.includes('?v='))continue;await c.put(u,r);if(h&&same)have[u]=h;if(++n%%25===0)await note()}catch(_){}}};
+  await Promise.all(Array.from({length:8},one));await note();
+};
+self.addEventListener('install',e=>{const saving=pre().catch(()=>{});e.waitUntil(Promise.race([saving,new Promise(r=>setTimeout(r,20000))]).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('eehub-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 const put=(k,res)=>{if(res&&(res.ok||res.type==='opaque')){const cp=res.clone();caches.open(CACHE).then(c=>c.put(k,cp))}return res};
 const timeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(no,ms))]);
@@ -1139,10 +1243,11 @@ self.addEventListener('fetch',e=>{
   const cdn=['fonts.googleapis.com','fonts.gstatic.com','www.gstatic.com'].includes(u.hostname);
   if(u.origin===location.origin||cdn){
     // saved copy at once, refreshed in the background; with no connection and no exact copy, the same file saved under another ?v= stamp
-    e.respondWith(caches.match(r).then(hit=>{const net=fetch(r).then(res=>put(r,res)).catch(()=>hit||(u.searchParams.has('v')?Response.error():caches.match(r,{ignoreSearch:true}).then(x=>x||Response.error())));return hit||net}));
+    // a file with a ?v= stamp never changes under the same stamp: no need to ask the network again
+    e.respondWith(caches.match(r).then(hit=>{if(hit&&u.origin===location.origin&&u.searchParams.has('v'))return hit;const net=fetch(r).then(res=>put(r,res)).catch(()=>hit||(u.searchParams.has('v')?Response.error():caches.match(r,{ignoreSearch:true}).then(x=>x||Response.error())));return hit||net}));
   }
 });
-""" % (json.dumps(cache), json.dumps({"n": vd["n"], "date": vd.get("date", "")}), json.dumps(urls, ensure_ascii=False))
+""" % (json.dumps(cache), json.dumps({"n": vd["n"], "date": vd.get("date", "")}), json.dumps(urls, ensure_ascii=False), json.dumps([stamp(u) for u in urls]))
     (ROOT / "sw.js").write_text(sw, encoding="utf-8")
     return len(urls)
 
@@ -1167,11 +1272,13 @@ def main():
     (ROOT / "quiz.html").write_text(quiz_hub(teach), encoding="utf-8")
     (ROOT / "admin.html").write_text(admin_page(teach), encoding="utf-8")
     (ROOT / "app.html").write_text(app_page(), encoding="utf-8")
+    (ROOT / "404.html").write_text(notfound_page(), encoding="utf-8")
     (ROOT / "account.html").write_text(account_page(teach), encoding="utf-8")
     (ROOT / "challenges").mkdir(exist_ok=True); (ROOT / "challenges" / "index.html").write_text(challenges_page(), encoding="utf-8")
     (ROOT / "writing").mkdir(exist_ok=True); (ROOT / "writing" / "index.html").write_text(writing_page(), encoding="utf-8")
     (ROOT / "timetable").mkdir(exist_ok=True); (ROOT / "timetable" / "index.html").write_text(timetable_page(), encoding="utf-8")
     (ROOT / "credit").mkdir(exist_ok=True); (ROOT / "credit" / "index.html").write_text(credit_page(), encoding="utf-8")
+    (ROOT / "privacy").mkdir(exist_ok=True); (ROOT / "privacy" / "index.html").write_text(privacy_page(), encoding="utf-8")
     (ROOT / "teachers").mkdir(exist_ok=True); (ROOT / "teachers" / "index.html").write_text(teachers_page(), encoding="utf-8")
     (ROOT / "team").mkdir(exist_ok=True); (ROOT / "team" / "index.html").write_text(team_page(), encoding="utf-8")
     # Course list on the home page points at the lab pages.
@@ -1187,7 +1294,7 @@ def main():
     if (ROOT / "hub" / "index.html").exists():
         urls += [("hub/", "0.9", "weekly")] + [("hub/" + q.name + "/", "0.8", "weekly") for q in sorted((ROOT / "hub").iterdir()) if q.is_dir() and (q / "index.html").exists()]
     if (ROOT / "sim" / "advanced.html").exists(): urls.append(("sim/advanced.html", "0.7", "monthly"))
-    urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
+    urls.append(("privacy/", "0.3", "yearly")); urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
     if (ROOT / "projects" / "index.html").exists(): urls.append(("projects/", "0.8", "weekly"))   # the project bank
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"  <url><loc>{SITE}/{u}</loc><lastmod>{TODAY}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n" for u, p, f in urls) + "</urlset>\n"

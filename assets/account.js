@@ -5,9 +5,11 @@
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
 (() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=417eada4"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=4433defe"; s.async = true; document.head.appendChild(s); })();
+// live sessions (assets/live.js): invitations, the host's bar and following the host's page; the build stamps its version
+(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=eef4239d"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
-(() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=9fc2dc11"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=5d03362f"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
 // one sign-in for the portal and the exam system (assets/link.js); LINK resolves to it, or to null when it cannot load
 const LINK = new Promise(res => { if (window.MHKLink) return res(window.MHKLink); const s = document.createElement("script"); s.src = "/assets/link.js?v=5d444c13"; s.async = true; s.onload = () => res(window.MHKLink || null); s.onerror = () => res(null); setTimeout(() => res(window.MHKLink || null), 5000); document.head.appendChild(s); });
@@ -46,7 +48,7 @@ function gateCss() {
 .mhk-card h2{margin:4px 0 8px;font-size:22px}.mhk-card p{margin:0 0 16px;color:#41515e;font-size:15.5px}
 .mhk-ic{font-size:44px;line-height:1}
 .mhk-bt{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.mhk-bt a,.mhk-bt button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:10px 18px;cursor:pointer;text-decoration:none;border:2px solid #c2571a}
+.mhk-bt a,.mhk-bt button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:10px 18px;cursor:pointer;text-decoration:none;border:2px solid #b5501a}
 .mhk-go{background:#a94a14;color:#fff!important}.mhk-lt{background:#fff;color:#a94a14}
 .mhk-lt[disabled]{opacity:.5;cursor:not-allowed}
 .mhk-perks{list-style:none;padding:0;margin:0 0 16px;font-size:14px;color:#2b3b47;text-align:start;display:inline-block}
@@ -250,18 +252,24 @@ async function credit(u) {
   const [d, req, pay] = await Promise.all([g("credits", em), g("creditReqs", em), g("config", "pay").catch(() => ({}))]);
   const bought = d.bought || 0, used = Math.min(bought, (d.used || 0) + pending(u));
   const at = x => x && x.toMillis ? x.toMillis() : 0;
+  // units the developer added directly (without a request) are announced here once, at no extra read
+  const top = at(d.topAt), seen = lsGet("mhk-ctop:" + em); if (top && top !== seen) { lsSet("mhk-ctop:" + em, top);
+    if (d.by !== "code" && Date.now() - top < 7 * 864e5 && Math.abs(top - at(req.done)) > 5000) note3(bi(`🔋 أُضيف رصيد إلى حسابك، وأصبح رصيدك ${bought - used} وحدة.`, `🔋 Credit was added. You now have ${bought - used} units.`)); }
   lsSet("mhk-cleft", {u: u.uid, n: bought - used});     // shown in the «About» menu
   lsSet("mhk-creq:" + em, req.status === "new" ? 1 : 0);   // the bell listens for the answer only while a request waits
   const st = lsGet(K(u, "st")); if (st) lsSet(K(u, "st"), {...st, left: bought - used, bought, sims: d.sims || [], open: pay.open === true, wait: req.status === "new" ? req.sims : []});
-  return {bought, used, left: bought - used, sims: d.sims || [], open: pay.open === true, req: req.status ? {...req, at: at(req.at), done: at(req.done)} : null, topAt: d.topAt ? d.topAt.toMillis() : 0};
+  return {bought, used, left: bought - used, per: d.per || {}, sims: d.sims || [], open: pay.open === true, req: req.status ? {...req, at: at(req.at), done: at(req.done)} : null, topAt: d.topAt ? d.topAt.toMillis() : 0};
 }
+// a short message over the page, inside full screen too
+function note3(h) { const o = document.createElement("div"); o.setAttribute("role", "status"); o.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;max-width:92vw;background:#0b4f6c;color:#fff;padding:12px 18px;border-radius:12px;font:700 15px/1.7 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)"; o.innerHTML = h;
+  const put = () => (document.fullscreenElement || document.body).append(o); if (document.body) put(); else addEventListener("DOMContentLoaded", put); setTimeout(() => o.remove(), 9000); }
 let flushing = null;
 function flushCredit(u) {
   if (flushing) return flushing; const n = pending(u); if (!n || !db || !navigator.onLine) return Promise.resolve();
-  const ref = db.collection("credits").doc(u.email.toLowerCase());
+  const ref = db.collection("credits").doc(u.email.toLowerCase()), per = lsGet(K(u, "per")) || {};   // per = in which simulator the units were used
   return flushing = db.runTransaction(async tx => { const s = await tx.get(ref); if (!s.exists) return; const d = s.data(), used = Math.min(d.bought || 0, (d.used || 0) + n);
-    if (used > (d.used || 0)) tx.update(ref, {used, at: firebase.firestore.FieldValue.serverTimestamp()}); })
-    .then(() => lsSet(K(u, "pend"), Math.max(0, pending(u) - n))).catch(() => {}).finally(() => { flushing = null; });
+    if (used > (d.used || 0)) { const w = {used, at: firebase.firestore.FieldValue.serverTimestamp()}; Object.keys(per).forEach(k => { w["per." + k] = firebase.firestore.FieldValue.increment(per[k]); }); tx.update(ref, w); } })
+    .then(() => { lsSet(K(u, "pend"), Math.max(0, pending(u) - n)); const now = lsGet(K(u, "per")) || {}; Object.keys(per).forEach(k => { now[k] = (now[k] || 0) - per[k]; if (now[k] <= 0) delete now[k]; }); lsSet(K(u, "per"), now); }).catch(() => {}).finally(() => { flushing = null; });
 }
 const M = {on: false, panel: false, timer: null, left: 0, act: 0, u: null, el: null};
 ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(e => addEventListener(e, () => { M.act = Date.now(); }, {passive: true, capture: true}));
@@ -270,7 +278,7 @@ function meterPaint(paused) {
   if (!M.el) { M.el = document.createElement("a"); M.el.id = "mhk-meter"; M.el.href = "/credit/#balance"; M.el.target = "_blank";
     M.el.style.cssText = "position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:9991;padding:6px 14px;border-radius:20px;font:700 14px system-ui,sans-serif;color:#fff;text-decoration:none;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.35)"; }
   const host = document.fullscreenElement || document.webkitFullscreenElement || document.body; if (M.el.parentNode !== host) host.appendChild(M.el);
-  M.el.style.background = M.left <= 5 ? "#b3261e" : paused ? "#5b6b75" : "#0b4f6c";
+  M.el.style.background = M.left <= 10 ? "#b3261e" : paused ? "#5b6b75" : "#0b4f6c";
   M.el.innerHTML = (paused ? "⏸️ " : "🔋 ") + bi(`الرصيد المتبقي: ${M.left} وحدة${paused ? " · العدّ متوقف" : ""}`, `${M.left} units left${paused ? " · paused" : ""}`);
 }
 function startMeter(u, c, panel) {
@@ -279,7 +287,9 @@ function startMeter(u, c, panel) {
   M.timer = setInterval(() => {
     const paused = document.hidden || Date.now() - M.act > IDLE; if (paused) return meterPaint(true);
     let sec = (lsGet(K(u, "sec")) || 0) + TICK;
-    if (sec >= 60) { sec -= 60; lsSet(K(u, "pend"), pending(u) + 1); M.left--; lsSet("mhk-cleft", {u: u.uid, n: M.left}); const st = lsGet(K(u, "st")); if (st) lsSet(K(u, "st"), {...st, left: M.left}); if (pending(u) >= 5) flushCredit(u); }
+    if (sec >= 60) { sec -= 60; lsSet(K(u, "pend"), pending(u) + 1); const id = simId(SIM_KEY), per = lsGet(K(u, "per")) || {}; if (/^[\w-]{1,30}$/.test(id)) { per[id] = (per[id] || 0) + 1; lsSet(K(u, "per"), per); } M.left--;
+      if (M.left === 10) note3(bi(`⚠️ بقي في رصيدك 10 وحدات. احفظ نتائجك أو <a href="${esc(payHref())}" target="_blank" style="color:#ffd9a8">اشحن رصيدك</a> لتكمل دون انقطاع.`, `⚠️ 10 units left. Save your results or <a href="${esc(payHref())}" target="_blank" style="color:#ffd9a8">top up</a> to go on without a break.`));
+      lsSet("mhk-cleft", {u: u.uid, n: M.left}); const st = lsGet(K(u, "st")); if (st) lsSet(K(u, "st"), {...st, left: M.left}); if (pending(u) >= 5) flushCredit(u); }
     lsSet(K(u, "sec"), sec); meterPaint();
     if (M.left <= 0) { stopMeter(); lockPaid(u, {spent: true}); }
   }, TICK * 1000);
@@ -302,7 +312,8 @@ async function enter(u, key, o) {
   const a = await simAccess(u, key).catch(() => ({ok: false}));
   if (a.ok && a.credit) { await askCredit(a.credit); closeOverlay(); startMeter(u, a.credit); } else lockPaid(u, {...o, spent: a.spent});
 }
-window.MHKCredit = {read: async u => { await flushCredit(u); lsSet(K(u, "st"), null); return credit(u); }, sims: simConfig,
+window.MHKCredit = {log: async u => (await db.collection("creditLog").where("email", "==", u.email.toLowerCase()).limit(100).get()).docs.map(d => d.data()).sort((a, b) => (b.at ? b.at.toMillis() : 0) - (a.at ? a.at.toMillis() : 0)),
+  read: async u => { await flushCredit(u); lsSet(K(u, "st"), null); return credit(u); }, sims: simConfig,
   // a request to the developer: usd paid (0 = use the credit already there), the simulators wanted, and how to find the transfer
   send: async (u, o) => { const em = u.email.toLowerCase();
     await db.collection("creditReqs").doc(em).set({uid: u.uid, email: em, name: nameOf(u).slice(0, 80), usd: o.usd, sims: o.sims.slice(0, 30), ref: String(o.ref || "").trim().slice(0, 200), status: "new", at: firebase.firestore.FieldValue.serverTimestamp()});
@@ -346,6 +357,7 @@ window.mhkRedeem = async code => {
     const v = await tx.get(vref); if (!v.exists) throw new Error("bad"); if (v.data().usedBy) throw new Error("used");
     const units = v.data().units;
     if (units) { const s = await tx.get(cref), d = s.exists ? s.data() : {}; out.units = units;
+      tx.set(db.collection("creditLog").doc(code), {email: em, name: nameOf(u).slice(0, 80), kind: "code", usd: v.data().usd || 0, units, left: Math.max(0, (d.bought || 0) - (d.used || 0)) + units, at: now});
       tx.set(cref, {bought: (d.bought || 0) + units, used: d.used || 0, code, by: "code", topAt: now, at: now}, {merge: true}); }
     else { const s = await tx.get(sref), cur = s.exists && s.data().until ? s.data().until.toMillis() : 0;
       out.until = Math.max(cur, Date.now()) + (v.data().months || 1) * 30 * 864e5;
@@ -1141,8 +1153,9 @@ auth.onAuthStateChanged(u => {
   if (!u) { if (s) s.remove(); return; }
   if (!s) { s = document.createElement("a"); s.id = "acctr"; s.href = "/account.html"; s.style.cssText = "align-self:center;text-decoration:none"; host.after(s); }
   let cached = "sub"; try { cached = localStorage.getItem(roleKey(u)) || (OWNERS.includes((u.email || "").toLowerCase()) ? "own" : "sub"); } catch (e) {}
-  s.innerHTML = roleBadge(cached);
-  roleOf(u).then(r => { try { localStorage.setItem(roleKey(u), r); } catch (e) {} s.innerHTML = roleBadge(r); }).catch(() => {});
+  const put = r => { s.innerHTML = roleBadge(r); s.hidden = !s.textContent.trim(); };   // no badge: no empty link for the keyboard to stop at
+  put(cached);
+  roleOf(u).then(r => { try { localStorage.setItem(roleKey(u), r); } catch (e) {} put(r); }).catch(() => {});
 });
 
 /* ---------- banned accounts are signed out ---------- */
@@ -1306,10 +1319,11 @@ function labTimer(u) {
 }
 if (LAB_KEY && firebase.auth) firebase.auth().onAuthStateChanged(u => { if (u) labTimer(u); });
 
-// the level score: app time + time in the labs + 30 min for each experiment marked done + an hour for each evaluation point (Plus) + a promotion's minutes (hours: 5 / 15 / 30 / 50)
+// the level score: app time + time in the labs + 30 min for each experiment marked done (one counts for every 10 min in the labs: LAB_PER_EXP, checked by the rule) + an hour for each evaluation point (Plus) + a promotion's minutes (hours: 5 / 15 / 30 / 50)
 // The time in the app moves every 2 minutes, and each move used to read all the lab, experiment and library records again. A person's own
 // records are now kept for 15 minutes (in this browser) and read again at once when an experiment is marked or a question is written.
 // now = what a listener already holds: {app: minutes in the app, mt: the merits record}.
+const LAB_PER_EXP = 10;
 const PARTS_MIN = 15, PARTS = {}, partsKey = uid => "mhk-parts:" + uid;
 const partsDrop = uid => { delete PARTS[uid]; try { localStorage.removeItem(partsKey(uid)); } catch (e) {} };
 function labParts(uid, em, own) {
@@ -1332,10 +1346,10 @@ async function labScore(uid, email, now) {
   const [app, k] = await Promise.all([now.app !== undefined ? now.app : d.collection("users").doc(uid).get().then(x => (x.data() || {}).usageMin || 0).catch(() => 0), labParts(uid, em, own)]);
   if (own && now.mt && (k.plus !== (now.mt.plus || 0) || k.boost !== (now.mt.boost || 0))) { k.plus = now.mt.plus || 0; k.boost = now.mt.boost || 0;   // a new evaluation point stays in the kept copy
     try { const o = JSON.parse(localStorage.getItem(partsKey(uid)) || "null"); if (o) { o.v = k; localStorage.setItem(partsKey(uid), JSON.stringify(o)); } } catch (e) {} }
-  const lab = k.lab / 60, done = k.done;
+  const lab = k.lab / 60;
   // reading time in the library (labtime/{email}/read), in minutes, kept within the time in the app like the lab time
   const read = Math.min(Math.round(k.read / 60), app + 10);
-  const labM = Math.min(Math.round(lab), app + 10), r = {app, lab: labM, read, done};
+  const labM = Math.min(Math.round(lab), app + 10), done = Math.min(k.done, Math.floor(labM / LAB_PER_EXP)), r = {app, lab: labM, read, done};
   const mt = now.mt || k, plus = mt.plus || 0, boost = mt.boost || 0, talk = k.n * 5 + k.h * 30;
   r.points = app + labM + read + done * 30 + plus * 60 + boost + talk;   // the rule checks this sum exactly
   if (plus) r.plus = plus; if (boost) r.boost = boost; if (talk) r.talk = talk;
@@ -1345,6 +1359,7 @@ async function labScore(uid, email, now) {
   if (me && me.uid === uid) { const k = "mhk-score:" + uid, sig = [r.app, r.lab, r.read, r.done, plus, boost, talk].join("|"); let was = {}; try { was = JSON.parse(localStorage.getItem(k) || "{}"); } catch (e) {}
     if (was.s !== sig && Date.now() - (was.t || 0) > 600000) { const keep = v => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }; keep({s: sig, t: Date.now()});
       d.collection("labtime").doc(em).set(Object.assign({uid}, r, {at: firebase.firestore.FieldValue.serverTimestamp()})).catch(() => keep({s: "", t: Date.now()})); } }
+  r.ticks = k.done;   // all the ticks, shown beside those that count; not part of the card
   return r;
 }
 const hms = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -1415,5 +1430,11 @@ function certificate(name, min, tch) {
   <div class="s"><div>التاريخ: ${d}<br>رمز الشهادة: <span dir="ltr">${id}</span></div><div>محمد حمزة خضر<br>مطوّر البوابة</div></div></div></body></html>`);
   w.document.close();
 }
+// simulator inputs whose caption stands before them without being tied to them: a tap on the caption and a screen reader both find the input
+if (SIM) { let n = 0; const tie = () => document.querySelectorAll("main input:not([type=hidden]),main select,main textarea").forEach(e => {
+  if ((e.labels && e.labels.length) || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.title) return;
+  const p = e.previousElementSibling, l = p && p.tagName === "LABEL" ? p : p && p.querySelector && p.querySelector("label"); if (l && !l.htmlFor) { l.htmlFor = e.id = e.id || "mhk-f" + (++n); return; }
+  const c = document.documentElement.dataset.lang === "en" ? "ar" : "en", td = e.closest("td"), h = td && td.closest("table").rows[0].cells[td.cellIndex], x = (h && h !== td ? h : p || e.parentElement).cloneNode(true); x.querySelectorAll(`[lang="${c}"],select,input,option`).forEach(y => y.remove()); const t = x.textContent.replace(/\s+/g, " ").trim(); if (t) e.setAttribute("aria-label", t.slice(0, 80)); });
+  addEventListener("load", () => { tie(); setTimeout(tie, 1500); }); document.addEventListener("focusin", tie); }
 })();
 

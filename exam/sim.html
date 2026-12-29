@@ -19,8 +19,11 @@ body{margin:0;padding:10px 12px 40px;user-select:none;-webkit-user-select:none}
 #xm-ask form{background:var(--card,#fff);color:inherit;border-radius:14px;padding:18px;display:flex;flex-wrap:wrap;gap:10px;max-width:320px}[data-theme=dark] #xm-ask form{background:#12303d}#xm-ask label{flex:1 1 100%;font-weight:700}#xm-ask input{font:inherit;font-size:20px;width:100%;box-sizing:border-box;padding:8px;margin-top:6px;border-radius:8px;border:1px solid #7a93a3;background:transparent;color:inherit}#xm-ask button{font:inherit;font-weight:700;flex:1;min-height:44px;border-radius:10px;border:1px solid #7a93a3;background:transparent;color:inherit;cursor:pointer}#xm-ask button[type=submit]{background:#1f7a5a;color:#fff;border:0}
 #xm-none{padding:40px 16px;text-align:center}
 .xm-view .mrow,.xm-view .ta,.xm-view .mgrid>section:first-child{display:none!important}.xm-view #fpanel,.xm-view #dpanel{pointer-events:none}
-@media (max-width:760px){#fpanel,#dpanel{min-width:980px}}
-@media (pointer:coarse){#fpanel,#dpanel{touch-action:pan-x pan-y!important}}
+/* the stage scrolls both ways inside itself, so the zoom buttons stay beside the bench; exam/sim.js sets the panel's width */
+#fl .mstage,#dl .mstage{max-height:max(260px,76vh);max-height:max(260px,76dvh);touch-action:pan-x pan-y}
+#fpanel,#dpanel{max-width:none!important;margin:0 auto;touch-action:pan-x pan-y!important}
+#fdel,#ddel{display:none!important}#fundo:disabled,#dundo:disabled{opacity:.45;cursor:default}.vb.one{background:#8a2b1c!important;border-color:#e07a5f!important;color:#fff!important}
+.xz{display:inline-flex;gap:6px;align-items:center;direction:ltr}.xz .vb{min-width:48px;min-height:44px!important;font-size:18px!important}.xz .vb:disabled{opacity:.45;cursor:default}.xz output{min-width:52px;text-align:center;font-weight:700}
 </style>
 </head>
 <body>
@@ -29,15 +32,15 @@ body{margin:0;padding:10px 12px 40px;user-select:none;-webkit-user-select:none}
 <div id="xm-ask" hidden></div>
 <div id="fl">
 <div class="mrow">
-  <button type="button" class="vb" id="fclear">🗑️ <span lang="ar">إزالة الأسلاك</span><span lang="en">Remove cords</span></button>
+  <button type="button" class="vb" id="fundo" disabled>↩️ <span lang="ar">تراجع عن آخر خطوة</span><span lang="en">Undo last step</span></button> <button type="button" class="vb" id="fclear">🗑️ <span lang="ar">إزالة الأسلاك</span><span lang="en">Remove cords</span></button>
  <button type="button" class="vb" id="fdel" hidden>✕ <span lang="ar">احذف السلك المحدد</span><span lang="en">Delete selected cord</span></button>
- <button type="button" class="vb" id="fsnd">🔊</button> <button type="button" class="vb" id="fzin">＋</button><button type="button" class="vb" id="fzout">－</button>
+ <button type="button" class="vb" id="fsnd">🔊</button> <span class="xz"><button type="button" class="vb" id="fzout" aria-label="تصغير | Zoom out">－</button><output id="fzpc">100%</output><button type="button" class="vb" id="fzin" aria-label="تكبير | Zoom in">＋</button></span> <button type="button" class="vb" id="fzfit">⤢ <span lang="ar">إظهار اللوحة كاملة</span><span lang="en">Whole bench</span></button>
 </div>
 <div class="mstage"><svg id="fpanel" viewBox="0 0 2000 1420" xmlns="http://www.w3.org/2000/svg"></svg></div>
 <div class="mread" id="fstat"></div>
 <div class="mgrid">
  <section class="card">
-  <p class="note"><span lang="ar">اضغط على مقبس ثم على آخر لتمد سلكاً (المقبس يقبل أكثر من سلك). لتغيير الجهد أو حد التيار أو المقاومة المتغيرة: اسحب المقبض للأعلى أو للأسفل، أو استخدم ▲▼، أو اضغط على شاشة المجهز واكتب القيمة. لتغيير تدريج الملتيميتر اضغط على نقطة التدريج حول المفتاح أو على ↺ ↻. غيّر الأسلاك وOUTPUT مطفأ.</span><span lang="en">Tap a jack, then another, to run a cord (a jack takes several). To change voltage, current limit or the pot: drag the knob up or down, use ▲▼, or tap the supply display and type. To change a meter range tap its dot around the dial or ↺ ↻. Change cords with OUTPUT off.</span></p></section>
+  <p class="note"><span lang="ar">اضغط على مقبس ثم على آخر لتمد سلكاً (المقبس يقبل أكثر من سلك). إذا أخطأت في سلك فاضغط «تراجع عن آخر خطوة»، أو اضغط على السلك نفسه ليتحدد ثم «إزالة السلك المحدد». لتغيير الجهد أو حد التيار أو المقاومة المتغيرة: اسحب المقبض للأعلى أو للأسفل، أو استخدم ▲▼، أو اضغط على شاشة المجهز واكتب القيمة. لتغيير تدريج الملتيميتر اضغط على نقطة التدريج حول المفتاح أو على ↺ ↻. غيّر الأسلاك وOUTPUT مطفأ.</span><span lang="en">Tap a jack, then another, to run a cord (a jack takes several). Wrong cord? Press “Undo last step”, or tap the cord itself and press “Remove selected cord”. To change voltage, current limit or the pot: drag the knob up or down, use ▲▼, or tap the supply display and type. To change a meter range tap its dot around the dial or ↺ ↻. Change cords with OUTPUT off.</span></p></section>
  <section class="card"><h3>📋 <span lang="ar">جدول القراءات</span><span lang="en">Readings</span></h3>
   <div class="ta" style="margin:0 0 8px"><button type="button" class="tbtn" id="frec">➕ <span lang="ar">سجّل القراءة</span><span lang="en">Record reading</span></button><button type="button" class="tbtn ghost" id="frst">↺ <span lang="ar">مسح</span><span lang="en">Clear</span></button></div>
   <div style="overflow:auto"><table class="mtab" id="ftab"></table></div></section>
@@ -58,15 +61,15 @@ body{margin:0;padding:10px 12px 40px;user-select:none;-webkit-user-select:none}
 </style>
 <div id="dl">
 <div class="mrow">
-  <button type="button" class="vb" id="dclear">🗑️ <span lang="ar">إزالة الأسلاك</span><span lang="en">Remove cords</span></button>
+  <button type="button" class="vb" id="dundo" disabled>↩️ <span lang="ar">تراجع عن آخر خطوة</span><span lang="en">Undo last step</span></button> <button type="button" class="vb" id="dclear">🗑️ <span lang="ar">إزالة الأسلاك</span><span lang="en">Remove cords</span></button>
  <button type="button" class="vb" id="ddel" hidden>✕ <span lang="ar">احذف السلك المحدد</span><span lang="en">Delete selected cord</span></button>
- <button type="button" class="vb" id="dsnd">🔊</button> <button type="button" class="vb" id="dzin">＋</button><button type="button" class="vb" id="dzout">－</button>
+ <button type="button" class="vb" id="dsnd">🔊</button> <span class="xz"><button type="button" class="vb" id="dzout" aria-label="تصغير | Zoom out">－</button><output id="dzpc">100%</output><button type="button" class="vb" id="dzin" aria-label="تكبير | Zoom in">＋</button></span> <button type="button" class="vb" id="dzfit">⤢ <span lang="ar">إظهار اللوحة كاملة</span><span lang="en">Whole bench</span></button>
 </div>
 <div class="mstage"><svg id="dpanel" viewBox="0 0 1988 1370" xmlns="http://www.w3.org/2000/svg"></svg></div>
 <div class="mread" id="dstat"></div>
 <div class="mgrid">
  <section class="card">
-  <p class="note"><span lang="ar">اضغط على مقبس ثم على آخر لتمد سلكاً. اضغط على المفاتيح لتغيير قيمتها، وعلى أزرار النبضة P1 وP2، ووصّل أحد مخارج مولّد النبضات حسب التردد، واضغط على اسم الشريحة في لوحة الاختبار لتغييرها. غيّر الأسلاك والقدرة مطفأة.</span><span lang="en">Tap a jack, then another, to run a cord. Tap switches to flip them, P1/P2 for pulses, pick a clock output by its frequency, and tap the test-board chip name to change it. Change cords with the power off.</span></p></section>
+  <p class="note"><span lang="ar">اضغط على مقبس ثم على آخر لتمد سلكاً. إذا أخطأت في سلك فاضغط «تراجع عن آخر خطوة»، أو اضغط على السلك نفسه ليتحدد ثم «إزالة السلك المحدد». اضغط على المفاتيح لتغيير قيمتها، وعلى أزرار النبضة P1 وP2، ووصّل أحد مخارج مولّد النبضات حسب التردد، واضغط على اسم الشريحة في لوحة الاختبار لتغييرها. غيّر الأسلاك والقدرة مطفأة.</span><span lang="en">Tap a jack, then another, to run a cord. Wrong cord? Press “Undo last step”, or tap the cord itself and press “Remove selected cord”. Tap switches to flip them, P1/P2 for pulses, pick a clock output by its frequency, and tap the test-board chip name to change it. Change cords with the power off.</span></p></section>
  <section class="card"><h3>📋 <span lang="ar">جدول الحقيقة</span><span lang="en">Truth table</span></h3>
   <div class="ta" style="margin:0 0 8px"><button type="button" class="tbtn" id="drec">➕ <span lang="ar">سجّل الحالة الحالية</span><span lang="en">Record this state</span></button><button type="button" class="tbtn ghost" id="drst">↺ <span lang="ar">مسح</span><span lang="en">Clear</span></button></div>
   <div style="overflow:auto"><table class="mtab" id="dtab"></table></div></section>
@@ -84,12 +87,12 @@ body{margin:0;padding:10px 12px 40px;user-select:none;-webkit-user-select:none}
 #dl .mchk{columns:2;font-size:13px;padding-inline-start:20px;margin:6px 0}#dl .mchk li.ok{color:#1f9d55}
 #dl .mtab{border-collapse:collapse;width:100%;font-size:14px}#dl .mtab th,#dl .mtab td{border:1px solid var(--line);padding:4px 7px;text-align:center}
 </style>
-<script src="/exam/exam-core.js?v=7273bb47"></script>
-<script src="/exam/sim.js?v=6a48f673"></script>
+<script src="/exam/exam-core.js?v=f2d434b4"></script>
+<script src="/exam/sim.js?v=26e7789e"></script>
 <script src="/assets/vlab-engine.js?v=9c77e220"></script>
 <script src="/assets/vlab-logic.js?v=e5851807"></script>
 <script src="/assets/schem.js?v=1914e246"></script>
-<script src="/assets/flab.js?v=2daa65cc"></script>
-<script src="/assets/dlab.js?v=bb8b9fe0"></script>
+<script src="/assets/flab.js?v=f997d4f0"></script>
+<script src="/assets/dlab.js?v=9400379b"></script>
 </body>
 </html>

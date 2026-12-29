@@ -140,9 +140,15 @@ function startOnline(sid) {
     $("j-signin").hidden = true; $("j-form").hidden = false;
     const att = await S.db.collection("exams").doc(sid).collection("att").doc(u.uid).get().catch(() => null);
     if (att && att.exists) { const a = att.data(); if (a.done) { LS.set(draftKey(u.uid,S.sid),null); return finishedView(a); } S.name = a.name; S.stage = a.stage; S.extra = a.extra || 0; S.board = a.board || ""; const d=draft(); S.ans = {...(a.ans||{}),...(d?.ans||{})}; S.exits = Math.max(a.exits||0,d?.exits||0);
+      // opened again after the paper had started: the page was closed, reloaded or moved to another device. If that was not counted as it happened, it counts now
+      if (a.started && !d?.pending && S.ex.status === "running") { S.ref = S.db.collection("exams").doc(S.sid).collection("att").doc(u.uid);
+        if (!a.back && !d?.left && (d || !(a.exits > 0))) S.exits++;
+        saveDraft({left: true}); if (S.exits > (a.exits || 0)) push({exits: S.exits, lastExit: firebaseTS()});
+        if (S.exits > S.ex.maxExits && a.ids) { S.done = true; const p = {pending: true, ans: S.ans, exits: S.exits, ids: a.ids, forced: "exits"}; saveDraft(p); return deliverPending(p); } }
       if(d?.pending){ S.ref=S.db.collection("exams").doc(S.sid).collection("att").doc(u.uid); S.done=true; return deliverPending(d); }
       return waitRoom(); }
     if (S.ex.status === "ended") return err("j-err", "انتهى هذا الامتحان.", "This exam has ended.");
+    if (S.ex.status === "running") { $("j-form").hidden = true; return err("j-err", ...LATE); }
     if (S.ex.rot && !S.tk) { $("j-form").hidden = true; return err("j-err", "باركود هذا الامتحان يتجدد كل نصف دقيقة. امسحه مباشرة من شاشة المختبر." + rescan(), "The code of this exam changes every half minute. Scan it from the lab screen." + rescan()); }
     boardField();
     const saved = readMe() || {};
@@ -158,6 +164,7 @@ function lobbyWait(sid) {
   // the placeholder is replaced by the exam: for a moment there is nothing to read, so a refused listener simply asks again
   const watch = () => S.db.collection("exams").doc(sid).onSnapshot(d => { if (d.exists && !d.data().lobby) location.reload(); }, () => setTimeout(watch, 3000)); watch();
 }
+const LATE = ["🔒 أُغلق الانضمام لأن الامتحان بدأ. يدخل من سجّل اسمه قبل البدء فقط. راجع أستاذك.", "🔒 Joining closed when the exam started. Only students who registered before the start can enter. See your teacher."];
 const rescan = () => ` <a class="btn" href="/exam/">📷 ${bi("مسح الباركود", "Scan the code")}</a>`;
 $("j-form").onsubmit = async e => {
   e.preventDefault();
@@ -174,7 +181,9 @@ $("j-form").onsubmit = async e => {
     catch (e1) { if (!S.board || e1.code !== "permission-denied") throw e1; await ref.set(rec); }
     LS.set("exam-board", null);
     waitRoom();
-  } catch (e2) { if (S.ex.rot && e2.code === "permission-denied") return err("j-err", "انتهت صلاحية الباركود قبل التسجيل. امسح الباركود الظاهر الآن على شاشة المختبر." + rescan(), "The code expired before you registered. Scan the one on the lab screen now." + rescan());
+  } catch (e2) { const now = await S.db.collection("exams").doc(S.sid).get().then(d => d.data(), () => null);
+    if (now && now.status === "running") { $("j-form").hidden = true; return err("j-err", ...LATE); }
+    if (S.ex.rot && e2.code === "permission-denied") return err("j-err", "انتهت صلاحية الباركود قبل التسجيل. امسح الباركود الظاهر الآن على شاشة المختبر." + rescan(), "The code expired before you registered. Scan the one on the lab screen now." + rescan());
     err("j-err", "تعذّر التسجيل: قد يكون الامتحان أُغلق.", "Could not register: the exam may be closed."); }
 };
 function waitRoom() {
@@ -184,6 +193,8 @@ function waitRoom() {
   readiness();
   const gate = () => { if (S.paper) return; const run = S.ex.status === "running" && G.approved(); $("w-go").hidden = !run; if (run) $("w-wait").hidden = true; };
   G.room(gate);
+  // the teacher may end this student's exam before it opens
+  S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => { const a = d.data(); if (a && a.done && !S.done && !S.paper) { S.done = true; finishedView(a); } }, () => {}));
   S.unsub.push(S.db.collection("exams").doc(S.sid).onSnapshot(d => {
     S.ex = d.data();
     if (S.paper) { setEnd(); return; }
@@ -278,7 +289,7 @@ $("b-start").onclick = async () => {
       S.unsub.push(ref.onSnapshot(d => { const a = d.data(); if (a && S.ex.qt && typeof a.cur === "number") { if (a.cur > S.cur) { S.cur = a.cur; LS.set("exam-cur-" + S.sid, S.cur); if (!S.done) render(); } if (a.cur === S.cur && a.qAt && a.qAt.toMillis) { S.qAt = a.qAt.toMillis(); S.qAtCur = a.cur; } } if (a && (a.extra || 0) !== (S.extra || 0)) { const more = (a.extra || 0) - (S.extra || 0); S.extra = a.extra || 0; setEnd(); if (more > 0 && !S.done) moreTime(more); } if (a && a.done && !S.done) { S.done = true; leaveExam(); finishedView(a); } }));
     } else {
       const prev = LS.get("exam-off-" + S.sid);
-      if (prev && prev.started && prev.name === S.name) { S.ans = prev.ans || {}; S.photo = prev.photo || null; S.exits = (prev.exits || 0) + 1; S.end = prev.end; }
+      if (prev && prev.started && prev.name === S.name) { S.ans = prev.ans || {}; S.photo = prev.photo || null; S.exits = (prev.exits || 0) + (prev.left ? 0 : 1); S.end = prev.end; }
       else { S.end = Date.now() + S.ex.dur * 60000; setEnd(); }
       saveLocal({started: Date.now()});
     }
@@ -289,14 +300,15 @@ $("b-start").onclick = async () => {
   }
 };
 // the teacher gave this student more time
-function moreTime(m) { const t = document.createElement("p"); t.className = "msg ok xmore"; t.setAttribute("role", "status"); t.innerHTML = bi(`⏱️ أضاف لك الأستاذ ${m} دقائق.`, `⏱️ The teacher gave you ${m} more minutes.`); $("exam").appendChild(t); setTimeout(() => t.remove(), 7000); }
+function moreTime(m) { const t = document.createElement("p"); t.className = "msg ok xmore"; t.setAttribute("role", "status"); t.innerHTML = bi(`⏱️ أضاف لك الأستاذ ${m} ${m > 10 ? "دقيقة" : "دقائق"}.`, `⏱️ The teacher gave you ${m} more minutes.`); $("exam").appendChild(t); setTimeout(() => t.remove(), 7000); }
 const saveLocal = extra => { const k = "exam-off-" + S.sid, o = LS.get(k) || {}; LS.set(k, {...o, name: S.name, stage: S.stage, board: S.board || "", ans: S.ans, exits: S.exits, end: S.end, ids: S.paper && S.paper.map(q => q.id), ...extra}); };
 
 function enterExam() {
   document.body.classList.add("inexam"); $("exam").hidden = false;
   $("x-who").textContent = S.name + " · " + (ar() ? S.ex.title.ar : S.ex.title.en);
   wake(true); goFull(); history.pushState({x: 1}, ""); G.start(); armGuards();   // the log first: the last exit submits the paper
-  render(); tick();
+  if (S.mode === "on") saveDraft({left: false}); else saveLocal({left: false});
+  render(); if (S.exits > S.ex.maxExits) return submit("exits"); tick();
 }
 const goFull = () => { const d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d, {navigationUI: "hide"}); } catch (e) {} };
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -517,24 +529,29 @@ function tick() {
 }
 
 // ---------- leaving the screen ----------
-let ignoreUntil = 0, away = 0, camAsk = false;
+let ignoreUntil = 0, away = 0, blurExit = 0, camAsk = false;
 // the exam's own questions: a browser dialog closes the full screen, which must not be counted as leaving the exam
 const quiet = f => { ignoreUntil = Date.now() + 600000; const r = f(); ignoreUntil = Date.now() + 1500; if (!isFull()) goFull(); return r; };
 function armGuards() {
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { away = Date.now(); } else if (away) { exitEvent(); away = 0; } });
-  addEventListener("pagehide", () => { if (!S.done) { S.exits++; push({exits: S.exits}); } });
-  const onFs = () => { if (!S.done && fsSupported && !isFull()) exitEvent(); };
+  // an exit counts the moment the student leaves, not when they come back: whoever goes past the limit is submitted at once,
+  // even if they never return. One absence is one exit, whichever events the device sends for it
+  const leave = () => { if (away || S.done) return; away = Date.now(); if (away - blurExit > 10000) exitEvent(true); if (!S.done) mark(true); };
+  const back = () => { if (!away) return; away = 0; blurExit = 0; lastExit = Date.now(); if (!S.done) mark(false); };
+  const mark = left => S.mode === "on" ? saveDraft({left}) : saveLocal({left});
+  document.addEventListener("visibilitychange", () => document.hidden ? leave() : back());
+  addEventListener("pagehide", leave); addEventListener("pageshow", back);
+  const onFs = () => { if (!S.done && !document.hidden && fsSupported && !isFull()) exitEvent(); };
   document.addEventListener("fullscreenchange", onFs); document.addEventListener("webkitfullscreenchange", onFs);
   let blurT = null;
-  addEventListener("blur", () => { if (S.done) return; blurT = setTimeout(() => { if (document.hasFocus()) return; if (!document.hidden && !S.done && !camAsk) exitEvent(); }, 2500); });
-  addEventListener("focus", () => clearTimeout(blurT));
+  addEventListener("blur", () => { if (S.done) return; blurT = setTimeout(() => { if (document.hasFocus()) return; if (!document.hidden && !S.done && !camAsk) { exitEvent(); blurExit = Date.now(); } }, 2500); });
+  addEventListener("focus", () => { clearTimeout(blurT); blurExit = 0; });
   addEventListener("popstate", () => { if (!S.done) { history.pushState({x: 1}, ""); exitEvent(); } });
   addEventListener("beforeunload", e => { if (!S.done) { e.preventDefault(); e.returnValue = ""; } });
   ["contextmenu", "copy", "cut", "paste", "selectstart"].forEach(t => document.addEventListener(t, e => { if (!e.target.closest || !e.target.closest("#numv")) e.preventDefault(); }));
 }
 let lastExit = 0;
-function exitEvent() {
-  if (S.done || Date.now() < ignoreUntil || Date.now() - lastExit < 1500) return;
+function exitEvent(gone) {   // gone: the page itself went out of sight, which no dialog of ours does
+  if (S.done || (!gone && Date.now() < ignoreUntil) || Date.now() - lastExit < 1500) return;
   lastExit = Date.now(); S.exits++;
   if (window.MHKA) MHKA.send("exam", `${S.exits}/${S.ex && S.ex.maxExits} · ${(S.ex && (S.ex.title || S.ex.name)) || ""}`);
   push({exits: S.exits, lastExit: firebaseTS()}); if (S.mode === "off") saveLocal({});
@@ -552,7 +569,7 @@ const push = o => { if (S.mode === "on" && S.ref) S.ref.update(o).catch(() => {}
 function submit(why) {
   if (S.done) return;
   // the whole exam ends (time, exits) while a simulator task is open: ask the simulator for its reading first (up to 3 s)
-  if (why && S.subWait !== null) {
+  if (why && S.subWait !== null && !document.hidden) {
     if (S.subWait) return;
     const q = S.paper && S.paper[S.cur], fr = document.querySelector("iframe.simx");
     if (q && q.ty === "sim" && (S.ans[q.id] === undefined || S.ans[q.id] === "") && fr) {
@@ -591,16 +608,16 @@ function deliverPending(d){
 }
 addEventListener("online",()=>{const d=draft();if(S.mode==="on"&&d?.pending&&S.ref)deliverPending(d);});
 function leaveExam() { wake(false); G.stop(); document.body.classList.remove("inexam"); $("exam").hidden = true; $("warn").hidden = true; try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
-function whyMsg(f) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
+function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
 function finishedView(a) {
-  show("done"); whyMsg(a.forced); G.doneNote();
+  show("done"); whyMsg(a.forced, a); G.doneNote();
   const paint = a2 => { if (a2 && a2.score != null) $("d-score").innerHTML = `<p class="big-n">${a2.score} / ${a2.total}</p>
     ${a2.nP != null ? `<div class="meta"><div><span>${bi("الأسئلة العملية", "Practical")}</span><b>${a2.sP} / ${a2.nP}</b></div><div><span>${bi("الأسئلة النظرية", "Theory")}</span><b>${a2.sT} / ${a2.nT}</b></div></div>` : ""}
     ${a2.mark != null ? `<p class="lead">${bi("الدرجة", "Mark")}: <b>${a2.mark}</b> ${bi("من", "of")} ${S.ex.weight}</p>` : ""}`; };
   paint(a);
   if (S.ex && S.ex.review && a.mark == null) $("d-score").insertAdjacentHTML("beforeend", `<p class="msg">⏳ ${bi("أستاذك يدقّق إجاباتك، ثم تصلك الدرجة بإشعار وتُسجَّل في كشف درجاتك.", "Your teacher is checking your answers; the mark then arrives as a notification and is kept in your record.")}</p>`);
   replyToGroup();
-  if (S.mode === "on" && S.db) S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => paint(d.data())));
+  if (S.mode === "on" && S.db) S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => { const n = d.data(); if (a.forced === "teacher" && n && n.done === false) return location.reload(); paint(n); }));   // the teacher took the ending back
 }
 // ---------- the reply in the work group's chat ----------
 // It carries a code that opens this student's paper in the teacher's dashboard only; the answers themselves never go to the chat.

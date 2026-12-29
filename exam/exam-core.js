@@ -94,6 +94,12 @@ ${cols.map((c, i) => `<rect x="${xs[i]}" y="${i === 0 ? 27 : 34}" width="13" hei
 // n counts points: a question is worth one, a simulator question q.pt
 X.grade = (keyMap, ids, ans) => { let ok = 0, n = 0; const per = ids.map(id => { const q = keyMap[id]; const s = q ? X.gradeOne(q, ans[id]) : 0; ok += s; n += (q && q.pt) || 1; return s; }); return {ok: Math.round(ok * 100) / 100, n, per}; };
 // Reconstruct the official paper on the teacher's device; never grade a client-provided denominator.
+// why the teacher ended one student's exam (att.endWhy holds the keys; "other" comes with att.endNote)
+X.END_WHY = {phone: ["استعمال تطبيق آخر أو موقع أثناء الامتحان", "Used another app or site during the exam"], device: ["استعمال هاتف أو جهاز آخر أو سماعة", "Used another phone, device or earphone"],
+  talk: ["التحدث مع طالب آخر", "Talked to another student"], copy: ["النقل من طالب آخر أو تمرير الأجوبة", "Copied from or passed answers to another student"], notes: ["استعمال ورقة أو ملخص غير مسموح", "Used notes that are not allowed"],
+  person: ["دخول شخص آخر بدلاً عن الطالب", "Someone else sat in for the student"], place: ["مغادرة القاعة أو تغيير المقعد دون إذن", "Left the hall or changed seat without permission"], rules: ["عدم الالتزام بتعليمات المراقب", "Did not follow the invigilator's instructions"],
+  health: ["ظرف صحي أو طارئ", "Health or emergency reason"], tech: ["خلل تقني في جهاز الطالب", "Technical fault in the student's device"], other: ["غير ذلك", "Other"]};
+X.endWhy = (r, en) => (Array.isArray(r.endWhy) ? r.endWhy : []).filter(k => X.END_WHY[k]).map(k => k === "other" && r.endNote ? String(r.endNote) : X.END_WHY[k][en ? 1 : 0]).join(en ? ", " : "، ");
 X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   if (!bank || !Array.isArray(bank.questions) || !Number.isInteger(cfg.n) || cfg.n < 1 || cfg.n > 200) return null;
   const bankIds=bank.questions.map(q=>q.id); if(new Set(bankIds).size!==bankIds.length || bankIds.some(id=>typeof id!=="string" || !id.length || (["__proto__","constructor","prototype","prac-R","prac-X"].includes(id) || /^sim-\d+$/.test(id))))return null;
@@ -162,6 +168,8 @@ X.TYPES = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Month
 X.typeName = t => X.TYPES[t] || [t, t];
 X.qr = (text, cell) => { const q = qrcode(0, "M"); q.addData(text, "Byte"); q.make(); return q.createSvgTag({cellSize: cell || 6, margin: 4 * (cell || 6), scalable: true}); };   // the white margin of four modules that readers need
 X.fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+// extra exam time set for a student in the section dashboard: a percent of the exam's time, in whole minutes
+X.extraMin = (dur, pct) => Math.ceil((+dur || 0) * (+pct || 0) / 100);
 X.csv = (rows, name) => { const t = "\ufeff" + rows.map(r => r.map(c => { c = String(c ?? ""); if (/^[\s]*[=+@-]/.test(c)) c = "\u0027" + c; return /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; }).join(",")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], {type: "text/csv;charset=utf-8"})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
 
@@ -179,10 +187,13 @@ X.qrPng = (text, title, sub, file) => {
   document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 300);
 };
 X.dlBtn = (cls) => `<button class="${cls || "btn ghost"}" type="button" data-qrdl>⬇️ ${X.bi("تنزيل الباركود", "Download QR")}</button>`;
+// the code reader (127 KB) is fetched only when something is to be scanned; it is on the offline list, so it works with no internet too
+let qrLib = null;
+X.needQR = () => window.jsQR ? Promise.resolve() : (qrLib = qrLib || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/lib/jsQR.min.js"; s.onload = ok; s.onerror = () => { qrLib = null; s.remove(); no(new Error("qr reader")); }; document.head.appendChild(s); }));
 // X.scanFile(file) → the text of the QR in a picture, or "" (tries several sizes and inverted codes)
 X.scanFile = async file => {
   const url = URL.createObjectURL(file), im = new Image();
-  try { im.src = url; await im.decode(); const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true});
+  try { await X.needQR(); im.src = url; await im.decode(); const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true});
     for (const max of [900, 1600, 500, 2400]) { const r = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.round(im.naturalWidth * r); c.height = Math.round(im.naturalHeight * r);
       g.drawImage(im, 0, 0, c.width, c.height); const x = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, {inversionAttempts: "attemptBoth"}); if (x && x.data) return x.data; }
     return ""; } catch (e) { return ""; } finally { URL.revokeObjectURL(url); }
@@ -195,6 +206,7 @@ X.picBtn = (onText, onFail, cls) => { const l = document.createElement("label");
 
 // camera QR scanner: calls onText(text) for each code found; returns a stop() function
 X.scanner = async (video, onText) => {
+  await X.needQR();
   const st = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
   video.srcObject = st; video.setAttribute("playsinline", ""); await video.play();
   const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true}); let on = true, last = "", lastT = 0, n = 0;

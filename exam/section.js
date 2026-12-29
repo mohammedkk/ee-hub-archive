@@ -46,6 +46,7 @@ EXA.auth().onAuthStateChanged(async u => {
 async function pickClass(em, owner) {
   root.innerHTML = card(`<p>${bi("جارٍ تحميل الشعب…", "Loading sections…")}</p>`);
   const q = owner ? await db.collection("classes").get() : await db.collection("classes").where("ownerEmail", "==", em).get();
+  if (window.MHKCodes) MHKCodes.keep(db, q.docs.map(d => ({id: d.id, ...d.data()})));
   const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => String(a.subjectName || a.name).localeCompare(String(b.subjectName || b.name)));
   root.innerHTML = card(`<h2 style="margin-top:0">${bi("اختر الشعبة", "Choose a section")}</h2>${L.length ? L.map(c => `<p style="margin:6px 0"><a class="btn ghost" href="#c=${esc(c.id)}">📊 ${esc(label(c))}${owner ? ` <small class="muted">· ${esc(tname(c))}</small>` : ""}</a></p>`).join("") : `<p class="muted">${bi("لا توجد شعب بعد. أنشئها من «المقررات الدراسية والشُّعب» في لوحة الأستاذ.", "No sections yet. Create them from Courses and sections in the teacher dashboard.")}</p>`}`) + (L.length ? `<section class="card" id="sd-box"></section>` : "");
   if (L.length) drawDist(em, owner);
@@ -79,7 +80,6 @@ async function drawDist(em, owner, run) {
   $("sd-csv").onclick = () => X.csv([["#", tx("الطالب", "Student"), tx("البريد", "Email"), tx("الحالة", "State"), tx("المرحلة", "Year"), tx("الشعبة", "Section"), tx("الدراسة", "Study"), tx("الناقص", "Missing")], ...A.map((o, i) => [i + 1, o.p.name, o.p.email, tx(...DK[st(o)]), o.r.stage || o.p.stage, o.r.section, o.r.shift, o.need.map(k => tx(...NE[k])).join("، ")])], "students-sections.csv");
 }
 const tname = c => String(c.teacher || c.ownerEmail || "").replace(/^\s*(ال)?[اأ]ستاذ\s*:?\s*/, "");
-const YEARS = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "ماجستير", "دكتوراه"], SECS = ["أ", "ب", "ج", "د", "هـ", "و"], SHIFTS = ["صباحي", "مسائي"];
 const label = c => [c.subjectName || c.name, c.stage && tx("المرحلة ", "Year ") + c.stage, c.section && tx("شعبة ", "Section ") + c.section, c.shift].filter(Boolean).join(" · ");
 
 async function board(C, u, owner) {
@@ -110,7 +110,7 @@ async function board(C, u, owner) {
   const meta = await cref.collection("meta").doc("roster").get().then(d => d.data() || null).catch(() => null);
   const Mr = meta || {labGroups: C.labGroups || {}, boards: C.boards || 10, roster: C.roster || []};   // earlier copies lived on the class doc
   const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: "stu", oldOnClass: "roster" in C || "labGroups" in C};
-  await SECMARKS.drafts(S, cref);
+  await Promise.all([SECMARKS.drafts(S, cref), cref.collection("meta").doc("extra").get().then(d => { S.extra = (d.data() || {}).m || {}; }).catch(() => {})]);
   // keep the roster students see on My page in step (names and lab groups only)
   syncRoster(S).catch(() => {});
   draw(S);
@@ -127,6 +127,7 @@ const marksOf = (S, m) => { const ex = S.MK[m.id].map(r => ({id: "x:" + r.sid, t
 const labMin = (S, m) => { const c = S.LT[m.id].card; return c ? (c.lab || 0) : Math.round(Object.values(S.LT[m.id].labs).reduce((a, x) => a + (x.total || 0), 0) / 60); };
 const expTime = (S, m, e) => { const k = SIMKEY[e.lab], L = k && S.LT[m.id].labs[k], x = L && L.exps && L.exps["e" + e.i]; return x ? Math.round((x.t || 0) / 60) : 0; };
 const prepDone = (S, m, e) => e.on.some(l => { const d = l.prep[m.id]; return d && d.done && d.done[e.lab + "_" + e.i]; });
+const prepCell = (S, m, e) => { const P = window.PRELAB; if (!P) return prepDone(S, m, e) ? "✅" : "○"; const D = e.on.map(l => l.prep[m.id]).filter(Boolean), st = D.map(d => P.state(e.lab, e.i, d)), s = ["ready", "done", "help", "part"].find(x => st.includes(x)) || "none"; return bi(...P.LABEL[s]); };
 const lvName = (S, m) => { const p = S.P[m.id] || {}, n = esc(S.nm(m)); return SN() && SN().nameHTML && p.lv >= 2 ? SN().nameHTML(S.nm(m), "stu", Math.min(+p.lv, 5), n) : n; };
 const groups = S => S.Mr.labGroups || {};
 
@@ -138,7 +139,7 @@ function draw(S) {
   const E = expsOf(S), lateRep = S.ok.filter(m => E.some(e => e.on.some(l => l.status === "closed") && !(S.R[m.id] || {})[expKey(e)])).length;
   const hrs = S.ok.length ? Math.round(S.ok.reduce((a, m) => a + labMin(S, m), 0) / S.ok.length / 6) / 10 : 0;
   const many = S.ok.filter((m, i) => A[i].abs >= 3);
-  const joinUrl = location.origin + "/account.html?join=" + (C.code || "");
+  const joinUrl = location.origin + "/account.html?class=" + encodeURIComponent(C.code || "");
   root.innerHTML = card(`
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
       <div style="flex:1;min-width:240px"><h2 style="margin:0">${esc(label(C))}</h2>
@@ -157,15 +158,16 @@ function draw(S) {
     ${(() => { const d = PLACED.filter(x => x.cid === cid); return d.length ? `<p class="sec-w">✅ ${bi(`أُضيف إلى الشعبة تلقائياً حسب ملفاتهم: ${esc(d.map(x => x.name).join("، "))}`, `Added from their profiles: ${esc(d.map(x => x.name).join(", "))}`)}</p>` : ""; })()}
     ${(() => { const o = off(S); return o.length ? `<p class="sec-w">⚠️ ${bi(`في ملفاتهم شعبة أو دراسة مختلفة أو ناقصة (${o.length})`, `Profile differs or is incomplete (${o.length})`)}: ${o.map(m => `<a href="/exam/me.html#u=${esc(m.id)}">${esc(S.nm(m))}</a>`).join("، ")} · <a href="/exam/section.html">${bi("كشف توزيع الطلبة", "Students and their sections")}</a></p>` : ""; })()}
     ${many.length ? `<p class="sec-w">⚠️ ${bi("غياب 3 مرات أو أكثر", "Absent 3 times or more")}: ${many.map(m => esc(S.nm(m)) + ` (${attOf(S, m).abs})`).join("، ")}</p>` : ""}
-    <div class="tabs" role="tablist">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["flw", "متابعة الطلبة", "Students to follow"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
+    <div class="tabs" role="group">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["hw", "الواجبات", "Assignments"], ["svy", "استبيان المادة", "Course survey"], ["flw", "متابعة الطلبة", "Students to follow"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
     <div id="sc-body"></div><p id="sc-msg" class="muted" role="status"></p>`);
   const qb = $("sc-qr"); if (qb) qb.onclick = () => { $("sc-qrbox").hidden = !$("sc-qrbox").hidden; };
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return; S.tab = b.dataset.tab; draw(S); });
   if (S.sched) { S.sched.off(); S.sched = null; }
   root.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => accept(S, b.dataset.acc, true));
   root.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => accept(S, b.dataset.rej, false));
-  ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, flw: tabFollow, cht: tabChat})[S.tab](S, $("sc-body"));
+  ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, hw: (S, el) => SECWORK.tasks(S, el, workH(S)), svy: (S, el) => SECWORK.survey(S, el, workH(S)), flw: tabFollow, cht: tabChat})[S.tab](S, $("sc-body"));
 }
+const workH = S => ({db, FV, cid, say, fail, name: S.nm, label: label(S.C)});
 const say = (a, e, bad) => { const m = $("sc-msg"); if (m) { m.textContent = tx(a, e); m.style.color = bad ? "#d9692e" : ""; } };
 const fail = e => say("لم يُحفظ: " + (e.code || e), "Not saved: " + (e.code || e), true);
 
@@ -179,26 +181,15 @@ async function accept(S, mid, yes) {
 // 2 · the students
 function tabStudents(S, el) {
   const G = groups(S);
-  el.innerHTML = `<div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("المجموعة", "Group")}</th><th>${bi("الحضور", "Attendance")}</th><th>${bi("معدل الدرجات", "Avg. mark")}</th><th>${bi("ساعات المختبرات", "Lab hours")}</th><th></th></tr></thead><tbody>
-    ${S.ok.map((m, i) => { const a = attOf(S, m), k = marksOf(S, m); return `<tr><td>${i + 1}</td><td>${lvName(S, m)}${m.asst ? ` <small style="background:#c58a00;color:#fff;border-radius:999px;padding:0 7px">🎖️ ${bi("طالب مساعد", "Assistant")}</small>` : ""}${m.auto ? ` <small class="muted">${bi("(انضم تلقائياً)", "(auto-joined)")}</small>` : ""}</td>
+  el.innerHTML = `<div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("المجموعة", "Group")}</th><th>${bi("الحضور", "Attendance")}</th><th>${bi("معدل الدرجات", "Avg. mark")}</th><th>${bi("ساعات المختبرات", "Lab hours")}</th><th>${bi("الوقت الإضافي في الامتحان", "Extra exam time")}</th><th></th></tr></thead><tbody>
+    ${S.ok.map((m, i) => { const a = attOf(S, m), k = marksOf(S, m), xt = (S.extra || {})[m.id] || 0; return `<tr><td>${i + 1}</td><td>${lvName(S, m)}${m.asst ? ` <small style="background:#c58a00;color:#fff;border-radius:999px;padding:0 7px">🎖️ ${bi("طالب مساعد", "Assistant")}</small>` : ""}${m.auto ? ` <small class="muted">${bi("(انضم تلقائياً)", "(auto-joined)")}</small>` : ""}</td>
       <td>${G[m.id] ? bi("لوحة " + G[m.id], "Board " + G[m.id]) : "—"}</td><td>${a.pct == null ? "—" : `${a.pct}% <small class="muted">(${a.pres}/${a.n})</small>`}${a.abs >= 3 ? " ⚠️" : ""}</td>
-      <td>${k.avg == null ? "—" : k.avg + "%"}</td><td>${(labMin(S, m) / 60).toFixed(1)}</td><td><a class="btn ghost" style="min-height:30px;padding:2px 10px" href="/exam/me.html#u=${esc(m.id)}">${bi("الملف", "Profile")}</a> <button class="btn ghost" type="button" data-merit="${esc(m.id)}" style="min-height:30px;padding:2px 10px">⭐ ${bi("نقاط التقييم والترقية", "Points and promotion")}</button></td></tr>`; }).join("") || `<tr><td colspan="7" class="muted">${bi("لا يوجد طلبة مقبولون بعد.", "No accepted students yet.")}</td></tr>`}
+      <td>${k.avg == null ? "—" : k.avg + "%"}</td><td>${(labMin(S, m) / 60).toFixed(1)}</td><td><select data-xt="${esc(m.id)}" aria-label="${esc(tx("الوقت الإضافي في الامتحان", "Extra exam time") + ": " + S.nm(m))}" style="min-width:110px">${[0, 10, 25, 50, 100].map(p => `<option value="${p}"${p === xt ? " selected" : ""}>${p ? p + "%" : tx("بلا إضافة", "None")}</option>`).join("")}</select></td><td><a class="btn ghost" style="min-height:30px;padding:2px 10px" href="/exam/me.html#u=${esc(m.id)}">${bi("الملف", "Profile")}</a> <button class="btn ghost" type="button" data-merit="${esc(m.id)}" style="min-height:30px;padding:2px 10px">⭐ ${bi("نقاط التقييم والترقية", "Points and promotion")}</button></td></tr>`; }).join("") || `<tr><td colspan="8" class="muted">${bi("لا يوجد طلبة مقبولون بعد.", "No accepted students yet.")}</td></tr>`}
     </tbody></table></div>
-    <p><button class="btn ghost" type="button" id="sc-csv1">⬇️ ${bi("تصدير قائمة الطلبة (Excel)", "Export the list (Excel)")}</button></p>
-    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">✏️ ${bi("تصحيح مرحلة طالب أو شعبته", "Correct a student's year or group")}</summary>
-      <p class="muted" style="margin:6px 0">${bi("الطالب الموثّق لا يغيّر مرحلته وشعبته بنفسه؛ يصحّحها أستاذه هنا أو تتبع القائمة الرسمية للقسم.", "A verified student cannot change their year and group; their teacher corrects them here, or they follow the department's official list.")}</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
-        <label>${bi("الطالب", "Student")} <select id="sy-u">${S.ok.map(m => `<option value="${esc(m.id)}">${esc(S.nm(m))}</option>`).join("")}</select></label>
-        <label>${bi("المرحلة", "Year")} <select id="sy-st">${YEARS.map(y => `<option>${y}</option>`).join("")}</select></label>
-        <label>${bi("الشعبة", "Group")} <select id="sy-se">${SECS.map(y => `<option>${y}</option>`).join("")}</select></label>
-        <label>${bi("الدراسة", "Study")} <select id="sy-sh">${SHIFTS.map(y => `<option>${y}</option>`).join("")}</select></label>
-        <button class="btn" type="button" id="sy-go">💾 ${bi("حفظ", "Save")}</button></div>
-      <p id="sy-now" class="muted" style="margin:6px 0"></p></details>`;
-  const syShow = () => { const p = S.P[$("sy-u").value] || {}; $("sy-now").textContent = tx("الآن: ", "Now: ") + ([p.stage, p.section, p.shift].filter(Boolean).join(" · ") || "—");
-    if (p.stage) $("sy-st").value = p.stage; if (p.section) $("sy-se").value = p.section; if (p.shift) $("sy-sh").value = p.shift; };
-  if ($("sy-u")) { $("sy-u").onchange = syShow; syShow();
-    $("sy-go").onclick = async () => { const uid = $("sy-u").value, v = {stage: $("sy-st").value, section: $("sy-se").value, shift: $("sy-sh").value};
-      try { await db.collection("profiles").doc(uid).update(v); Object.assign(S.P[uid] = S.P[uid] || {}, v); syShow(); say("حُفظت مرحلة الطالب وشعبته.", "Saved."); } catch (e) { fail(e); } }; }
+    <p class="muted">⏱️ ${bi("الوقت الإضافي نسبة من وقت الامتحان، يُضاف تلقائياً إلى الطالب عند دخوله أي امتحان أونلاين لهذه الشعبة ما دامت شاشة مراقبة الامتحان مفتوحة عندك. لا يراه زملاؤه.", "Extra time is a share of the exam's time, added by itself when the student joins an online exam of this section while your exam screen is open. Classmates do not see it.")}</p>
+    <p><button class="btn ghost" type="button" id="sc-csv1">⬇️ ${bi("تصدير قائمة الطلبة (Excel)", "Export the list (Excel)")}</button></p>`;
+  el.querySelectorAll("[data-xt]").forEach(s => s.onchange = async () => { const old = {...(S.extra || {})}, m = {...old}; if (+s.value) m[s.dataset.xt] = +s.value; else delete m[s.dataset.xt]; s.disabled = true;
+    try { await db.collection("classes").doc(cid).collection("meta").doc("extra").set({m, at: FV.serverTimestamp()}); S.extra = m; say("حُفظ الوقت الإضافي.", "Extra time saved."); } catch (e) { s.value = String(old[s.dataset.xt] || 0); fail(e); } s.disabled = false; });
   el.querySelectorAll("[data-merit]").forEach(b => b.onclick = () => { const m = S.ok.find(x => x.id === b.dataset.merit); MHKMerit.open({email: m.email || (S.P[m.id] || {}).email, uid: m.id, name: S.nm(m), cls: label(S.C), by: low(S.C.ownerEmail) === low(S.u.email) ? tname(S.C) : ""}); });
   $("sc-csv1").onclick = () => X.csv([[tx("الاسم", "Name"), tx("البريد", "Email"), tx("المجموعة", "Group"), tx("نسبة الحضور", "Attendance %"), tx("الغياب", "Absences"), tx("معدل الدرجات", "Avg. mark %"), tx("ساعات المختبرات", "Lab hours")],
     ...S.ok.map(m => { const a = attOf(S, m), k = marksOf(S, m); return [S.nm(m), m.email || "", G[m.id] || "", a.pct ?? "", a.abs, k.avg ?? "", (labMin(S, m) / 60).toFixed(1)]; })], `section-${(S.C.code || cid)}-students.csv`);
@@ -264,7 +255,7 @@ function tabExp(S, el) {
     <label style="margin-inline-start:10px">${bi("الدرجة الكلية للتقرير", "Report out of")} <input type="number" id="se-w" min="1" max="100" value="${S.repW || 10}" style="width:70px"></label>
     <div class="tw" style="margin-top:8px"><table><thead><tr><th>${bi("الطالب", "Student")}</th><th>${bi("الحضور", "Attended")}</th><th>${bi("المهمة التحضيرية", "Preparation")}</th><th>${bi("وقته على المحاكي", "Simulator time")}</th><th>${bi("التقرير", "Report")}</th><th>${bi("الدرجة", "Mark")}</th></tr></thead><tbody>
     ${S.ok.map(m => { const r = (S.R[m.id] || {})[k0] || {}, att = e.on.map(l => stOf(l, m.id, m)).find(s => s === "p" || s === "l" || s === "x"), t = expTime(S, m, e);
-      return `<tr><td>${lvName(S, m)}</td><td>${att ? ST[att][2] : "❌"}</td><td>${SIMKEY[e.lab] ? (prepDone(S, m, e) ? "✅" : "○") : "—"}</td><td>${SIMKEY[e.lab] ? (t ? t + tx(" د", " min") : "—") : "—"}</td>
+      return `<tr><td>${lvName(S, m)}</td><td>${att ? ST[att][2] : "❌"}</td><td>${SIMKEY[e.lab] ? prepCell(S, m, e) : "—"}</td><td>${SIMKEY[e.lab] ? (t ? t + tx(" د", " min") : "—") : "—"}</td>
         <td><select data-rs="${esc(m.id)}">${Object.entries(RS).map(([v, n]) => `<option value="${v}"${(r.s || "") === v ? " selected" : ""}>${tx(n[0], n[1])}</option>`).join("")}</select></td>
         <td><input type="number" data-rm="${esc(m.id)}" min="0" step="0.5" style="width:70px" value="${r.m ?? ""}"> <small class="muted">/ ${r.w || S.repW || 10}</small></td></tr>`; }).join("")}
     </tbody></table></div>

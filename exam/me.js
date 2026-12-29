@@ -32,6 +32,29 @@
   const clsOf = t => { let c = ""; try { c = new URL(String(t || "").trim()).searchParams.get("class") || ""; } catch (e) {} c = c.toUpperCase(); return /^[A-Z0-9]{4,8}$/.test(c) ? c : ""; };
   const clsPend = { get: () => { try { return sessionStorage.getItem("exam-class") || ""; } catch (e) { return ""; } }, set: c => { try { c ? sessionStorage.setItem("exam-class", c) : sessionStorage.removeItem("exam-class"); } catch (e) {} } };
   { const c = clsOf(location.href); if (c) { clsPend.set(c); history.replaceState(null, "", location.pathname + location.hash); } }
+  // a quick account the coordinator reserved for a name on the official list: /account.html?act=CODE (exam/crd-accounts.js)
+  const actPend = { get: () => { try { return localStorage.getItem("exam-act") || ""; } catch (e) { return ""; } }, set: c => { try { c ? localStorage.setItem("exam-act", c) : localStorage.removeItem("exam-act"); } catch (e) {} } };   // kept while the email is being confirmed
+  { const c = (new URLSearchParams(location.search).get("act") || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (/^[A-Z0-9]{12}$/.test(c)) { actPend.set(c); history.replaceState(null, "", location.pathname + location.hash); } }
+  async function actFlow() {
+    const c = actPend.get(), box = $("me-qrjoin"), out = h => { actPend.set(""); box.innerHTML = card(`<p class="msg err" style="margin:0">${h}</p>`); };
+    if (!JOIN.u) { box.innerHTML = card(`<p class="msg ok" style="margin:0">🪪 ${bi("حسابك جاهز بانتظار التفعيل. سجّل الدخول بحساب Google، أو أنشئ حساباً ببريدك الإلكتروني، ثم اضغط «هذا أنا».", "Your account is ready. Sign in with Google, or sign up with your email, then press “This is me”.")}</p>`); return; }
+    let x; try { const d = await db.collection("claims").doc(c).get(); x = d.exists ? d.data() : null; } catch (e) { box.innerHTML = card(`<p class="msg err" style="margin:0">${e.code === "permission-denied" ? bi("أكّد بريدك الإلكتروني من الرسالة التي وصلتك، ثم حدّث هذه الصفحة لإكمال التفعيل.", "Confirm your email from the message you got, then refresh this page.") : bi("تعذّر الاتصال. حدّث الصفحة.", "No connection. Refresh the page.")}</p>`); return; }
+    if (!x || x.st !== "new" || x.until.toMillis() < Date.now()) return out(x && x.st !== "new" && x.em === JOIN.em ? bi("فعّلت هذا الحساب من قبل.", "You have activated this account already.") : bi("رابط التفعيل غير صالح أو استُعمل أو انتهت مدته. راجع مقرر القسم.", "This activation link is not valid, was used, or has ended. See the department's coordinator."));
+    if (JOIN.tch) return out(bi("هذا الرابط لحساب طالب، وأنت مسجّل أستاذاً.", "This link is for a student's account."));
+    box.innerHTML = card(`<h2 style="margin-top:0">🪪 ${bi("تفعيل حسابك", "Activate your account")}</h2><p class="lead">${bi("أنشأ لك القسم حساباً سريعاً باسمك الرسمي لضمان إكمال سيرتك الدراسية.", "The department made you a quick account in your official name to keep your study record complete.")}</p><p>${bi("الاسم في القائمة الرسمية", "Name on the official list")}: <b>${esc(x.name)}</b><br>${esc([`المرحلة ${x.stage}`, x.section === "بدون شعبة" ? "" : `شعبة ${x.section}`, x.shift].filter(Boolean).join(" · "))}<br>${esc(x.dept)} · ${esc(x.univ)}</p><p>${bi("سيُربط هذا الاسم بالبريد", "This name will be tied to")}: <b dir="ltr">${esc(JOIN.em)}</b></p>
+      <button class="btn" type="button" id="ac-ok">✅ ${bi("هذا أنا، فعّل حسابي", "This is me, activate it")}</button> <button class="btn ghost" type="button" id="ac-no">${bi("لست هذا الطالب", "This is not me")}</button><p class="msg" id="ac-m" role="status" hidden></p>`);
+    $("ac-no").onclick = () => { actPend.set(""); scanBox(); };
+    $("ac-ok").onclick = async e => { const m = $("ac-m"), at = firebase.firestore.FieldValue.serverTimestamp(); e.currentTarget.disabled = true; m.hidden = false; m.className = "msg"; m.innerHTML = "…";
+      try { const b = db.batch(), v = Object.fromEntries(["name", "univ", "college", "dept", "stage", "section", "shift", "ay", "by"].map(k => [k, x[k]])); if (JOIN.state === "free") b.set(db.collection("approved").doc(JOIN.em), {...v, via: "claim", code: c, at}); b.update(db.collection("claims").doc(c), {st: "used", em: JOIN.em, usedAt: at}); await b.commit(); actPend.set(""); X.roleCard(db, JOIN.em, "stu");
+        // the page takes the official details, and the reserved username when it is free
+        const uid = JOIN.u.uid, ref = db.collection("profiles").doc(uid), p = await ref.get().then(d => d.exists ? d.data() : null).catch(() => null);
+        if (p) { const u = {name: x.name, role: "stu", univ: x.univ, dept: x.dept, stage: x.stage, section: x.section, shift: x.shift, ...(x.college ? {college: x.college} : {})}, h = db.collection("handles").doc(x.h);
+          if (x.h) await h.set({uid}).then(() => { u.handle = x.h; }, () => {});
+          (p.lock || []).forEach(k => delete u[k]);   // what the developer set stays
+          await ref.update(u).then(() => (u.handle && p.handle && p.handle !== x.h ? db.collection("handles").doc(p.handle).delete() : 0)).catch(e2 => console.warn("page", e2.code || e2)); }
+        m.className = "msg ok"; m.innerHTML = bi("🎉 فُعّل حسابك، وصرت طالباً موثّقاً.", "🎉 Activated: you are a verified student."); setTimeout(() => location.reload(), 1500);
+      } catch (er) { m.className = "msg err"; m.innerHTML = er.code === "permission-denied" ? bi("تعذّر التفعيل. ربما استُعمل الرابط، أو لم تؤكّد بريدك بعد.", "Could not activate: the link may be used, or your email is not confirmed yet.") : esc(er.code || String(er)); const k = $("ac-ok"); if (k) k.disabled = false; } };
+  }
   let JOIN = {u: null, em: "", state: ""};   // state: "" | "free" (can join) | "has" (already a student/teacher)
   const scanBox = () => {
     if (JOIN.state === "has") { $("me-qrjoin").innerHTML = ""; return; }
@@ -57,6 +80,7 @@
   };
   const joinErr = (h) => { $("me-qrjoin").innerHTML = card(`<p class="msg err" style="margin:0">${h}</p>`); pend.set(""); setTimeout(scanBox, 6000); };
   async function joinFlow() {
+    if (actPend.get() && (!JOIN.u || JOIN.state)) return actFlow();
     const c = pend.get(); if (!c) return scanBox();
     if (!JOIN.u) return scanBox();                       // asks to sign in first; we come back here after sign-in
     if (JOIN.state === "has") { pend.set(""); $("me-qrjoin").innerHTML = card(`<p class="msg ok" style="margin:0">${bi("حسابك موثّق مسبقاً، لا حاجة للباركود.", "Your account is already approved; no need for the QR.")}</p>`); return; }
@@ -103,10 +127,10 @@
   const keep = (k, h) => { try { localStorage.setItem(k, h); } catch (e) {} }, kept = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   EXA.auth().onAuthStateChanged(async u => {
     JOIN = {u: null, em: "", state: ""};
-    if (!u) { scanBox(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
+    if ($("dep-notes")) $("dep-notes").innerHTML = ""; if (!u) { joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
     $("me-auth").innerHTML = ""; $("me-qrjoin").innerHTML = "";
     const em = low(u.email), ver = u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com");
-    if (!ver) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); return; }
+    if (!ver) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); if (window.DEPTNOTES) DEPTNOTES.gate($("dep-notes")); return; }
     const bl = await db.collection("blocked").doc(em).get().catch(() => null);
     if (bl && bl.exists) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "blocked"})}</p>`); return; }
     if (X.isAdmin(u)) {   // the owner: every place he manages from, with the count of requests waiting
@@ -122,6 +146,7 @@
         .then(([a, b]) => { const n = a + b, el = $("me-req"); if (el) { el.textContent = n; if (!n) el.style.color = "#1f7a5a"; } }).catch(() => { const el = $("me-req"); if (el) el.remove(); });
       return; }
     subLine().then(h => { $("me-sub").innerHTML = h; });
+    if (window.MARKSTATE) { let b = $("mk-state"); if (!b) { b = document.createElement("div"); b.className = "card"; b.id = "mk-state"; $("me-body").before(b); } b.hidden = true; MARKSTATE.card(u, b); }
     // the approval records, kept on this device: with no connection a student or teacher still sees their own page, never the request forms
     const KR = "mhk-appr:" + em, doc = x => ({exists: !!x, data: () => x});
     let t, a;
@@ -133,7 +158,7 @@
       if (!c) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">📴 ${bi("لا يوجد اتصال بالإنترنت. افتح هذه الصفحة مرة والنت شغّال لتُحفظ على جهازك وتعمل بعدها بدون نت.", "No internet connection. Open this page once while online so it is saved on your device and works offline afterwards.")}</p>`); return; }
       t = doc(c.t); a = doc(c.a); OFF = true;
     }
-    JOIN = {u, em, state: (t && t.exists) || (a && a.exists) ? "has" : "free"};
+    JOIN = {u, em, tch: !!(t && t.exists), state: (t && t.exists) || (a && a.exists) ? "has" : "free"};
     joinFlow();
     if (t && t.exists) return teacherView(t.data());
     if (a && a.exists) return studentView(u, a.data());
@@ -158,9 +183,8 @@
       + card(`<h2 style="margin-top:0">📝 ${bi("الامتحانات المفتوحة الآن", "Exams open now")}</h2><div id="me-ex"></div>`)
       + card(`<h2 style="margin-top:0">📚 ${bi("المقررات الدراسية المسجَّلة", "Registered courses")}</h2><p class="lead" style="margin-top:0">${bi("المقررات التي انضممت إليها أو أضافك إليها أساتذتك، مع الشعبة واسم الأستاذ.", "The courses you joined or your teachers added you to, with the section and the teacher.")}</p><div id="me-cls">…</div>
         <div class="row" style="margin-top:8px"><label>${bi("رمز الانضمام من أستاذك", "Join code from your teacher")}<input type="text" id="me-code" dir="ltr" maxlength="8" style="text-transform:uppercase"></label><button class="btn" type="button" id="me-join">${bi("طلب الانضمام", "Ask to join")}</button></div><p class="msg" id="me-cm" hidden></p>`)
-      + card(`<h2 style="margin-top:0">📊 ${bi("كشف درجاتي", "My mark sheet")}</h2><p class="lead" style="margin-top:0">${bi("كل امتحان وكويز موثّق هنا: المقرر، المرحلة، الشعبة، النوع، التاريخ والدرجة. يراه أنت وأستاذ الشعبة والمطوّر فقط.", "Every exam and quiz on record: subject, year, class, type, date and mark. Seen by you, the class teacher and the developer only.")}</p>
+      + card(`<span id="me-paper"></span><h2 style="margin-top:0">📊 ${bi("كشف درجاتي", "My mark sheet")}</h2><p class="lead" style="margin-top:0">${bi("كل امتحان وكويز موثّق هنا، ما أُجري في التطبيق وما أُجري على الورق: المقرر والنوع والتاريخ والدرجة. لا يراه إلا أنت وأستاذ المقرر والمطوّر.", "Every exam and quiz on record, held in the app or on paper: subject, type, date and mark. Seen by you, the course teacher and the developer only.")}</p>
         <div id="me-sheet" style="overflow-x:auto">…</div>`)
-      + `<section class="card" id="me-paper" hidden></section>`
       + card(`<h2 style="margin-top:0">📬 ${bi("رسائل الدرجات من أساتذتك", "Mark messages from your teachers")}</h2><button class="btn ghost" type="button" id="me-export" disabled>${bi("تصدير درجاتي", "Export my marks")}</button><div id="me-sum"></div><div id="me-msgs">${bi("جارٍ التحميل…", "Loading…")}</div>`)
       ;
     // every course the student is in: by its join code, its QR, or added by the teacher; follows the changes by itself
@@ -194,7 +218,7 @@
           const x = c ? c.data() : {}, st = d.data().status, more = st === "approved" && c ? await sectionMine(c.ref, x).catch(() => "") : "", T = {approved: ["#1f7a5a", "✅ مسجَّل", "✅ Registered"], rejected: ["#b3261e", "✖ لم يُقبل الطلب", "✖ Not accepted"]}[st] || ["#8a5a00", "⏳ بانتظار موافقة الأستاذ", "⏳ Waiting for the teacher"];
           return `<div style="margin:8px 0;padding:10px 12px;border:1px solid rgba(127,127,127,.3);border-inline-start:4px solid ${T[0]};border-radius:12px"><b>${esc(x.subjectName || x.name || "")}</b>
             <div style="opacity:.8;font-size:.92em">${esc([x.subjectName ? x.name : "", x.stage && (document.documentElement.dataset.lang === "en" ? "Year " : "المرحلة ") + x.stage, String(x.name || "").includes(x.shift) ? "" : x.shift, x.teacher].filter(Boolean).join(" · "))}</div><small style="font-weight:700">${bi(T[1], T[2])}</small>${d.data().asst ? ` <small style="background:#c58a00;color:#fff;border-radius:999px;padding:0 8px">🎖️ ${bi("رشّحك أستاذك «طالباً مساعداً» في هذه الشعبة", "Your teacher named you this section's student assistant")}</small>` : ""}${more}</div>`; }));
-        $("me-cls").innerHTML = (rows.join("") || `<p style="opacity:.75;margin:0">${bi("لا توجد مقررات مسجَّلة بعد.", "No courses yet.")}</p>`) + `<p style="margin:10px 0 0"><a class="btn ghost" href="/exam/attendance.html">📋 ${bi("سجل حضور المختبر", "Lab attendance")}</a> <a class="btn ghost" href="/exam/safety.html">🛡️ ${bi("اختبار السلامة المختبرية", "Lab safety test")}</a> <a class="btn ghost" href="/exam/booking.html">🗓️ ${bi("حجز لوحات المختبر", "Lab board booking")}</a></p>`; keep("mhk-cls-html:" + u.uid, $("me-cls").innerHTML);
+        $("me-cls").innerHTML = (rows.join("") || `<p style="opacity:.75;margin:0">${bi("لا توجد مقررات مسجَّلة بعد.", "No courses yet.")}</p>`) + `<p style="margin:10px 0 0"><a class="btn ghost" href="/exam/tasks.html">📝 ${bi("الواجبات واستبيان المادة", "Assignments and course survey")}</a> <a class="btn ghost" href="/exam/attendance.html">📋 ${bi("سجل حضور المختبر", "Lab attendance")}</a> <a class="btn ghost" href="/exam/safety.html">🛡️ ${bi("اختبار السلامة المختبرية", "Lab safety test")}</a> <a class="btn ghost" href="/exam/booking.html">🗓️ ${bi("حجز لوحات المختبر", "Lab board booking")}</a></p>`; keep("mhk-cls-html:" + u.uid, $("me-cls").innerHTML);
       } catch (e) { clsErr(e); } };
     const clsErr = e => { const h = kept("mhk-cls-html:" + u.uid); if ($("me-cls")) $("me-cls").innerHTML = h ? (offNote() || `<p class="msg" style="margin:0 0 8px">📴 ${bi("بدون اتصال: آخر نسخة محفوظة.", "Offline: last saved copy.")}</p>`) + h : esc(e.code || String(e)); };
     const live = openExams(u);
@@ -202,16 +226,27 @@
     classJoin(u, () => p.name || u.displayName || "", $("me-code"), $("me-join"), $("me-cm"), 1);
     const CLS_OF = {}, yearName = v => ar() && ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة"][+v] || String(v);
     const seen = (() => { try { return JSON.parse(localStorage.getItem("exam-seen-msgs") || "{}"); } catch (e) { return {}; } })();
-    // marks of tests held on paper, sent to this student alone (exam/papers.js)
-    db.collection("paperMarks").doc(String(u.email || "").toLowerCase()).collection("r").orderBy("at", "desc").limit(100).get().then(q => { if (q.empty || !$("me-paper")) return; const PT = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Monthly exam"], report: ["تقرير", "Report"], practical: ["امتحان عملي", "Practical exam"], other: ["اختبار", "Test"]};
-      $("me-paper").hidden = false; $("me-paper").innerHTML = `<h2 style="margin-top:0">🗒️ ${bi("درجات الاختبارات الورقية", "Marks of paper tests")}</h2><p class="lead" style="margin-top:0">${bi("أرسلها أستاذك إليك وحدك.", "Sent by your teacher to you alone.")}</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>${bi("الاختبار", "Test")}</th><th>${bi("المقرر", "Course")}</th><th>${bi("النوع", "Type")}</th><th>${bi("التاريخ", "Date")}</th><th>${bi("الدرجة", "Mark")}</th><th>${bi("الأستاذ", "Teacher")}</th></tr></thead><tbody>${q.docs.map(d => { const r = d.data(); return `<tr><td>${esc(r.title)}</td><td>${esc(r.subject)}</td><td>${bi(...(PT[r.type] || PT.other))}</td><td><bdi dir="ltr">${esc(r.date)}</bdi></td><td><b><bdi dir="ltr">${esc(r.mark)} / ${esc(r.weight)}</bdi></b></td><td>${esc(r.from)}</td></tr>`; }).join("")}</tbody></table></div>`;
-      try { localStorage.setItem("mhk-pm:" + u.uid, String(Date.now())); } catch (e) {} }).catch(() => {});
+    // the mark sheet: exams held in the app (examResults) and tests held on paper (paperMarks, sent to this student alone by exam/papers.js),
+    // in one table, oldest first. A paper test the student is recorded absent from is a row too. Each part is drawn as soon as it arrives.
+    const PT = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Monthly exam"], report: ["تقرير", "Report"], practical: ["امتحان عملي", "Practical exam"], other: ["اختبار", "Test"]};
+    const SH = {ex: null, pa: null, ab: [], err: ""}, em0 = String(u.email || "").toLowerCase(), day = d => (d ? d.toLocaleDateString(ar() ? "ar-IQ" : "en-GB", {timeZone: "Asia/Baghdad"}) : ""), noon = s => new Date(s + "T12:00:00+03:00");
+    const paperRow = (r, m, id) => ({id, t: +noon(r.date) || 0, sub: r.subject || "", stage: "", cls: "", ex: r.title || "", ty: (PT[r.type] || PT.other)[ar() ? 0 : 1], date: r.date ? day(noon(r.date)) : "", mark: m === null ? (ar() ? "غائب" : "Absent") : m, w: r.weight ?? "", sc: ar() ? "ورقي" : "Paper", pct: m === null || !r.weight ? "" : Math.round(m / r.weight * 100) + "%", from: r.from || ""});
+    const sheet = () => { if (!$("me-sheet") || (SH.ex === null && SH.pa === null)) return; const has = new Set((SH.pa || []).map(x => x.id)), R = [...(SH.ex || []), ...(SH.pa || []), ...SH.ab.filter(x => !has.has(x.id))].sort((x, y) => x.t - y.t);
+      const H = [["#", "#"], ["المقرر", "Course"], ["المرحلة", "Year"], ["الشعبة", "Section"], ["الامتحان", "Exam"], ["النوع", "Type"], ["التاريخ", "Date"], ["الدرجة", "Mark"], ["من", "Out of"], ["الإجابات", "Answers"], ["النسبة", "%"], ["الأستاذ", "Teacher"]], K = ["i", "sub", "stage", "cls", "ex", "ty", "date", "mark", "w", "sc", "pct", "from"]; R.forEach((x, i) => { x.i = i + 1; });
+      const warn = SH.err ? `<p class="msg err" style="margin:0 0 8px">${bi("تعذّرت قراءة بعض الدرجات الآن. أعد فتح الصفحة بعد قليل.", "Some marks could not be read now. Open the page again shortly.")} <small dir="ltr">${esc(SH.err)}</small></p>` : "";
+      if (!R.length && SH.err && kept(KM)) return;   // offline: the last saved copy stays
+      if (!R.length && (SH.ex === null || SH.pa === null) && !SH.err) return;   // one part is still on its way: no «no marks» yet
+      $("me-sheet").innerHTML = warn + (R.length ? `<table class="tbl" style="width:100%;border-collapse:collapse;font-size:.92em;min-width:820px"><thead><tr>${H.map(h => `<th style="text-align:start;padding:6px 10px;border-bottom:2px solid rgba(127,127,127,.4);white-space:nowrap">${bi(h[0], h[1])}</th>`).join("")}</tr></thead>
+          <tbody>${R.map(x => `<tr>${K.map(k => `<td style="padding:6px 10px;border-bottom:1px solid rgba(127,127,127,.2)${/^(date|mark|w|sc|pct)$/.test(k) ? ";white-space:nowrap" : ""}${k === "mark" ? ";font-weight:700" : ""}"><bdi${/^(date|sc|pct)$/.test(k) ? ' dir="ltr"' : ""}>${esc(x[k])}</bdi></td>`).join("")}</tr>`).join("")}</tbody></table>
+          <p style="margin:10px 0 0"><button class="btn ghost" type="button" id="me-sheetx">📥 ${bi("تنزيل الكشف (Excel)", "Download sheet (Excel)")}</button></p>` : `<p style="opacity:.75;margin:0">${bi("لا توجد درجات بعد. إن أُعلنت درجة ولم تجدها هنا فراجع بطاقة «حالة استلام درجاتك» في صفحة الامتحانات.", "No marks yet. If a mark was announced and is not here, see “Your marks: delivery status” on the exam page.")}</p>`);
+      const csv = () => X.csv([H.map(h => ar() ? h[0] : h[1]), ...R.map(x => K.map(k => x[k]))], "mark-sheet.csv"); if (R.length) $("me-sheetx").onclick = csv; $("me-export").disabled = !R.length; $("me-export").onclick = csv;
+      if (R.length && !SH.err) keep(KM, JSON.stringify({m: SH.m || "", s: $("me-sheet").innerHTML.replace(/<p style="margin:10px 0 0"><button[^]*?<\/p>/, ""), u: $("me-sum").innerHTML})); };
+    const pm = db.collection("paperMarks").doc(em0).collection("r"); pm.orderBy("at", "desc").limit(100).onSnapshot(q => { SH.pa = q.docs.map(d => paperRow(d.data(), d.data().mark, d.id)); sheet(); if (!q.empty) try { localStorage.setItem("mhk-pm:" + u.uid, String(Date.now())); } catch (e) {} }, e => { SH.pa = SH.pa || []; SH.err = e.code || String(e); sheet(); });
+    db.collection("paperWait").doc(em0).collection("r").limit(20).get().then(q => { SH.ab = q.docs.filter(d => (d.data().why || []).includes("blank")).map(d => paperRow(d.data(), null, d.id)); if (SH.ab.length) sheet(); }).catch(() => {});
     const KM = "mhk-marks:" + u.uid;
     { const h = kept(KM); if (h) { try { const o = JSON.parse(h); $("me-msgs").innerHTML = `<p class="msg" style="margin:0 0 8px">📴 ${bi("آخر نسخة محفوظة على جهازك؛ تتحدث حين يتصل الجهاز بالنت.", "Last copy kept on your device; it updates once online.")}</p>` + o.m; $("me-sheet").innerHTML = o.s; $("me-sum").innerHTML = o.u; } catch (e) {} } }
     db.collection("examResults").doc(u.uid).collection("r").orderBy("at", "desc").limit(100).onSnapshot(q => {
-      $("me-export").disabled = q.empty;
-      $("me-export").onclick = () => X.csv([["Exam","Score","Total","Mark","Weight"],...q.docs.map(d=>{const r=d.data();return [r.title?.ar||r.title?.en||"",r.score,r.total,r.mark,r.weight];})], "my-marks.csv");
-      if (q.empty) { keep(KM, ""); $("me-msgs").innerHTML = `<p style="opacity:.75">${bi("لا توجد درجات بعد. ستصلك هنا رسالة بعد كل امتحان يصحّحه أستاذك.", "No marks yet. A message arrives here after each exam your teacher marks.")}</p>`; $("me-sum").innerHTML = ""; return; }
+      if (q.empty) { SH.ex = []; SH.m = ""; sheet(); $("me-msgs").innerHTML = `<p style="opacity:.75">${bi("لا توجد رسائل بعد. تصلك هنا رسالة بعد كل امتحان تؤديه في التطبيق ويصحّحه أستاذك، أما كل درجاتك ففي «كشف درجاتي» أعلاه.", "No messages yet. One arrives here after each exam held in the app; all your marks are in “My mark sheet” above.")}</p>`; $("me-sum").innerHTML = ""; return; }
       let sumPct = 0, n = 0;
       // marks grouped by class: each result carries classId (older ones: read it from the exam)
       const one = d => { const r = d.data(), ty = X.typeName(r.type), t = r.title || {}, isNew = !seen[d.id];
@@ -232,24 +267,18 @@
         // a class deleted since: its name comes from the copy kept in the mark itself
         q.docs.forEach(d => { const r = d.data(), c = r.classId; if (c && names[c] && !names[c].name && r.cls) names[c] = {name: r.cls.name, stage: r.cls.stage, subjectName: r.cls.subject, teacher: r.from}; });
         // the sheet: one row per exam, oldest first, like the teacher's grade sheet
-        const R = [...q.docs].reverse().map(d => { const r = d.data(), c = CLS_OF[d.id] || r.classId || (r.groupId ? "g:" + r.groupId : ""), k0 = names[c] || (r.groupId ? {name: r.groupName, subjectName: r.subject} : {}), k = k0.name ? k0 : {...(r.cls || {}), ...k0}, ty = X.typeName(r.type), t = r.title || {};
+        SH.ex = q.docs.map(d => { const r = d.data(), c = CLS_OF[d.id] || r.classId || (r.groupId ? "g:" + r.groupId : ""), k0 = names[c] || (r.groupId ? {name: r.groupName, subjectName: r.subject} : {}), k = k0.name ? k0 : {...(r.cls || {}), ...k0}, ty = X.typeName(r.type), t = r.title || {};
           const dt = r.at && r.at.toDate ? r.at.toDate() : null;
-          return {sub: r.subject || k.subjectName || "", stage: yearName(k.stage || r.stage || p.stage || ""), cls: k.name || "", ex: (ar() ? t.ar : t.en) || t.ar || t.en || "", ty: ar() ? ty[0] : ty[1],
-            date: dt ? dt.toLocaleDateString(ar() ? "ar-IQ" : "en-GB", {timeZone: "Asia/Baghdad"}) : "", mark: r.mark ?? "", w: r.weight ?? "", sc: `${r.score}/${r.total}`, pct: r.total ? Math.round(r.score / r.total * 100) + "%" : "", from: r.from || ""}; });
-        const H = [["المقرر", "Course"], ["المرحلة", "Year"], ["الشعبة", "Section"], ["الامتحان", "Exam"], ["النوع", "Type"], ["التاريخ", "Date"], ["الدرجة", "Mark"], ["من", "Out of"], ["الإجابات", "Answers"], ["النسبة", "%"], ["الأستاذ", "Teacher"]];
-        const K = ["sub", "stage", "cls", "ex", "ty", "date", "mark", "w", "sc", "pct", "from"];
-        $("me-sheet").innerHTML = R.length ? `<table style="width:100%;border-collapse:collapse;font-size:.92em;min-width:820px"><thead><tr>${H.map(h => `<th style="text-align:start;padding:6px 10px;border-bottom:2px solid rgba(127,127,127,.4);white-space:nowrap">${bi(h[0], h[1])}</th>`).join("")}</tr></thead>
-          <tbody>${R.map(x => `<tr>${K.map(k => `<td style="padding:6px 10px;border-bottom:1px solid rgba(127,127,127,.2)${/^(date|mark|w|sc|pct)$/.test(k) ? ";white-space:nowrap" : ""}${k === "mark" ? ";font-weight:700" : ""}"><bdi${/^(date|sc|pct)$/.test(k) ? ' dir="ltr"' : ""}>${esc(x[k])}</bdi></td>`).join("")}</tr>`).join("")}</tbody></table>
-          <p style="margin:10px 0 0"><button class="btn ghost" type="button" id="me-sheetx">📥 ${bi("تنزيل الكشف (Excel)", "Download sheet (Excel)")}</button></p>` : `<p style="opacity:.75;margin:0">${bi("لا توجد درجات بعد.", "No marks yet.")}</p>`;
-        if (R.length) $("me-sheetx").onclick = () => X.csv([H.map(h => ar() ? h[0] : h[1]), ...R.map(x => K.map(k => x[k]))], "mark-sheet.csv");
+          return {t: +dt || 0, sub: r.subject || k.subjectName || "", stage: yearName(k.stage || r.stage || p.stage || ""), cls: k.name || "", ex: (ar() ? t.ar : t.en) || t.ar || t.en || "", ty: ar() ? ty[0] : ty[1],
+            date: day(dt), mark: r.mark ?? "", w: r.weight ?? "", sc: `${r.score}/${r.total}`, pct: r.total ? Math.round(r.score / r.total * 100) + "%" : "", from: r.from || ""}; });
         $("me-msgs").innerHTML = Object.keys(groups).sort((x, y) => (x ? 0 : 1) - (y ? 0 : 1)).map(c => `<div style="margin:14px 0 4px;font-weight:700">${c
           ? `${names[c].grp ? "👥" : "🏫"} ${names[c].name || names[c].grp ? esc(names[c].name || "") : (names[c].unk ? bi("شعبة تعذّرت قراءة بياناتها", "Class details unavailable") : bi("شعبة محذوفة", "Deleted class"))}${names[c].subjectName ? " · " + esc(names[c].subjectName) : ""}${names[c].teacher ? ` <small style="opacity:.7">(${esc(names[c].teacher)})</small>` : ""}`
           : `📄 ${bi("امتحانات خارج الشُّعب", "Exams outside class sections")}`}</div>${groups[c].join("")}`).join("");
-        keep(KM, JSON.stringify({m: $("me-msgs").innerHTML, s: $("me-sheet").innerHTML.replace(/<p style="margin:10px 0 0"><button[^]*?<\/p>/, ""), u: $("me-sum").innerHTML}));
+        SH.m = $("me-msgs").innerHTML; sheet();
       })();
       $("me-sum").innerHTML = `<p>${bi(`عدد الامتحانات: <b>${q.size}</b> · معدّل الإجابات الصحيحة: <b>${n ? Math.round(sumPct / n * 100) : 0}%</b>`, `Exams: <b>${q.size}</b> · average correct: <b>${n ? Math.round(sumPct / n * 100) : 0}%</b>`)}</p>`;
       q.docs.forEach(d => seen[d.id] = 1); try { localStorage.setItem("exam-seen-msgs", JSON.stringify(seen)); } catch (e) {}
-    }, e => { if (!kept(KM)) $("me-msgs").innerHTML = esc(e.code || String(e)); });
+    }, e => { SH.ex = SH.ex || []; SH.err = e.code || String(e); if (!kept(KM)) sheet(); if (!kept(KM)) $("me-msgs").innerHTML = esc(e.code || String(e)); });
   }
 
   async function chooseView(u, em) {
@@ -304,7 +333,7 @@
         return `<div data-ex="${esc(sid)}" style="margin:8px 0;padding:14px;border:1px solid rgba(127,127,127,.3);border-inline-start:5px solid ${done ? "#6b7280" : "#1f7a5a"};border-radius:12px">
           <div style="display:flex;flex-wrap:wrap;gap:10px">${row("المقرر", "Course", esc(sub || t.ar || ""))}${row("الأستاذ", "Teacher", esc(c.teacher || ""))}${row("نوع الامتحان", "Exam type", bi(esc(ty[0]), esc(ty[1])))}${row("محتوى الأسئلة", "Questions from", sub && t.ar && t.ar !== sub ? bi(esc(t.ar), esc(t.en || t.ar)) : "")}
           ${row("التاريخ", "Date", esc(day(at)))}${row("مدة الامتحان", "Duration", bi(`${+x.dur || 0} دقيقة`, `${+x.dur || 0} min`))}${row("الحالة", "State", run ? bi(`🟢 جارٍ منذ ${hm(at)}، وينتهي ${hm(at + ((+x.dur || 0) + (+((o.a || {}).extra) || 0)) * 6e4 + (+x.qtx || 0) * 1e3)}`, `🟢 Running since ${hm(at)}, ends ${hm(at + ((+x.dur || 0) + (+((o.a || {}).extra) || 0)) * 6e4 + (+x.qtx || 0) * 1e3)}`) : hyb ? bi(`🟢 مفتوح منذ ${hm(at)}`, `🟢 Open since ${hm(at)}`) : bi(`🟡 التسجيل مفتوح منذ ${hm(at)}، ولم يبدأ الأستاذ الامتحان بعد`, `🟡 Registration open since ${hm(at)}; not started yet`))}</div>
-          <p style="margin:12px 0 0">${done ? `✅ ${bi("سُلّمت إجاباتك. تصلك الدرجة بعد اعتماد الأستاذ.", "Your answers are in. The mark arrives after the teacher approves it.")}` : scan ? `<a class="btn blue" href="/exam/">📷 ${bi("مسح باركود الامتحان من شاشة المختبر", "Scan the exam code on the lab screen")}</a>`
+          <p style="margin:12px 0 0">${done ? `✅ ${bi("سُلّمت إجاباتك. تصلك الدرجة بعد اعتماد الأستاذ.", "Your answers are in. The mark arrives after the teacher approves it.")}` : run && !o.a ? `🔒 ${bi("أُغلق الانضمام لأن الامتحان بدأ.", "Joining closed when the exam started.")}` : scan ? `<a class="btn blue" href="/exam/">📷 ${bi("مسح باركود الامتحان من شاشة المختبر", "Scan the exam code on the lab screen")}</a>`
             : `<a class="btn blue" href="/exam/#j=${encodeURIComponent(sid)}">${o.a ? bi("متابعة الامتحان", "Continue the exam") : bi(`دخول امتحان: ${esc(sub || t.ar || "")}`, `Enter exam: ${esc(sub || t.en || "")}`)}</a>`}</p></div>`; }).join("")
         || `<p style="opacity:.75;margin:0">${bi("لا يوجد امتحان مفتوح لك الآن. حين يفتح أستاذك امتحاناً لشعبتك تظهر تفاصيله هنا، ويختفي عند انتهائه.", "No exam is open for you now. When your teacher opens one for your section its details appear here, and it goes away when it ends.")}</p><p style="margin:10px 0 0"><a class="btn ghost" href="/exam/">📷 ${bi("مسح باركود الامتحان من شاشة المختبر", "Scan the exam code on the lab screen")}</a></p>`; };
     const add = (sid, c) => { if (EX[sid]) { if (c) EX[sid].c = c; return; } const o = EX[sid] = {c}, r = db.collection("exams").doc(sid);
@@ -329,10 +358,10 @@
       if (code.length < 4) return say(bi("اكتب رمز الانضمام أو امسح باركود الشعبة.", "Type the join code or scan the section's QR."));
       if (!ver && name.split(" ").length < 3) return say(bi("اكتب اسمك الثلاثي على الأقل.", "Your full name (three names) is needed."));
       btn.disabled = true; const shown = wait();
-      try { const q = await db.collection("classes").where("code", "==", code).limit(1).get();
-        if (q.empty) return say(bi("لا توجد شعبة بهذا الرمز.", "No class section with this code."));
-        const cid = q.docs[0].id, x = q.docs[0].data(), ref = q.docs[0].ref.collection("members").doc(u.uid), old = await ref.get(), st = old.exists ? old.data().status : "", nm = esc([x.subjectName, x.name].filter(Boolean).join(" · "));
-        for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the matching) may still be loading
+      try { for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the code's card, the matching) may still be loading
+        const hit = await window.MHKCodes.find(db, code);
+        if (!hit) return say(bi("لا توجد شعبة بهذا الرمز.", "No class section with this code."));
+        const {cid, x} = hit, ref = db.collection("classes").doc(cid).collection("members").doc(u.uid), old = await ref.get(), st = old.exists ? old.data().status : "", nm = esc([x.subjectName, x.name].filter(Boolean).join(" · "));
         const own = ownOf ? ownOf() : null, j = await window.MHKJoin.judge(db, u.uid, x, cid, own); await shown;
         if (st === "approved") return say(bi(`أنت مسجَّل في ${nm}.`, `You are already in ${nm}.`), true);
         if (j.miss.length) return no(`⚠️ ${bi(`لا يمكن إتمام الانضمام: لم تحدد ${j.miss.map(k => k[1]).join(" و")} في ${own ? "الخانات أعلاه" : "ملفك"}. أكملها ثم أعد المحاولة.`, `Can't join yet: ${j.miss.map(k => k[2]).join(", ")} not set. Fill it in and try again.`)}${own ? "" : "<br>" + editBtn}`);

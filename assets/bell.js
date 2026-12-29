@@ -43,14 +43,18 @@ window.MHKRoster = window.MHKRoster || (() => {
     for (let i = 0; i < L.length; i += 10) await Promise.all(L.slice(i, i + 10).map(e => db.collection("classInv").doc(e).collection("c").doc(c.id)
       .set({did: key, rid, name: c.name || "", subjectName: c.subjectName || "", teacher: c.teacher || "", by, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => n++, e2 => console.warn("invite", e2.code || e2))));
     return n; };
-  const pull = async (db, c, key, by) => { if (!key) return null;
-    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => null)))).filter(Boolean); if (!L.length) return null;
+  const pull = async (db, c, key, by) => { if (!key) return null; let failed = false;
+    const L = (await Promise.all(rids(c).map(r => db.collection("depts").doc(key).collection("sent").doc(r).get().then(d => d.exists ? {rid: r, ...d.data()} : null).catch(() => { failed = true; return null; })))).filter(Boolean); if (!L.length) return null;
     const ms = x => x.at && x.at.toMillis ? x.at.toMillis() : 0, top = Math.max(...L.map(ms)), old = (await ref(db, c.id).get()).data() || {}; if ((old.off || 0) >= top) return null;
-    const names = [...(old.names || [])], have = new Set(names.map(norm)); let added = 0, invited = 0;
+    // a student the coordinator moved out of the section leaves its list too: only names the official list itself had brought (offN), never the
+    // teacher's own, and only when every official list was read
+    const now = new Set([].concat(...L.map(x => x.names || [])).map(norm)), out = new Set(failed ? [] : (old.offN || []).filter(k => !now.has(k)));
+    const names = (old.names || []).filter(n => !out.has(norm(n))), have = new Set(names.map(norm)), mine = new Set((old.names || []).map(norm)); let added = 0, invited = 0;
+    const offN = [...now].filter(k => k && (!mine.has(k) || (old.offN || []).includes(k))).slice(0, 300);
     L.forEach(x => (x.names || []).forEach(n => { const k = norm(n); if (k && !have.has(k) && names.length < 300) { have.add(k); names.push(n); added++; } }));
-    await ref(db, c.id).set({names, off: top, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
+    await ref(db, c.id).set({names, off: top, offN: failed ? [...new Set([...(old.offN || []), ...offN])].slice(0, 300) : offN, at: firebase.firestore.FieldValue.serverTimestamp()}, {merge: true});
     for (const x of L) if (ms(x) > (old.off || 0) && !(x.cls || []).includes(c.id)) invited += await invite(db, c, key, x.rid, x.ems || [], by);
-    return {added, invited, total: names.length}; };
+    return {added, invited, removed: out.size, total: names.length}; };
   // members: [{id, name, status}] → which listed names are held, and what to do with each request
   const plan = (list, members) => { const held = {}, ask = {}, out = {};
     members.forEach(m => { const r = match(m.name, list); out[m.id] = r; if (r.hit == null) return; if (m.status === "approved") held[r.hit] = m.id; else if (m.status === "pending") (ask[r.hit] = ask[r.hit] || []).push(m.id); });
@@ -64,6 +68,21 @@ window.MHKRoster = window.MHKRoster || (() => {
       if (x.email) await db.collection("approved").doc(x.email).set({name: x.name || "", email: x.email, stage: cls.stage || "", ay: `${y0}-${y0 + 1}`, by, via: "class", classId: cls.id, memberUid: id, at: firebase.firestore.FieldValue.serverTimestamp()}).then(() => card && card(x.email)).catch(() => {}); }
     return n; };
   return {norm, parse, match, plan, get, save, run, did, fits, rids, invite, pull, drop: (db, cid) => ref(db, cid).delete()};
+})();
+/* classCodes/{code}: what a section's join code opens – its name, year and study, with no teacher's email – for a person who is not verified
+   yet and may not read the section itself. The teacher's own pages keep it up to date; a device writes it again only when something in it changed. */
+window.MHKCodes = window.MHKCodes || (() => {
+  const F = ["name", "subjectId", "subjectName", "stage", "section", "shift"], LK = id => "mhk-cc:" + id;
+  const card = c => Object.assign({cid: c.id}, Object.fromEntries(F.map(k => [k, String(c[k] || "")])));
+  const put = async (db, c) => { if (!c.code) return; const o = card(c), k = c.code + JSON.stringify(o); try { if (localStorage.getItem(LK(c.id)) === k) return; } catch (e) {}
+    await db.collection("classCodes").doc(c.code).set({...o, at: firebase.firestore.FieldValue.serverTimestamp()}); try { localStorage.setItem(LK(c.id), k); } catch (e) {} };
+  const keep = async (db, L) => { let n = 0; for (const c of L) await put(db, c).then(() => n++, e => console.warn("class code", e.code || e)); return n; };
+  // the section behind a code: {cid, x}, or null
+  const find = async (db, code) => { const d = await db.collection("classCodes").doc(code).get().catch(e => { if (e.code === "unavailable") throw e; return null; });
+    if (d && d.exists) return {cid: d.data().cid, x: d.data()};
+    const q = await db.collection("classes").where("code", "==", code).limit(1).get().catch(e => { if (e.code === "unavailable") throw e; return null; });   // a section whose card is not written yet: the verified may read it
+    return q && !q.empty ? {cid: q.docs[0].id, x: q.docs[0].data()} : null; };
+  return {card, put, keep, find};
 })();
 (() => {
   "use strict";
@@ -97,8 +116,8 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
 .mhk-np .ic,#mhk-wait .ic{font-size:20px;flex:none;width:32px;text-align:center}.mhk-np .ic img,#mhk-wait .ic img{width:32px;height:32px;border-radius:50%;object-fit:cover}
 .mhk-np small,#mhk-wait small{display:block;opacity:.7;font-size:12px}.mhk-np .t,#mhk-wait .t{flex:1;min-width:0}.mhk-np .t div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mhk-np .em{padding:16px 14px;opacity:.7;margin:0}.mhk-np .ft{padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px}
-.mhk-np .ft button,.mhk-np .ft a{font:inherit;font-size:13px;font-weight:700;border-radius:10px;padding:6px 12px;border:1.5px solid #c2571a;background:transparent;color:#c2571a;cursor:pointer;text-decoration:none}
-.mhk-np .ft .go{background:#c2571a;color:#fff}
+.mhk-np .ft button,.mhk-np .ft a{font:inherit;font-size:13px;font-weight:700;border-radius:10px;padding:6px 12px;border:1.5px solid #b5501a;background:transparent;color:#b5501a;cursor:pointer;text-decoration:none}
+.mhk-np .ft .go{background:#b5501a;color:#fff}
 @media(max-width:480px){.mhk-bell{width:34px;height:34px;font-size:15px}.mhk-np{top:52px}#acct.in .mt{max-width:84px}}`;
   document.head.appendChild(st);
 
@@ -160,15 +179,15 @@ html[data-theme=dark] .mhk-np{background:#16232d;color:#e8eef2}
       const F = tch ? {title: [["اللقب العلمي", "Academic title"], [["مدرس مساعد", "Assistant Lecturer"], ["مدرس", "Lecturer"], ["أستاذ مساعد", "Assistant Professor"], ["أستاذ", "Professor"], ["مهندس", "Engineer"], ["مهندس أقدم", "Senior Engineer"], ["مدرب", "Trainer"]]]} : {stage: [["المرحلة", "Year"], [["الأولى", "1st"], ["الثانية", "2nd"], ["الثالثة", "3rd"], ["الرابعة", "4th"], ["الخامسة", "5th"], ["ماجستير", "MSc"], ["دكتوراه", "PhD"], ["خريج بكالوريوس", "Bachelor's graduate"], ["خريج دبلوم", "Diploma graduate"], ["خريج إعدادية", "Secondary school graduate"], ["بلا مرحلة", "No study year"]]],
         section: [["الشعبة", "Section"], [["أ", "A"], ["ب", "B"], ["ج", "C"], ["د", "D"], ["هـ", "E"], ["و", "F"], ["بدون شعبة", "No sections"]]],
         shift: [["الدراسة", "Study"], [["صباحي", "Morning"], ["مسائي", "Evening"], ["متخرج", "Graduated"], ["بلا", "None"]]]};
-      const letter = sc.replace(/صباحي|مسائي|الشعبة|^شعبة|section|[\s.()\-_–·]/gi, "").toUpperCase();
+      const held = old.lock || []; const letter = sc.replace(/صباحي|مسائي|الشعبة|^شعبة|section|[\s.()\-_–·]/gi, "").toUpperCase();
       const V = tch ? {title: raw("title")} : {stage: raw("stage"), section: sc === "بدون شعبة" ? sc : ({A: "أ", B: "ب", C: "ج", D: "د", E: "هـ", F: "و", "ا": "أ", "ه": "هـ"})[letter] || letter, shift: raw("shift") || (sc.match(/صباحي|مسائي/) || [""])[0]};
       if (!tch) Object.keys(F).forEach(k => { if (!F[k][1].some(x => x[0] === V[k])) V[k] = ""; });
       // a student of a study year with no section or study, or a school leaver who named a section: asked once more, since teachers and
       // the sections (exam/secdist.js) go by them; what they choose then stays
       if (!tch && !ls.get("mhk-secq:" + em, 0)) { if (/^(الأولى|الثانية|الثالثة|الرابعة|الخامسة)$/.test(V.stage)) { if (V.section === "بدون شعبة") V.section = ""; if (/^(متخرج|بلا)$/.test(V.shift)) V.shift = ""; } else if (V.stage === "خريج إعدادية" && /^[أبجدهـو]+$/.test(V.section)) V.stage = ""; }
-      const nm = String(old.name || rec.name || eu.displayName || "").trim(), full = () => Object.keys(F).every(k => V[k]);
-      const save = () => p.exists ? ref.update(V) : ref.get().then(d => d.exists ? ref.update(V) : ref.set({email: em, name: (nm || em.split("@")[0]).slice(0, 80), handle: "", bio: "", role, joined: new Date(), lastSeen: firebase.firestore.FieldValue.serverTimestamp(), ...V}));
-      const kept = Object.keys(F).every(k => old[k] === V[k]); let three = !full();
+      const nm = String(old.name || rec.name || eu.displayName || "").trim(), full = () => Object.keys(F).every(k => V[k] || held.includes(k));
+      const save = () => p.exists ? ref.update(Object.fromEntries(Object.entries(V).filter(([k]) => !held.includes(k)))) : ref.get().then(d => d.exists ? ref.update(V) : ref.set({email: em, name: (nm || em.split("@")[0]).slice(0, 80), handle: "", bio: "", role, joined: new Date(), lastSeen: firebase.firestore.FieldValue.serverTimestamp(), ...V}));
+      const kept = Object.keys(F).every(k => old[k] === V[k] || held.includes(k)); let three = !full();
       if (!three && !kept) await save().catch(() => {});   // known from the approval: no need to ask
       // the rest: what is missing, and where on «صفحتي» it is filled in
       const NOU = /^(خريج إعدادية|بلا مرحلة)$/.test(V.stage || ""), rest = [], need = (ok, t, how, url) => { if (!ok) rest.push([t, how, url || "/account.html#edit"]); };
@@ -376,7 +395,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     return r;
   };
   window.MHKJoin = {judge: joinJudge, label: classLabel};
-  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
+  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], srs: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
   /* ---------- seen once, gone ----------
      Whatever the open panel showed is seen: the count goes to zero, and when the panel is closed the item does not come back, on this device
      or on the person's other devices (users/{uid}/bell/seen in the site project, short keys only). A newer message, request or mark
@@ -408,7 +427,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -499,7 +518,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // (teacher) requests to join my classes, to accept or refuse from the bell
     (async () => { try {
       const em = low(eu.email); if (!(await tchRec()).exists && !OWN.includes(em)) return;
-      const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {};
+      const cs = await db.collection("classes").where("ownerEmail", "==", em).get(), per = {}; MHKCodes.keep(db, cs.docs.map(d => ({id: d.id, ...d.data()})));
       // the official lists sent by the department's coordinator go into my sections by themselves; asked at most every 30 minutes
       (async () => { const K = "mhk-offl:" + em; if (window.MHKV || Date.now() - ls.get(K, 0) < 30 * 60e3) return; const rec = (await tchRec()).data() || {}, key = MHKRoster.did(rec.inst, rec.dept); if (!key || cs.empty) return; ls.set(K, Date.now()); let n = 0;
         for (const c of cs.docs) { const C = {id: c.id, ...c.data()}; if (await MHKRoster.pull(db, C, key, em)) { n++; await MHKRoster.run(db, C, em, e => roleCard(db, e, "stu")); } } if (n) dispatchEvent(new Event("mhk-roster")); })().catch(e => console.warn("official", e.code || e));
@@ -520,13 +539,15 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         if (!V.on(w) || tried[k + id] || (k === "s" && r.to) || V.why(w, r, id).length) continue; tried[k + id] = 1;
         await acceptReq(db, k === "s", id, em, "auto").catch(e => console.warn("auto", e.code || e)); } };
       const hold = (k, w) => per[k].filter(i => !(own && V.on(w) && raw[k].some(([id, r]) => i.key.endsWith(":" + id) && !(k === "s" && r.to) && !V.why(w, r, id).length)));   // about to be accepted: no ringing
-      const put = () => { if (own && !V.cfg) return; SRC.vreq = hold("s", "stu").concat(hold("t", "tch")); merge("vreq"); auto(); };
+      const put = () => { if (own && !V.cfg) return; SRC.vreq = hold("s", "stu").concat(hold("t", "tch"), per.f || []); merge("vreq"); auto(); };
       if (own) un.push(firebase.firestore().collection("config").doc("verify").live(d => { V.cfg = d.exists ? d.data() : {}; put(); }, () => { V.cfg = V.cfg || {}; put(); }));
       un.push((own ? db.collection("studentRequests").where("status", "==", "pending") : db.collection("studentRequests").where("to", "==", em).where("status", "==", "pending")).live(q => {
         raw.s = q.docs.map(d => [d.id, d.data()]); per.s = q.docs.map(d => { const r = d.data(); return {key: "sr:" + d.id, nw: true, at: t0(r.at), em: "🎓",
           title: en() ? `${r.name || d.id} asks to become a verified student` : `${r.name || d.id} يطلب التوثيق كطالب`,
           body: [r.univ, r.college, r.dept, r.stage, r.section, d.id].filter(Boolean).join(" · "), url: "/exam/teacher.html#requests",
           acts: [["sok", d.id, en() ? "Accept" : "قبول"], ["sno", d.id, en() ? "Refuse" : "رفض"]]}; }); put(); }, () => {}));
+      // someone asks to change details the developer locked (exam/owner-profile.js)
+      if (own) un.push(db.collection("fixReqs").where("st", "==", "new").live(q => { per.f = q.docs.map(d => { const r = d.data(); return {key: "fx:" + d.id + ":" + t0(r.at), nw: true, at: t0(r.at), em: "🔓", title: en() ? `${r.name || r.email} asks to change locked details` : `${r.name || r.email} يطلب تعديل بيانات مثبّتة`, body: [Object.values(r.want || {}).filter(Boolean).join("، "), r.note].filter(Boolean).join(" · ").slice(0, 200), url: "/account.html?id=" + d.id}; }); put(); }, () => {}));
       if (own) un.push(db.collection("teacherRequests").where("status", "==", "pending").live(q => {
         raw.t = q.docs.map(d => [d.id, d.data()]); per.t = q.docs.map(d => { const r = d.data(), W = {crd: ["مقرراً للقسم", "the department's coordinator", "🗂️"], head: ["رئيساً للقسم", "head of department", "🏛️"], exc: ["عضواً في اللجنة الامتحانية", "an exam committee member", "🧾"]}[r.want];
           // a coordinator or head is appointed from the requests panel, where the department and level are set
@@ -542,7 +563,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       if (role === "tch" && !window.MHKV) { let stop = null;
         un.push(db.collection("coordinators").doc(em).live(d => { const c = d.exists ? d.data() : null, was = +ls.get(CK, 0) || 0; if (stop) { stop(); stop = null; } per.p = []; per.c = [];
           if (!c) { try { localStorage.removeItem(CK); } catch (e) {} return put(); } ls.set(CK, c.level);
-          if (c.level !== was) per.p = [{key: "cl:" + c.level + ":" + t0(c.levelAt), nw: true, at: t0(c.levelAt) || Date.now(), em: "🗂️", title: was ? (en() ? `Coordinator: you are now at level ${c.level}` : `المقرر: صرت في المستوى ${c.level}`) : (en() ? "You are now the department's coordinator" : "تم تعيينك مقرراً للقسم"), body: en() ? "Open your dashboard to see your permissions" : "افتح لوحة المقرر لترى صلاحياتك", url: "/exam/coordinator.html"}]; put();
+          if (!was) per.p = [{key: "cl:" + c.level + ":" + t0(c.levelAt), nw: true, at: t0(c.levelAt) || Date.now(), em: "🗂️", title: en() ? "You are now the department's coordinator" : "تم تعيينك مقرراً للقسم", body: en() ? "Open your dashboard to see your permissions" : "افتح لوحة المقرر لترى صلاحياتك", url: "/exam/coordinator.html"}]; put();
           // teachers who registered a course get the lists of its year by themselves (exam/autolists.js), at most every 30 minutes
           (async () => { const K = "mhk-al:" + em; if (/coordinator\.html/.test(location.pathname) || Date.now() - ls.get(K, 0) < 30 * 60e3) return; ls.set(K, Date.now()); if (!window.AUTOLISTS) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/autolists.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
             const y = new Date(), a = y.getFullYear() - (y.getMonth() >= 8 ? 0 : 1); await AUTOLISTS.run(db, {did: c.did, em, name: c.name, key: MHKRoster.did, ay: `${a}-${a + 1}`}); })().catch(e => console.warn("autolists", e.code || e));
@@ -556,13 +577,21 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       if (role === "tch" && !window.MHKV) (async () => { await 0; const PK = "mhk-exc:" + em; let c = ls.get(PK, null);
         if (!c || Date.now() - c.t > 30 * 60e3) { const m = await db.collection("examCom").doc(em).get().then(d => d.exists ? d.data() : null); c = {t: Date.now(), at: m ? t0(m.at) || 1 : 0, n: 0, L: []}; if (m) c.n = (await db.collection("depts").doc(m.did).collection("saai").where("st", "==", "sent").get()).size; ls.set(PK, c); }
         if (!c.at) return; per.e = [{key: "ex:" + c.at, at: c.at, em: "🧾", title: en() ? "You are a member of the exam committee" : "عُيّنت عضواً في اللجنة الامتحانية", body: "", url: "/exam/committee.html"}]; if (c.n) per.e.push({key: "ew", keep: 1, nw: true, at: c.t, em: "🧾", title: en() ? `${c.n} coursework sheet(s) waiting` : `${c.n} من كشوف السعي بانتظار الاستلام`, body: "", url: "/exam/committee.html"}); put(); })().catch(() => {});
+      // evening lecture pay (exam/evepay.js): forms waiting for the coordinator or for the head's signature, and the last word on a teacher's own form.
+      // Read at most every 30 minutes; exam/evepay.js clears the copy after each decision
+      if (role === "tch" && !window.MHKV) (async () => { await 0; const PK = "mhk-pay:" + em; let c = ls.get(PK, null);
+        if (!c || Date.now() - c.t > 30 * 60e3) { const g = k => db.collection(k).doc(em).get().then(d => d.exists ? d.data() : null).catch(() => null), col = d => db.collection("depts").doc(d).collection("pay"), wait = (d, st) => col(d).where("st", "==", st).limit(50).get().then(q => q.size).catch(() => 0);
+          const [k, h, p] = await Promise.all([g("coordinators"), g("heads"), db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}).catch(() => ({}))]), key = MHKRoster.did(p.univ, p.dept), y = new Date(Date.now() + 108e5), ym = n => new Date(Date.UTC(y.getUTCFullYear(), y.getUTCMonth() - n, 15)).toISOString().slice(0, 7);
+          c = {t: Date.now(), c: k ? await wait(k.did, "sent") : 0, h: h ? await wait(h.did, "ok") : 0, L: !key ? [] : (await Promise.all([0, 1].map(n => col(key).doc(ym(n) + "_" + em).get().then(d => d.exists ? d.data() : null).catch(() => null)))).filter(f => f && f.hBy && (f.st === "done" || f.st === "back")).map(f => ({ym: f.ym, st: f.st, at: t0(f.hAt), w: f.why || ""}))}; ls.set(PK, c); }
+        const u = "/exam/coordinator.html#tab=pay"; per.w = [c.c && {key: "pc", keep: 1, at: c.t, em: "💵", title: en() ? `${c.c} evening pay form(s) to check` : `استمارات أجور مسائية بانتظار تدقيقك: ${c.c}`, body: "", url: u}, c.h && {key: "ph", keep: 1, at: c.t, em: "💵", title: en() ? `${c.h} evening pay form(s) to sign` : `استمارات أجور مسائية بانتظار توقيعك: ${c.h}`, body: "", url: u}]
+          .concat(c.L.map(f => ({key: "pf:" + f.ym + f.st + f.at, at: f.at, em: f.st === "done" ? "✅" : "↩️", title: f.st === "done" ? (en() ? `Your evening pay form for ${f.ym} is approved` : `اعتمد رئيس القسم استمارة أجورك المسائية لشهر ${f.ym}`) : en() ? `Your evening pay form for ${f.ym} was returned` : `أعاد رئيس القسم استمارة أجورك المسائية لشهر ${f.ym}`, body: f.w, url: "/exam/dept.html#pay"}))).filter(Boolean); put(); })().catch(() => {});
       // announcements to the department, and notes for this person alone: read at most every 30 minutes, to spare the daily limit
-      const per = {p: [], c: [], a: [], o: [], e: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o, per.e).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
+      const per = {p: [], c: [], a: [], o: [], e: [], w: []}, put = () => { const s = ls.get("mhk-dep-seen", {}); SRC.dep = [].concat(per.p, per.c, per.a, per.o, per.e, per.w).map(i => ({...i, nw: i.keep ? true : !s[i.key]})); merge("dep"); };
       if (role !== "stu" && role !== "tch") return; const K = "mhk-dep:" + eu.uid, norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
       const pull = async () => { let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const p = await db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}), a = norm(p.univ).replace(/^(ال)?جامعه /, ""), b = norm(p.dept).replace(/^قسم /, ""); c = {t: Date.now(), L: []};   // the same key as CRD.did (exam/crd-core.js)
           if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
             const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? "Department · " : "القسم · ") + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
-            (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
+            (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" && /أجورك المسائية/.test(x.t || "") ? "/exam/dept.html#pay" : role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
           // the coming exams of the published timetables: a student's own (year and study), or a teacher's invigilation turns with their own hall
           if (a && b) { const q = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("exams").where("pub", "==", true).get().catch(() => null), d0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10), was = ls.get(K, null), hallIn = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1];
             const pr = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({})), my = pr.stage ? pr : p;
@@ -593,7 +622,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // a coming lab lecture with a preparation task in the simulators (exam/attendance.js), until this student finishes it
     const prepOf = async docs => { const PQ = "mhk-ppc:" + eu.uid, sig = docs.map(x => x.ref.parent.parent.id + x.data().status).sort().join(","), pc = ls.get(PQ, null);
       const show = L => { SRC.prp = L.map(i => ({...i, nw: !ls.get("mhk-prp:" + i.key, 0)})); merge("prp"); };
-      if (pc && pc.sig === sig && Date.now() - pc.t < 20 * 60e3 && !/^\/exam\/(attendance|booking)/.test(location.pathname)) return show(pc.L);
+      if (pc && pc.sig === sig && Date.now() - pc.t < 20 * 60e3 && !/^\/exam\/(attendance|booking|tasks)/.test(location.pathname)) return show(pc.L);
       const d = new Date(), now = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), out = [];
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, q = await c.collection("lectures").where("status", "==", "plan").get();
         for (const x of q.docs) { const L = x.data(), t = (L.exps || []).filter(e => (e.lab === "fund" && +e.i <= 15) || (e.lab === "dig" && +e.i <= 27)); if (!t.length || L.date < now) continue;
@@ -605,6 +634,11 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           const b = await c.collection("rounds").doc(x.id).collection("by").doc(eu.uid).get(), v = b.exists ? b.data() : null, at = v && r.slots[v.k] ? t0(r.slots[v.k].s) : 0; if (v && (at < n0 || at > n0 + 864e5)) continue;
           const key = (v ? "bd:" : "bk:") + x.id, w = at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(at)) : "";
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: v ? n0 : t0(r.at), em: v ? "⏰" : "🗓️", title: v ? (en() ? `Your lab booking: board ${v.b}` : `موعد حجزك في المختبر: اللوحة ${v.b}`) : (en() ? "Lab board booking is open" : "فُتح حجز لوحات المختبر"), body: [r.title, w].filter(Boolean).join(" · "), url: "/exam/booking.html"}); } } catch (e) {} }));
+      // an assignment not handed in yet and an unanswered course survey (exam/tasks.js)
+      await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, [T, V] = await Promise.all([c.collection("tasks").where("open", "==", true).get(), c.collection("svy").where("open", "==", true).get()]);
+        for (const x of T.docs) { const t = x.data(), due = t0(t.due); if (due < Date.now() || (await x.ref.collection("sub").doc(eu.uid).get()).exists) continue; const soon = due - Date.now() < 864e5, key = (soon ? "hwd:" : "hw:") + x.id;   // told when posted, and again on the last day
+          out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: soon ? due - 864e5 : t0(t.at), em: soon ? "⏰" : "📝", title: soon ? (en() ? `Due within a day: ${t.title}` : `موعد التسليم خلال يوم: ${t.title}`) : (en() ? `New assignment: ${t.title}` : `واجب جديد: ${t.title}`), body: new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(due)), url: "/exam/tasks.html"}); }
+        for (const x of V.docs) { if ((await x.ref.collection("done").doc(eu.uid).get()).exists) continue; const key = "sv:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(x.data().at), em: "📊", title: en() ? "Your opinion of the course, without a name" : "رأيك في المادة دون اسم", body: x.data().title, url: "/exam/tasks.html"}); } } catch (e) {} }));
       // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
         for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
@@ -879,7 +913,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   addEventListener("hashchange", () => letterFromHash());
   addEventListener("hashchange", () => noticeFromHash());
 
-  const row = i => { const inner = `<span class="ic">${typeof i.ic === "string" && i.ic.length <= 90000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.ic) ? `<img src="${esc(i.ic)}" alt="">` : esc(i.em)}</span><span class="t"><div${/^(ci|f|dm):/.test(i.key) ? ' style="white-space:normal"' : ""}><b>${esc(i.title)}</b></div><div style="opacity:.8${/^(r|ci|f|dm):/.test(i.key) ? ";white-space:normal" : ""}">${esc(i.body)}</div><small>${i.at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {dateStyle: "short", timeStyle: "short", timeZone: "Asia/Baghdad"}).format(new Date(i.at)) : ""}</small>${i.acts ? `<span style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${i.acts.map((a, n) => `<button type="button" data-act="${a[0]}" data-id="${esc(a[1])}" style="font:inherit;font-size:13px;font-weight:700;border-radius:9px;padding:5px 12px;border:1.5px solid #c2571a;cursor:pointer;${n ? "background:transparent;color:#c2571a" : "background:#c2571a;color:#fff"}">${a[2]}</button>`).join("")}</span>` : ""}</span>`;
+  const row = i => { const inner = `<span class="ic">${typeof i.ic === "string" && i.ic.length <= 90000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(i.ic) ? `<img src="${esc(i.ic)}" alt="">` : esc(i.em)}</span><span class="t"><div${/^(ci|f|dm):/.test(i.key) ? ' style="white-space:normal"' : ""}><b>${esc(i.title)}</b></div><div style="opacity:.8${/^(r|ci|f|dm):/.test(i.key) ? ";white-space:normal" : ""}">${esc(i.body)}</div><small>${i.at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {dateStyle: "short", timeStyle: "short", timeZone: "Asia/Baghdad"}).format(new Date(i.at)) : ""}</small>${i.acts ? `<span style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${i.acts.map((a, n) => `<button type="button" data-act="${a[0]}" data-id="${esc(a[1])}" style="font:inherit;font-size:13px;font-weight:700;border-radius:9px;padding:5px 12px;border:1.5px solid #b5501a;cursor:pointer;${n ? "background:transparent;color:#b5501a" : "background:#b5501a;color:#fff"}">${a[2]}</button>`).join("")}</span>` : ""}</span>`;
       return i.acts ? `<div class="it${i.nw ? " nw" : ""}" style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid rgba(127,127,127,.14)">${inner}</div>` : `<a class="it${i.nw ? " nw" : ""}" href="${esc(i.url)}">${inner}</a>`; };
   // the answered item leaves the open list at once (unless the answer failed: then it is still in its source)
   const wire = x => x.querySelectorAll("[data-act]").forEach(b => b.onclick = async e => { e.preventDefault(); e.stopPropagation(); b.disabled = true; const {act: k, id} = b.dataset, has = i => (i.acts || []).some(a => a[0] === k && a[1] === id);
@@ -940,6 +974,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     const k = "mhk-heal:" + eu.uid, day = new Date().toDateString() + "|" + (p.name || "") + "|" + (p.handle || ""); if (ls.get(k, "") === day || window.MHKV) return;
     try { const db = ea.firestore(), ur = firebase.firestore().collection("users").doc(su.uid), n = String(p.name || "").trim().slice(0, 60), d = await ur.get();
       if (n && d.exists && d.data().name !== n) await ur.set({name: n}, {merge: true});
+      if ((p.lock || []).includes("handle")) { ls.set(k, day); return; }   // the username the developer set
       const cur = p.handle ? await db.collection("handles").doc(p.handle).get() : null;
       if (!cur || !cur.exists || cur.data().uid !== eu.uid) { const base = autoHandle(low(eu.email)), T = [...(cur && !cur.exists ? [p.handle] : []), base, ...[1, 2, 3, 4].map(() => (base.slice(0, 15) + Math.floor(Math.random() * 9000 + 1000)).slice(0, 20))];
         for (const h of T) { const r = db.collection("handles").doc(h), x = await r.get(); if (x.exists && x.data().uid !== eu.uid) continue; if (!x.exists) await r.set({uid: eu.uid}); if (h !== p.handle) await db.collection("profiles").doc(eu.uid).update({handle: h}); break; } }
@@ -958,9 +993,12 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     offBar();
     auth.onAuthStateChanged(async u => {
       if (!u && was) wipeKept(); was = !!u;
-      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
+      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.srs = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
       if (!u) { placeBell(); waitCard(); return; }
       const em = low(u.email); if (firebase.firestore) loadSeen(u);
+      // self-test questions whose review day has come (assets/review.js): from this device's copy, no read, one item a day
+      { const d = Math.floor((Date.now() + 108e5) / 864e5), n = Object.values(ls.get("mhk-srs:" + u.uid, {}).m || {}).filter(e => e[1] <= d).length;
+        if (n) { SRC.srs = [{key: "srs:" + d, nw: true, at: d * 864e5 - 108e5, em: "🔁", title: en() ? `Questions to review today: ${n}` : `أسئلة موعد مراجعتها اليوم: ${n}`, body: en() ? "From the self-test questions you missed." : "من أسئلة «اختبر نفسك» التي أخطأت فيها.", url: "/quiz.html#review"}]; merge("srs"); } }
       // the sign-up and verification video, once per account on this device: for an account made in the last 7 days,
       // or one that is not yet a verified student or teacher (no role card kept on this device)
       try { const gk = "mhk-guide:" + u.uid, made = u.metadata && u.metadata.creationTime ? Date.parse(u.metadata.creationTime) : 0;
@@ -975,7 +1013,8 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       const ea = examApp(); if (!ea) return;
       const exU = () => new Promise(res => { const off = ea.auth().onAuthStateChanged(x => { off(); res(x); }, () => res(null)); });
       let eu = await exU();
-      if ((!eu || low(eu.email) !== em) && window.MHKLink && await MHKLink.ensure()) eu = await exU();   // opened from the portal's sign-in
+      // the link (assets/link.js) is loaded beside this file and may arrive after it: waited for, otherwise the first page made no exam-side page
+      if (!eu || low(eu.email) !== em) { for (let i = 0; i < 40 && !window.MHKLink; i++) await new Promise(r => setTimeout(r, 200)); if (window.MHKLink && await MHKLink.ensure()) eu = await exU(); }   // opened from the portal's sign-in
       if (!eu || low(eu.email) !== em || SU !== u) { placeBell(); if (SU === u) { const off = siteRole(em); stop = () => { stopSite(); off(); }; cardOf(u); activate(u); } return; }
       EU = eu; linked = true;
       try { const pd = await ea.firestore().collection("profiles").doc(eu.uid).get(); if (!pd.exists) makeProfile(ea, eu, u);

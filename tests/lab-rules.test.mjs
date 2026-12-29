@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,arrayUnion} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,limit,arrayUnion,deleteField} from 'firebase/firestore';
 let env; const mail=u=>u+'@example.test';
 const db=u=>env.authenticatedContext(u,{email:mail(u),email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
 const C='classes/c1',L=C+'/lectures/l1',R=C+'/rounds/r1';
@@ -40,6 +40,7 @@ test('Lectures: the class teacher writes, members read, a coming lecture is allo
 test('Preparation task: own record, until the lecture is closed',async()=>{
   const v=u=>({uid:u,email:mail(u),done:{fund_3:true},at:now()});
   await yes(getDoc(doc(db('ali'),L+'/prep/ali'))); await yes(setDoc(doc(db('ali'),L+'/prep/ali'),v('ali'))); await yes(setDoc(doc(db('ali'),L+'/prep/ali'),{...v('ali'),done:{fund_3:true,dig_4:true}}));
+  const P=doc(db('ali'),L+'/prep/ali'),q={fund_3:{a:[0,1,0],s:2}}; await yes(setDoc(P,{...v('ali'),quiz:q},{merge:true})); await no(setDoc(P,{...v('ali'),quiz:{fund_3:{a:[0,0,0],s:3}}},{merge:true})); await no(setDoc(P,v('ali'))); await yes(setDoc(P,{...v('ali'),quiz:{...q,fund_4:{a:[0,0,0],s:3}}},{merge:true})); await yes(setDoc(P,{...v('ali'),done:{dig_5:true}},{merge:true}));
   await no(setDoc(doc(db('ali'),L+'/prep/sara'),v('sara'))); await no(setDoc(doc(db('zed'),L+'/prep/zed'),v('zed')));
   await yes(getDocs(collection(db('tch'),L+'/prep'))); await no(getDoc(doc(db('sara'),L+'/prep/ali')));
   await setDocs(L,{status:'closed'}); await no(setDoc(doc(db('sara'),L+'/prep/sara'),v('sara')));
@@ -90,6 +91,8 @@ test('Joining QR of an exam being prepared: placeholder, admission, then the rea
   await yes(deleteDoc(doc(db('tch'),E))); const {lobby,...real}={...ex,groupId:'pick-1',emails:[mail('ali')],only:1,n:5,dur:10,weight:5}; await yes(setDoc(doc(db('tch'),E),real));
   await yes(getDoc(doc(db('ali'),E))); await yes(getDocs(collection(db('tch'),E+'/in')));
   await yes(deleteDoc(doc(db('tch'),E+'/in/ali')));
+  await yes(setDoc(doc(db('tch'),E+'/priv/a'),{code:'abcdefghjkmn'})); await yes(updateDoc(doc(db('tch'),E),{status:'running',startAt:now()}));
+  await no(setDoc(doc(db('ali'),E+'/in/ali'),join('abcdefghjkmn')));   // the right code, but the exam has started
 });
 test('The class teacher adds a verified student directly, nobody else',async()=>{
   await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'approved',mail('omar')),{name:'omar'});for(const u of ['omar','guest'])await setDoc(doc(d,'profiles',u),{email:mail(u),name:u});});
@@ -121,6 +124,17 @@ test('Joining a section: the profile must match; a verified match is in at once'
   await env.withSecurityRulesDisabled(x=>setDoc(doc(x.firestore(),S),{name:'S',ownerEmail:mail('tch'),code:'Y',stage:'الأولى',section:'',shift:''}));
   await no(setDoc(doc(db('ali'),P('ali')),m('ali',IN)));await yes(setDoc(doc(db('ali'),P('ali')),m('ali',ASK)));
 });
+test('Join codes: a person with the code sees the section\'s card, without the teacher\'s email; nobody pages through sections or codes',async()=>{
+  const S='classes/s1',K='classCodes/YYYYYY',card=(x={})=>({cid:'s1',name:'S',subjectId:'j',subjectName:'J',stage:'الأولى',section:'A',shift:'am',at:now(),...x});
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,S),{name:'S',subjectId:'j',ownerEmail:mail('tch'),code:'YYYYYY'});await setDoc(doc(d,'classes/s2'),{name:'T',subjectId:'j',ownerEmail:mail('tch2'),code:'YYYYYY'})});
+  await no(setDoc(doc(db('ali'),K),card()));await no(setDoc(doc(db('tch2'),K),card()));await no(setDoc(doc(db('tch'),'classCodes/ZZZZZZ'),card()));
+  await no(setDoc(doc(db('tch'),K),card({ownerEmail:mail('tch')})));await no(setDoc(doc(db('tch'),K),card({name:'other'})));await yes(setDoc(doc(db('tch'),K),card()));
+  await yes(setDoc(doc(db('tch'),K),card({section:'B'})));await no(setDoc(doc(db('tch2'),K),card({cid:'s2',name:'T'})));   // another teacher's section can't take over a code
+  const out=db('stranger');await yes(getDoc(doc(out,K)));await no(getDocs(query(collection(out,'classCodes'),limit(1))));await no(getDocs(query(collection(db('ali'),'classCodes'),limit(1))));
+  await no(getDocs(query(collection(out,'classes'),limit(1))));await no(getDocs(query(collection(out,'classes'),where('code','==','YYYYYY'),limit(1))));await no(getDoc(doc(out,S)));
+  await yes(getDocs(query(collection(db('ali'),'classes'),where('code','==','YYYYYY'),limit(1))));
+  await no(deleteDoc(doc(db('ali'),K)));await no(deleteDoc(doc(db('tch2'),K)));await yes(deleteDoc(doc(db('tch'),K)));
+});
 const E='exams/e1',A=E+'/att/ali';
 const exam=async(x={})=>env.withSecurityRulesDisabled(async c=>{const d=c.firestore();
   await setDoc(doc(d,E),{ownerEmail:mail('tch'),owner:'tch',status:'open',dur:10,bank:'b',classId:'c1',groupId:'',lk:2,...x}); await setDoc(doc(d,E+'/key/k'),{k:'secret'});
@@ -135,6 +149,12 @@ test('Phone security: the paper opens only after the teacher approves the phone'
 test('Phone security: guidance only, or none, leaves the exam as it was',async()=>{
   await exam({lk:1,status:'running',startAt:Timestamp.now()}); await yes(getDoc(doc(db('ali'),E+'/key/k')));
   await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),E),{ownerEmail:mail('tch'),owner:'tch',status:'running',startAt:Timestamp.now(),dur:10,bank:'b',classId:'c1',groupId:''})); await yes(getDoc(doc(db('ali'),E+'/key/k')));
+});
+test('The teacher ends one exam with a reason: closed for the student, who cannot undo it; only the teacher can',async()=>{
+  await exam({lk:0,status:'running',startAt:Timestamp.now()}); const me=doc(db('ali'),A),t=doc(db('tch'),A),end={done:true,forced:'teacher',endWhy:['phone'],endNote:'',endBy:mail('tch'),doneAt:now()};
+  await yes(updateDoc(me,{ids:['q1'],started:now()})); await no(updateDoc(me,{...end})); await no(updateDoc(me,{endWhy:['tech']})); await no(updateDoc(doc(db('tch2'),A),end));
+  await yes(updateDoc(t,end)); await no(updateDoc(me,{ans:{q1:'a'}})); await no(updateDoc(me,{done:false})); await no(getDoc(doc(db('ali'),E+'/key/k'))); await yes(getDoc(me));
+  await yes(updateDoc(t,{done:false,forced:deleteField(),back:now()})); await yes(updateDoc(me,{ans:{q1:'a'}})); await yes(getDoc(doc(db('ali'),E+'/key/k'))); await no(updateDoc(me,{back:now()}));
 });
 test('Device log: only ever added to, by its own student',async()=>{
   await exam({lk:0,status:'running',startAt:Timestamp.now()}); const r=doc(db('ali'),A);

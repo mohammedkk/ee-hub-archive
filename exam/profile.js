@@ -68,7 +68,7 @@
 .lg-it:hover{background:rgba(127,127,127,.12)}.lg-it .t{flex:1;min-width:0}.lg-it .x{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px}.lg-d{font-size:.8em;font-weight:700;border-radius:999px;padding:1px 8px;color:#fff;white-space:nowrap}.lg-d.in{background:#1f7a5a}.lg-d.out{background:#1f57c8}`;
   document.head.appendChild(style);
 
-  let APPROVED = false, TOT = 0, CHATS = [], ME = null, MYP = null, unsubChats = null, unsubMsgs = null, seenT = null, openId = "";
+  let TOT = 0, CHATS = [], ME = null, MYP = null, unsubChats = null, unsubMsgs = null, seenT = null, openId = "";
 
   // ---------- my role, worked out from the lists the rules check ----------
   async function myRole(u) {
@@ -177,24 +177,24 @@
     // academic details: kept from before, else taken from the approval record (student) or the teacher record
     let src = null; if (role === "stu" || role === "tch") { const r = await db.collection(role === "tch" ? "teachers" : "approved").doc(low(u.email)).get().catch(() => null); src = r && r.exists ? r.data() : null; }
     const MAP = {univ: ["univ", "inst", "institution"], college: ["college"], dept: ["dept"], spec: ["spec"], stage: ["stage"], section: ["section"], shift: ["shift"], title: ["title"]};
-    Object.keys(MAP).forEach(k => { const v = (old && old[k]) || (src && MAP[k].map(x => src[x]).find(Boolean)) || ""; if (v) p[k] = String(v).slice(0, 100); });
+    const LK = (old && old.lock) || []; Object.keys(MAP).forEach(k => { const v = (old && old[k]) || (!LK.includes(k) && src && MAP[k].map(x => src[x]).find(Boolean)) || ""; if (v) p[k] = String(v).slice(0, 100); });
     let score = null;
     try { const sd = su && await firebase.firestore().collection("users").doc(su.uid).get(); const sc = window.MHKLab ? await window.MHKLab.score(su.uid, su.email).catch(() => null) : null, m = sc ? sc.points : (sd && sd.data() || {}).usageMin || 0, SN = window.SiteNav;
       p.hrs = Math.floor(m / 60); p.lv = SN && (role === "stu" || role === "tch") ? SN.level(role, m).n : 0; p._min = m; score = sc; } catch (e) {}
     const min = p._min || 0; delete p._min;
     if (old && okPhoto(old.photo)) p.photo = old.photo;
     const g = gUrl(su) || gUrl(u);
-    if (!p.photo && g) p.photo = await fromUrl(g).catch(() => "");   // saved, so others see it too
+    if (!p.photo && g && !LK.includes("photo")) p.photo = await fromUrl(g).catch(() => "");   // saved, so others see it too
     if (!p.photo) delete p.photo;
     // Preserve all legacy fields and never write the number to the public directory.
     let ownNumber = (old && old.sno) || (src && src.sno) || "";
     try { ownNumber = (await moveNumber(u.uid, ownNumber)).number; }
     catch (_) { /* older rules, conflict, or offline: leave original record intact */ }
     keepProf(u.uid, p); syncName(u, p.name);
-    const safeWrite = {...p};
+    const safeWrite = {...p}; LK.forEach(k => delete safeWrite[k]);
     if (old && old.photo && !okPhoto(old.photo) && !p.photo) safeWrite.photo = FV.delete();
     ref.set(safeWrite,{merge:true}).catch(e => console.warn("profile", e.code || e));
-    return Object.assign({}, p, {sno:ownNumber,lastSeen: new Date(), min, score}, old && old.crd ? {crd: old.crd} : {}, !p.photo && g ? {gphoto: g} : {});
+    return Object.assign({}, p, {sno:ownNumber,lastSeen: new Date(), min, score}, old && old.crd ? {crd: old.crd} : {}, LK.length ? {lock: LK} : {}, !p.photo && g ? {gphoto: g} : {});
   }
 
   // ---------- academic details, completeness, strength and visits ----------
@@ -220,7 +220,7 @@
     const parts = [["📱", "الوقت في التطبيق", "Time in the app", S.app || 0, "#0284c7", "يُحتسب وأنت تتصفح الملازم والمحاكيات وصفحات البوابة.", "Counts while you use the manuals, simulators and pages."],
       ["🧪", "الوقت في المختبرات", "Time in the labs", S.lab || 0, "#7c3aed", "يُحتسب في صفحات المختبرات والمحاكيات، إضافةً إلى وقت التطبيق.", "Counts on lab and simulator pages, on top of the app time."],
       ["📚", "وقت القراءة في المكتبة", "Reading time in the library", S.read || 0, "#16a34a", "يُحتسب لكل كتاب ومصدر تفتحه في قارئ المكتبة، ويظهر في «مكتبتي».", "Counts for each book you open in the library reader; shown under “My library”."],
-      ["✅", "التجارب المنجزة", "Experiments done", (S.done || 0) * 30, "#c2410c", "كل تجربة تؤشّر عليها «أنجزت» تضيف نصف ساعة.", "Each experiment you tick “Done” adds half an hour."],
+      ["✅", "التجارب المنجزة", "Experiments done", (S.done || 0) * 30, "#c2410c", "كل تجربة تؤشّر عليها «أنجزت» تضيف نصف ساعة، وتُحتسب تجربة واحدة لكل 10 دقائق من وقتك في المختبرات." + ((S.ticks || 0) > (S.done || 0) ? ` أشّرت ${S.ticks} واحتُسب منها ${S.done || 0}؛ تُحتسب البقية كلما زاد وقتك في المختبرات.` : ""), "Each experiment you tick “Done” adds half an hour; one counts for every 10 minutes of your time in the labs." + ((S.ticks || 0) > (S.done || 0) ? ` You ticked ${S.ticks} and ${S.done || 0} count so far; the rest count as your lab time grows.` : "")],
       ["💬", "المشاركة ومساعدة الزملاء", "Taking part and helping classmates", S.talk || 0, "#db2777", "في أسئلة التجارب بصفحات المختبرات: كل سؤال أو إجابة تضيف 5 دقائق (حتى 6 يومياً)، وكل إجابة عُدّت مفيدة تضيف نصف ساعة (حتى 3 يومياً).", "On the lab pages: each question or answer adds 5 minutes (up to 6 a day), each answer found helpful adds half an hour (up to 3 a day)."],
       ...(p.role === "stu" ? [["⭐", "نقاط التقييم من الأساتذة", "Evaluation points from teachers", (S.plus || 0) * 60 + (S.boost || 0), "#c58a00", "كل نقطة يمنحها لك أستاذك تضيف ساعة، ومعها ما أضافته الترقية إن وُجدت.", "Each point from a teacher adds an hour, plus what a promotion added, if any."]] : [])];
     const tot = Math.max(1, parts.reduce((a, x) => a + x[3], 0));
@@ -249,7 +249,7 @@
         <div style="font-size:.78em;margin-top:3px;text-align:center;line-height:1.35;${i === cur.n - 1 ? "font-weight:700;color:" + x[3] : "opacity:.7"}">${x[0]} ${bi(x[1], x[2])}</div></div>`).join("")}</div>`
         + (mine ? `<p style="margin:12px 0 0">${nx ? `⬆️ ${bi(`للانتقال إلى المستوى ${cur.n + 1} «${nx[1]}» تحتاج`, `To reach level ${cur.n + 1}, “${nx[2]}”, you need`)} <b>${SN.usageText(Math.max(1, left))}</b> ${bi("إضافية.", "more.")}` : `🏆 ${bi("وصلت أعلى مستوى. أحسنت!", "You reached the top level.")}`}</p>
           <div class="pf-meta" style="margin-top:6px"><span>⏱️ ${bi("رصيدك الآن:", "Your total now:")} <b>${SN.usageText(min)}</b></span>${S.app != null ? `<span>📱 ${bi("التطبيق:", "App:")} <b>${SN.usageText(S.app)}</b></span><span>🧪 ${bi("المختبرات:", "Labs:")} <b>${SN.usageText(S.lab)}</b></span><span>📚 ${bi("المكتبة:", "Library:")} <b>${SN.usageText(S.read || 0)}</b></span><span>✅ ${bi("التجارب المنجزة:", "Experiments done:")} <b>${S.done || 0}</b></span>${S.talk ? `<span>💬 ${bi("المشاركة ومساعدة الزملاء:", "Helping classmates:")} <b>${SN.usageText(S.talk)}</b></span>` : ""}${S.plus ? `<span>⭐ ${bi("نقاط التقييم:", "Points:")} <b>${S.plus}</b></span>` : ""}${S.boost ? `<span>⬆️ ${bi("ترقية:", "Promotion:")} <b>${SN.usageText(S.boost)}</b></span>` : ""}` : ""}</div>
-          ${nx ? `<small style="opacity:.8;display:block;margin-top:4px">${bi("يُحسب الرصيد من وقتك في التطبيق، ووقتك في المختبرات، ووقت القراءة في المكتبة، ومن كل تجربة تنجزها (نصف ساعة)، ومن أسئلتك وإجاباتك لزملائك" + (p.role === "stu" ? "، ومن كل نقطة تقييم يمنحها لك أستاذك (ساعة)." : "."), "The total counts your time in the app, in the labs, reading in the library, and each experiment you finish (half an hour each).")}</small>${reqs(p, S, min, cur, nx)}` : ""}`
+          ${nx ? `<small style="opacity:.8;display:block;margin-top:4px">${bi("يُحسب الرصيد من وقتك في التطبيق، ووقتك في المختبرات، ووقت القراءة في المكتبة، ومن كل تجربة تنجزها (نصف ساعة، بشرط 10 دقائق عمل في المختبرات لكل تجربة)، ومن أسئلتك وإجاباتك لزملائك" + (p.role === "stu" ? "، ومن كل نقطة تقييم يمنحها لك أستاذك (ساعة)." : "."), "The total counts your time in the app, in the labs, reading in the library, and each experiment you finish (half an hour each, one for every 10 minutes in the labs).")}</small>${reqs(p, S, min, cur, nx)}` : ""}`
           : `<div class="pf-meta" style="margin-top:8px"><span>⏱️ ${bi("ساعات الاستخدام:", "Hours in the app:")} <b>${p.hrs || 0}</b></span></div>`);
     }
     const mb = !mine ? "" : `<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25)"><div style="display:flex;justify-content:space-between;gap:8px"><b>📋 ${bi("اكتمال الملف", "Profile completeness")}</b><b>${pct}%</b></div>
@@ -347,9 +347,7 @@
   }
 
   // the study details are chosen from a search list with «غير ذلك» at its end (assets/combo.js)
-  const LOCKED = ["stage", "section", "shift"];
-  const pickField = (k, a, e, v, lock) => lock ? `<label>${bi(a, e)}<input type="text" data-lk="${k}" value="${esc(v)}" readonly disabled title="${tx("تُحدَّث من القائمة الرسمية للقسم أو يغيّرها أستاذك", "Set from the department's official list or by your teacher")}"></label>`
-    : `<label>${bi(a, e)}<input type="text" data-ac="${k}"${(window.PROFILE_LISTS || {})[k] ? ` data-combo="${k}"` : ""} maxlength="100" value="${esc(v)}"></label>`;
+  const pickField = (k, a, e, v) => `<label>${bi(a, e)}<input type="text" data-ac="${k}"${(window.PROFILE_LISTS || {})[k] ? ` data-combo="${k}"` : ""} maxlength="100" value="${esc(v)}"></label>`;
   // after the ID photo fills a field: its official form, or kept as it was read
   function syncPick(k, v) { const i = document.querySelector(`#pf-dlg input[data-ac="${k}"]`); if (!i) return; i.value = window.MHKCombo ? MHKCombo.official(k, v) : v; i.dataset.free = "1"; }
 
@@ -360,7 +358,7 @@
     // my own card carries my name and photo: the account card above keeps only email, badges and sign-out
     if (mine) { const h = document.querySelector(".ahead"); if (h) h.classList.add("ahead-slim"); if ($("a-edit")) $("a-edit").hidden = true; document.body.classList.toggle("pf-tch", p.role === "tch"); }
     el.innerHTML = `<div class="card"><div class="pf-head">${avatar(p, 92)}<div style="flex:1;min-width:200px">
-      <h2 style="margin:0">${lvName(p)} ${badge(p.crd ? "crd" : p.role, p.email)}${p.crd ? ` <small>${bi("المستوى", "Level")} ${+p.crd}</small>` : ""}</h2>
+      <h2 style="margin:0">${lvName(p)} ${badge(p.crd ? "crd" : p.role, p.email)}</h2>
       <div class="pf-h">@${esc(p.handle || "—")}</div>
       <div class="pf-meta"><span>🗓️ ${bi("سجّل في التطبيق:", "Joined:")} <b>${fmtDay(p.joined)}</b></span><span>🟢 ${bi("آخر ظهور:", "Last seen:")} <b>${ago(p.lastSeen)}</b></span><span id="pf-visits"></span></div>
       ${acad(p) ? `<div class="pf-meta" style="margin-top:4px">🎓 ${esc(acad(p))}</div>` : ""}${mine && p.role === "tch" ? `<div class="pf-meta" style="margin-top:4px" id="pf-subj">${window.MHKSubj ? `${bi("المادة:", "Subject:")} <b>${esc(window.MHKSubj)}</b>` : ""}</div>` : ""}</div>
@@ -404,8 +402,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:6px">
         ${[["univ", p.role === "tch" ? "الجامعة أو المؤسسة" : "الجامعة", "University"], ["college", "الكلية", "College"], ["dept", "القسم", "Department"], ["spec", "التخصص", "Specialisation"]]
           .concat(p.role === "tch" ? [["title", "اللقب العلمي", "Academic title"]] : [["stage", "المرحلة", "Year"], ["section", "الشعبة", "Group"], ["shift", "الدراسة", "Study (morning / evening)"], ["sno", "الرقم الجامعي", "Student number"]])
-          .map(([k, a, e]) => pickField(k, a, e, p[k] || "", APPROVED && p.role !== "tch" && LOCKED.includes(k))).join("")}</div>
-      ${APPROVED && p.role !== "tch" ? `<p class="note" style="margin:4px 0 0">🔒 ${bi("المرحلة والشعبة والدراسة ثابتة بعد توثيقك: تُحدَّث من «القائمة الرسمية للقسم» في صفحة القسم، أو يغيّرها أستاذك.", "Year, group and study are fixed once you are verified: they follow the department's official list (department page) or your teacher changes them.")}</p>` : ""}
+          .map(([k, a, e]) => pickField(k, a, e, p[k] || "")).join("")}</div>
       <label style="margin-top:10px">${bi("النبذة (بايو)", "Bio")}<textarea id="pf-bio" rows="3" maxlength="300">${esc(p.bio || "")}</textarea></label>
       <div id="pf-phone"></div>
       <div class="row" style="margin-top:10px"><button class="btn" type="button" id="pf-save">${bi("حفظ", "Save")}</button><button class="btn ghost" type="button" id="pf-cancel">${bi("إلغاء", "Cancel")}</button></div>
@@ -413,6 +410,8 @@
     window.MHKCombo && MHKCombo.wire($("pf-dlg"));
     { const g = k => $("pf-dlg").querySelector(`[data-ac="${k}"]`), st = g("stage"), aft = (window.PROFILE_LISTS || {}).after; if (st && aft) { let was = aft(st.value); st.addEventListener("change", () => { const n = aft(st.value); if (n || was) ["section", "shift"].forEach(k => { g(k).value = n ? n[k] : ""; }); was = n; }); } }
     if (window.MHKPhone) window.MHKPhone.row($("pf-phone"));
+    // the fields the developer set are shown closed, with a request to change them (exam/owner-profile.js)
+    const LK = p.lock || [], shut = () => { if (LK.length && window.OWNPROF) OWNPROF.mine($("pf-dlg"), {db, u: ME, p}); }; if (LK.length) { if (window.OWNPROF) shut(); else loadJS("/exam/owner-profile.js").then(shut, () => {}); }
     const say = (h, ok) => { const m = $("pf-m"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
     $("pf-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await shrink(f); $("pf-av").innerHTML = avatar({photo, name: p.name}, 72); } catch (x) { say(bi("تعذّرت قراءة الصورة.", "Could not read the image.")); } };
     $("pf-nophoto").onclick = () => { photo = ""; $("pf-av").innerHTML = avatar({name: p.name}, 72); };
@@ -438,7 +437,7 @@
       e.target.value = ""; };
     $("pf-cancel").onclick = () => { $("pf-dlg").innerHTML = ""; };
     $("pf-save").onclick = async () => {
-      const name = $("pf-name").value.trim().slice(0, 80), h = low($("pf-handle").value), bio = $("pf-bio").value.trim().slice(0, 300);
+      const held = k => LK.includes(k), name = held("name") ? p.name : $("pf-name").value.trim().slice(0, 80), h = held("handle") ? low(p.handle) : low($("pf-handle").value), bio = held("bio") ? p.bio || "" : $("pf-bio").value.trim().slice(0, 300); if (held("photo")) photo = p.photo || "";
       if (!name) return say(bi("اكتب اسمك.", "Type your name."));
       if (h !== low(p.handle) && !HANDLE.test(h)) return say(bi("اسم المستخدم من 3 إلى 20: أحرف إنجليزية صغيرة وأرقام و _ و . فقط.", "Username: 3–20 of a–z, 0–9, _ and ."));
       const sb = $("pf-save"), sl = sb.innerHTML; sb.disabled = true; sb.innerHTML = `⏳ ${bi("جارٍ الحفظ…", "Saving…")}`;
@@ -449,8 +448,8 @@
           if (p.handle) db.collection("handles").doc(p.handle).delete().catch(() => {});
         }
         const upd = {name, handle: h, bio, lastSeen: FV.serverTimestamp()}, ac = {};
-        document.querySelectorAll("#pf-dlg [data-ac]").forEach(i => { const v = i.value.trim().slice(0, 100); ac[i.dataset.ac] = v; upd[i.dataset.ac] = v || FV.delete(); });
-        upd.photo = photo ? photo : FV.delete();
+        document.querySelectorAll("#pf-dlg [data-ac]").forEach(i => { if (held(i.dataset.ac)) return; const v = i.value.trim().slice(0, 100); ac[i.dataset.ac] = v; upd[i.dataset.ac] = v || FV.delete(); });
+        upd.photo = photo ? photo : FV.delete(); LK.forEach(k => delete upd[k]);
         const ref = db.collection("profiles").doc(ME.uid); let numNote = "";
         // The student number lives in a private record. It is saved on its own: a problem with it never stops the other details.
         if (Object.prototype.hasOwnProperty.call(ac, "sno")) { delete upd.sno;
@@ -461,7 +460,7 @@
           } catch (x) { console.warn("number", x.code || x); ac.sno = p.sno || ""; numNote = " " + bi("لكن تعذّر حفظ الرقم الجامعي، أعد كتابته لاحقاً.", "The student number could not be saved; enter it again later."); } }
         await inTime(ref.update(upd)).catch(async x => { if (!/permission-denied|not-found/.test(x.code || "")) throw x;
           // an old record with a leftover field or an outdated role is refused as a whole: put those right and save once more
-          const OK = ["email", "name", "handle", "bio", "photo", "role", "joined", "lastSeen", "univ", "college", "dept", "spec", "stage", "section", "shift", "sno", "title", "lv", "hrs", "crd"];
+          const OK = ["email", "name", "handle", "bio", "photo", "role", "joined", "lastSeen", "univ", "college", "dept", "spec", "stage", "section", "shift", "sno", "title", "lv", "hrs", "crd", "lg", "lock"];
           const d = await inTime(ref.get({source: "server"})), o = d.exists ? d.data() : {}, fix = {email: low(ME.email), role: await myRole(ME) || o.role || p.role};
           Object.keys(o).forEach(k => { if (!OK.includes(k)) fix[k] = FV.delete(); });
           if ("lv" in o && !(Number.isInteger(o.lv) && o.lv >= 0 && o.lv <= 5)) fix.lv = FV.delete();
@@ -472,7 +471,7 @@
         Object.assign(MYP, {name, handle: h, bio, photo}, ac); Object.keys(ac).forEach(k => { if (!ac[k]) delete MYP[k]; });
         if (!photo) delete MYP.photo;
         try { localStorage.removeItem("mhk-cfc:" + ME.uid); } catch (e) {}   // the bell compares new sections with these details
-        keepProf(ME.uid, MYP); drawCard(prof, MYP, true);
+        keepProf(ME.uid, MYP); drawCard(prof, MYP, true); if (window.DEPTNOTES) DEPTNOTES.own($("dep-notes"), {db, p: MYP, miss: missing(MYP)});
         const o = $("pf-dlg"); if (o) o.innerHTML = `<p class="msg ${numNote ? "err" : "ok"}" id="pf-saved">✅ ${bi("حُفظت معلومات ملفك.", "Your profile was saved.")}${numNote}</p>`;
       } catch (e) { sb.disabled = false; sb.innerHTML = sl; say(e.message === "taken" ? bi("اسم المستخدم هذا مأخوذ. جرّب غيره.", "That username is taken.") : why(e)); }
     };
@@ -818,20 +817,32 @@
     drawCard(prof, p, false);
     ["me-body", "me-sub", "me-qrjoin", "me-level", "team-root"].forEach(id => { const e = $(id); if (e) e.hidden = true; });
     document.querySelectorAll(".own-only,#a-phone").forEach(e => e.hidden = true);
-    team.innerHTML = "";
+    team.innerHTML = ""; staffPanel(p, id);
     prof.insertAdjacentHTML("beforeend", `<p><a class="btn ghost" href="/account.html">← ${bi("صفحتي", "My page")}</a></p>`);
+  }
+
+  // the department's coordinator (or the developer) edits a student's account on the student's own page (exam/crd-student.js)
+  const loadJS = s => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); });
+  async function staffPanel(p) {
+    // the developer: every person's details, whatever their role
+    if (X.isAdmin(ME) && !window.MHKV && p.role !== "own") { const z = document.createElement("div"); z.id = "pf-own"; prof.append(z);
+      try { if (!window.OWNPROF) await loadJS("/exam/owner-profile.js"); await OWNPROF.panel(z, {db, u: ME, p, done: () => { const c = prof.querySelector(":scope>.card,:scope>div>.card"), t = document.createElement("div"); if (c) c.remove(); prof.prepend(t); drawCard(t, p, false); }}); } catch (e) { console.warn("own", e.code || e); } }
+    const own = X.isAdmin(ME); if (window.MHKV || !/^(stu|sub)$/.test(p.role || "") || !(own || (MYP && +MYP.crd))) return;
+    const box = document.createElement("div"); box.id = "pf-staff"; prof.append(box);
+    const get = s => new Promise((ok, no) => { const e = document.createElement("script"); e.src = s; e.onload = ok; e.onerror = no; document.head.append(e); });
+    if (window.DEPTNOTES) DEPTNOTES.staff($("dep-notes"), {db, p, miss: missing(p)});
+    try { if (!window.CRD) await get("/exam/crd-core.js"); if (!window.CRDSTU) await get("/exam/crd-student.js");
+      await CRDSTU.panel(box, {db, u: ME, p, owner: own, done: () => { const c = prof.querySelector(":scope>.card,:scope>div>.card"), t = document.createElement("div"); if (c) c.remove(); prof.prepend(t); drawCard(t, p, false); }}); } catch (e) { console.warn("staff", e.code || e); }
   }
 
   async function start() {
     MYP = await ensureMine(ME);
-    // an approved student's year, group and study are fixed (firestore.exam.rules): the edit form shows them read-only
-    db.collection("approved").doc(low(ME.email || "")).get().then(d => { APPROVED = d.exists; }).catch(() => {});
     try { const su = await X.siteUser; const x = su && (window.MHKPhoneRec ? await window.MHKPhoneRec(su) : (await firebase.firestore().collection("phones").doc(su.uid).get()).data()); PHONE_OK = !!(su && (su.phoneNumber || (x && x.status === "ok"))); } catch (e) { PHONE_OK = null; }
     const h = qp.get("u"), id = /^[A-Za-z0-9]{10,128}$/.test(qp.get("id") || "") ? qp.get("id") : "";
     drawChatShell(); listenChats();
     if (id && id !== ME.uid) return showOther("", id);
     if (h && low(h) !== MYP.handle) return showOther(h);
-    drawCard(prof, MYP, true); drawTeam();
+    drawCard(prof, MYP, true); drawTeam(); if (window.DEPTNOTES) DEPTNOTES.own($("dep-notes"), {db, p: MYP, miss: missing(MYP)});
     if (location.hash === "#scan") { history.replaceState(null, "", location.pathname + location.search); scanAny(); }
     if (location.hash === "#edit") { history.replaceState(null, "", location.pathname + location.search); openEdit(); }   // from the header, the account card or the reminder (assets/bell.js)
     const w = qp.get("chat"); if (w) { const d = await db.collection("handles").doc(low(w)).get().catch(() => null); if (d && d.exists) showChat(d.data().uid); else openLog("conv"); }

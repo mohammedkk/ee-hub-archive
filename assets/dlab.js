@@ -550,9 +550,11 @@ document.addEventListener('DOMContentLoaded', () => {
       // the old chip's supply cords would land on the new chip's inputs: they come off with the chip
       if (was) { const old = [`${tb.dataset.tb}.${was.vcc}`, `${tb.dataset.tb}.${was.gnd}`]; cords = cords.filter(c => !c.some(x => old.includes(x))); } snd('chip'); delete FFST[tb.dataset.tb]; J = jacksFor(S); cords = cords.filter(([a, b]) => jackXY(a) && jackXY(b)); save(); draw(); return; }
     const cd = t.closest('.dcord'); if (cd) { selCord = +cd.dataset.k; pick = null; $('ddel').hidden = false; return; }
-    const j = t.closest('.dj'); if (!j) { pick = null; selCord = -1; $('ddel').hidden = true; return; }
-    if (S.power) return warn();
-    const id = j.dataset.j; if (!pick) { pick = id; snd('pick'); return; }
+    // a finger is wider than a jack on a phone: a touch that misses snaps to the nearest jack within ~22 screen px
+    let j = t.closest('.dj'), id = j && j.dataset.j;
+    if (!j && e.pointerType !== 'mouse') { const sv = $('dpanel'), m = sv.getScreenCTM && sv.getScreenCTM(); if (m) { const P = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), lim = 22 / (m.a || 1); let bd = lim; J.forEach(q => { const dd = Math.hypot(q.x - P.x, q.y - P.y); if (dd < bd) { bd = dd; id = q.id; } }); } }
+    if (!id) { pick = null; selCord = -1; $('ddel').hidden = true; return; }
+    if (S.power) return warn(); if (!pick) { pick = id; snd('pick'); return; }
     if (pick !== id) { const f0 = nets(J, cords), b0 = E.w.filter(([a, c]) => f0(a) === f0(c)).length; cords.push([pick, id]); save();
       const f1 = nets(J, cords), b1 = E.w.filter(([a, c]) => f1(a) === f1(c)).length; snd(XM ? 'plug' : b1 === E.w.length && b1 > b0 ? 'done' : b1 > b0 ? 'ok' : 'plug'); } pick = null;
   });
@@ -570,7 +572,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('dzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   $('dzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
-  if (XM) xmStart(d);
+  // the exam page (exam/sim.js) takes a step back and removes one cord through this
+  if (XM) { xmStart(d); XM.api.edit = {get cords() { return cords; }, get sel() { return selCord; }, get pick() { return pick; }, sig: () => JSON.stringify(S.tb), off: () => (S.power ? (warn(), 0) : 1), snd, set: c => { cords = c; selCord = -1; pick = null; draw(); save(); }}; XM.track(); }
   renderAll(); requestAnimationFrame(tick);
 });
 
@@ -628,5 +631,9 @@ if (window.XLABR) window.XLABR.use({
   tasks: () => [...document.querySelectorAll('#dchk li')].map(li => ({ok: li.classList.contains('ok'), t: li.textContent.replace(/^\s*\S+\s*/, '')})),
   parts: () => [$('dpanel')]
 });
+// live sessions (assets/live.js): the host's experiment, cords and switches, applied on a follower's page
+if (!XM) window.LIVESYNC = {get: () => ({e: E.id, c: cords, s: S}), set: st => { if (!st) return;
+  if (st.e && E.id !== st.e) { E = EXPS.find(x => x.id === st.e) || E; $('dexp').value = E.id; }
+  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c; renderAll(); }};
 if (!XM) window.DLAB = {logicOf, SND,EXPS, BLOCKS, evaluate, jacksFor, nets, get S() { return S; }, get R() { return R; }, get cords() { return cords; }, set cords(v) { cords = v; save(); }};
 })();

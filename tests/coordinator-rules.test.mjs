@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,orderBy,limit} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,orderBy,limit} from 'firebase/firestore';
 let env; const mail=u=>u+'@example.test',own='mhmdhmazahkut@gmail.com';
 const as=e=>env.authenticatedContext(e.split('@')[0],{email:e,email_verified:true,firebase:{sign_in_provider:'password'}}).firestore(),db=u=>as(mail(u));
 const U={univ:'جامعة واسط',college:'كلية الهندسة',dept:'قسم الهندسة الكهربائية'},D='depts/w~ee',ROLL={stage:'الأولى',section:'أ',shift:'صباحي',ay:'2026-2027'},RA=D+'/rolls/الأولى_أ_صباحي',RB=D+'/rolls/الأولى_ب_صباحي',RE=D+'/rolls/الأولى_أ_مسائي';
@@ -22,36 +22,35 @@ beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisab
 
 test('nobody appoints or promotes themself; a coordinator only asks for the next level',async()=>{
   await no(setDoc(doc(db('tch'),'coordinators',mail('tch')),{...U,did:'w~ee',level:4}));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{level:4}));
-  await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:4,askAt:now()}));await yes(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:2,askAt:now()}));await no(getDoc(doc(db('tch'),'coordinators',mail('c1'))));
+  await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:4,askAt:now()}));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{ask:2,askAt:now()}));await no(getDoc(doc(db('tch'),'coordinators',mail('c1'))));
   await yes(updateDoc(doc(as(own),'coordinators',mail('c1')),{level:2}));await no(updateDoc(doc(db('ali'),'profiles/ali'),{crd:4}));await yes(updateDoc(doc(as(own),'profiles/ali'),{crd:1}));await yes(updateDoc(doc(db('ali'),'profiles/ali'),{bio:'x'}))});
 test('lists: the coordinator of the department only',async()=>{
   for(const u of ['ali','tch','far'])await no(getDoc(doc(db(u),RA)));await yes(getDocs(collection(db('c1'),D,'rolls')));
   await yes(put('c1',RA,st('c1',{...ROLL,st:{a:s('ali'),b:s('b'),c:s('c')},mv:''})));await no(put('far',RA,st('far',{...ROLL,st:{},mv:''})));
-  await no(setDoc(doc(db('c1'),RA),st('c1',{...ROLL,st:{a:s('ali'),b:s('b')},mv:''})));await no(put('c1',RA,st('c1',{...ROLL,st:{a:s('ali')},mv:''})));await yes(put('c4',RA,st('c4',{...ROLL,st:{a:s('ali')},mv:''})))});
+  await no(setDoc(doc(db('c1'),RA),st('c1',{...ROLL,st:{a:s('ali'),b:s('b')},mv:''})));await yes(put('c1',RA,st('c1',{...ROLL,st:{a:s('ali')},mv:''})));await yes(put('c4',RA,st('c4',{...ROLL,st:{a:s('ali')},mv:''})))});
 const move=(u,to,R,kind,keep={b:s('b')},got={a:s('ali')})=>{const d=db(u),b=writeBatch(d),m='m'+Math.random().toString(36).slice(2);const L=lg(b,d,u);b.set(doc(d,D,'moves',m),st(u,{sid:'a',n:'ali',from:'الأولى_أ_صباحي',to,kind,why:''}));b.set(doc(d,RA),st(u,{...ROLL,st:keep,mv:m,lg:L}));if(R)b.set(doc(d,D,'rolls',to),st(u,{...ROLL,...R,st:got,mv:'',lg:L}));return b.commit()};
-test('transfers: between sections from level 2, morning to evening from level 3, and the name must arrive',async()=>{
-  await no(move('c1','الأولى_ب_صباحي',{section:'ب'},'sec'));await no(move('c2','الأولى_أ_مسائي',{shift:'مسائي'},'shift'));await no(move('c2','الأولى_أ_مسائي',{shift:'مسائي'},'sec'));
-  await no(move('c2','الأولى_ب_صباحي',{section:'ب'},'sec',{},{a:s('ali')}));await no(move('c2','الأولى_ب_صباحي',{section:'ب'},'sec',{b:s('b')},{}));await yes(move('c2','الأولى_ب_صباحي',{section:'ب'},'sec'))});
-test('morning to evening at level 3',async()=>{await yes(move('c3','الأولى_أ_مسائي',{shift:'مسائي'},'shift'))});
+test('transfers: any coordinator of the department, and nobody else',async()=>{
+  for(const u of ['far','tch','ali'])await no(move(u,'الأولى_ب_صباحي',{section:'ب'},'sec'));await yes(move('c1','الأولى_ب_صباحي',{section:'ب'},'sec'))});
+test('morning to evening too',async()=>{await yes(move('c1','الأولى_أ_مسائي',{shift:'مسائي'},'shift'))});
 test('timetables: published ones for verified people, drafts for the coordinator',async()=>{
   await yes(getDocs(query(collection(db('ali'),D,'tt'),where('pub','==',true))));await yes(getDocs(query(collection(db('tch'),D,'tt'),where('pub','==',true))));await no(getDoc(doc(db('ali'),D,'tt','draft')));await no(getDocs(collection(db('ali'),D,'tt')));await yes(getDocs(collection(db('c1'),D,'tt')));
   await yes(put('c1',D+'/tt/n',st('c1',{...ROLL,cells:[],pub:true})));await no(put('tch',D+'/tt/n',st('tch',{...ROLL,cells:[],pub:true})));
-  const x={title:'t',type:'m1',ay:'y',rows:[],pub:true};await no(put('c1',D+'/exams/x',st('c1',x)));await yes(put('c2',D+'/exams/x',st('c2',x)))});
+  const x={title:'t',type:'m1',ay:'y',rows:[],pub:true};await yes(put('c1',D+'/exams/x',st('c1',x)));await yes(put('c2',D+'/exams/x',st('c2',x)))});
 test('a person sees only their own record; seats need level 2 and results level 4',async()=>{
   const P=u=>doc(db(u),D,'people',mail('ali'));await yes(getDoc(P('ali')));await no(getDoc(P('sara')));await no(getDoc(P('tch')));await no(getDoc(doc(db('ali'),D,'seats','x')));
-  const w=(u,o)=>setDoc(P(u),st(u,o),{merge:true});await yes(w('c1',{msg:[{t:'x'}]}));await no(w('c1',{seats:{x:{s:1}}}));await yes(w('c2',{seats:{x:{s:1}}}));await no(w('c3',{res:{y:{r:'z'}}}));await yes(w('c4',{res:{y:{r:'z'}}}));await no(w('ali',{res:{y:{r:'z'}}}));await yes(w('c1',{msg:[]}));
-  await no(getDocs(collection(db('c2'),D,'results')));await yes(getDocs(collection(db('c3'),D,'results')))});
+  const w=(u,o)=>setDoc(P(u),st(u,o),{merge:true});await yes(w('c1',{msg:[{t:'x'}]}));await yes(w('c1',{seats:{x:{s:1}}}));await yes(w('c2',{seats:{x:{s:1}}}));await yes(w('c3',{res:{y:{r:'z'}}}));await yes(w('c4',{res:{y:{r:'z'}}}));await no(w('ali',{res:{y:{r:'z'}}}));await yes(w('c1',{msg:[]}));
+  await no(getDocs(collection(db('tch'),D,'results')));await yes(getDocs(collection(db('c1'),D,'results')));await yes(getDocs(collection(db('c3'),D,'results')))});
 const C=(u,k,o={})=>({uid:u,em:mail(u),n:u,stage:'',section:'',shift:'',kind:k,text:'x',status:'new',at:now(),...o});
 test('requests: sent by the student as themself, granted within the level, reason hidden from teachers',async()=>{
   const c=(u,id)=>doc(db(u),D,'cases',id);await yes(setDoc(c('ali','1'),C('ali','sick',{from:h(0),to:h(48)})));await yes(setDoc(c('ali','2'),C('ali','sick',{from:h(0),to:h(240)})));await yes(setDoc(c('ali','3'),C('ali','hour',{from:h(0),to:h(3)})));
   await no(setDoc(c('ali','4'),C('sara','prob')));await no(setDoc(c('ali','5'),C('ali','prob',{status:'ok'})));await yes(getDocs(query(collection(db('ali'),D,'cases'),where('em','==',mail('ali')))));await no(getDocs(query(collection(db('sara'),D,'cases'),where('em','==',mail('ali')))));await no(getDoc(c('tch','1')));await yes(getDocs(query(collection(db('c1'),D,'cases'),orderBy('at','desc'),limit(150))));
-  const ok=(u,id)=>upd(u,D+'/cases/'+id,{status:'ok',reply:'',by:mail(u),doneAt:now()});await no(ok('c1','1'));await yes(ok('c1','3'));await no(ok('c2','2'));await yes(ok('c3','2'));await no(ok('ali','1'));
+  const ok=(u,id)=>upd(u,D+'/cases/'+id,{status:'ok',reply:'',by:mail(u),doneAt:now()});await no(ok('ali','1'));await yes(ok('c1','1'));await yes(ok('c1','3'));await yes(ok('c1','2'));
   const f=h(0),t=h(48),d=db('c2'),b=writeBatch(d);b.set(doc(d,D,'cases','9'),{...C('ali','sick',{from:f,to:t}),uid:'',status:'ok',reply:'',by:mail('c2'),doneAt:now(),lg:lg(b,d,'c2')});b.set(doc(d,D,'excused','9'),st('c2',{n:'ali',em:'',stage:'',section:'',shift:'',from:f,to:t}));await yes(b.commit());
-  await yes(getDocs(query(collection(db('tch'),D,'excused'),where('to','>=',h(-24)))));await no(getDocs(collection(db('ali'),D,'excused')));await no(setDoc(doc(db('c1'),D,'excused','1'),st('c1',{n:'ali',from:f,to:t})))});
+  await yes(getDocs(query(collection(db('tch'),D,'excused'),where('to','>=',h(-24)))));await no(getDocs(collection(db('ali'),D,'excused')));await no(setDoc(doc(db('far'),D,'excused','1'),st('far',{n:'ali',from:f,to:t})))});
 test('teachers: proposed at level 1, added at level 3 with no banks, in the same department',async()=>{
   const em=mail('nt'),T={name:'New T',title:'م.م',inst:U.univ,college:U.college,dept:U.dept,examSubj:''},add=(u,o={})=>{const d=db(u),b=writeBatch(d);b.set(doc(d,'teachers',em),{...T,banks:[],by:mail(u),via:'crd',at:now(),...o});b.set(doc(d,'teacherDir',em),T);return b.commit()};
   await yes(setDoc(doc(db('c1'),'crdProps',em),{...T,by:mail('c1'),byName:'c1',status:'pending',at:now()}));await yes(getDocs(query(collection(db('c1'),'crdProps'),where('by','==',mail('c1')))));
-  await no(add('c1'));await no(add('c2'));await no(add('c3',{banks:['fund-v1']}));await no(add('c3',{dept:'x'}));await no(add('tch'));await yes(add('c3'));await no(deleteDoc(doc(db('c4'),'teachers',em)));
+  await no(add('c3',{banks:['fund-v1']}));await no(add('c3',{dept:'x'}));await no(add('tch'));await yes(add('c1'));await no(deleteDoc(doc(db('c4'),'teachers',em)));
   await no(setDoc(doc(db('c4'),'teachers',mail('tch')),{...T,banks:[],by:mail('c4'),via:'crd',at:now()}));await no(setDoc(doc(db('c4'),'teachers',mail('ali')),{...T,banks:[],by:mail('c4'),via:'crd',at:now()}))});
 test('new students: requests of the department are listed and accepted by its coordinator',async()=>{
   const q=u=>getDocs(query(collection(db(u),'studentRequests'),where('status','==','pending'),where('univ','==',U.univ),where('dept','==',U.dept)));await yes(q('c1'));await no(q('far'));await no(q('tch'));
@@ -80,14 +79,14 @@ test('evening pay: the teacher sends, the coordinator approves, the head signs',
   await yes(K('c1',{st:'back',why:'x'}));await yes(F());await yes(K('c1',{st:'ok',rth:5000,rpr:2500}));await no(F());await no(H('c4',{st:'done'}));await no(H('tch',{st:'done'}));await no(H('hod',{st:'done',rth:1}));await yes(H('hod',{st:'done'}));await no(K('c4',{st:'back',why:'x'}));await no(F());await no(deleteDoc(id('c4')));await yes(H('hod',{st:'back',why:'x'}));await yes(F());
   const N=D+'/pay/'+Y+'_n-salim',p={ym:Y,ay:'y',te:'',n:'s',rows:[W],st:'sent'};await no(put('tch',N,st('tch',p)));await no(put('dp',N,st('dp',p)));await yes(put('c1',N,st('c1',p)));await no(put('c1',D+'/pay/'+Y+'_'+mail('c3'),st('c1',p)));await yes(deleteDoc(doc(db('c1'),N)))});
 test('the door: the hall\'s own invigilators, and no student',async()=>{await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'door','x'),{inv:[mail('tch')],sts:[]}));
-  const I=(u,o={})=>setDoc(doc(db(u),D,'door','x','in','a'),{sid:'a',x:'x',by:mail(u),byName:u,at:now(),...o});await yes(getDoc(doc(db('tch'),D,'door','x')));await yes(I('tch'));await yes(getDocs(collection(db('tch'),D,'door/x/in')));await no(I('tch',{by:mail('c1')}));await no(getDoc(doc(db('ali'),D,'door','x')));await no(I('ali'));await no(I('c1'));await yes(I('c2'));
+  const I=(u,o={})=>setDoc(doc(db(u),D,'door','x','in','a'),{sid:'a',x:'x',by:mail(u),byName:u,at:now(),...o});await yes(getDoc(doc(db('tch'),D,'door','x')));await yes(I('tch'));await yes(getDocs(collection(db('tch'),D,'door/x/in')));await no(I('tch',{by:mail('c1')}));await no(getDoc(doc(db('ali'),D,'door','x')));await no(I('ali'));await yes(I('c1'));await yes(I('c2'));
   await yes(getDocs(query(collection(db('tch'),D,'door'),where('inv','array-contains',mail('tch')))));await no(getDocs(collection(db('tch'),D,'door')))});
 test('final marks and absences: the class\'s own teacher; closed marks stay closed',async()=>{await post();await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'classes','k'),{ownerEmail:mail('tch')}));
   const cl={subject:'s',teacher:'t',te:mail('tch'),stage:'',section:'',shift:'',rows:{a:{n:'ali',m:70}},at:now()},M=(u,o={})=>setDoc(doc(db(u),D,'marks','k'),{...cl,ay:'y',st:'sent',te:mail(u),...o}),A=u=>setDoc(doc(db(u),D,'abs','k'),{...cl,n:3,te:mail(u)});
-  await yes(M('tch'));await yes(M('tch'));await no(M('c4'));await no(M('hod'));await no(getDoc(doc(db('ali'),D,'marks','k')));await no(getDoc(doc(db('c2'),D,'marks','k')));await yes(getDocs(collection(db('c3'),D,'marks')));await no(updateDoc(doc(db('c3'),D,'marks','k'),{rows:{}}));await yes(updateDoc(doc(db('c3'),D,'marks','k'),{st:'lock'}));await no(M('tch'));
+  await yes(M('tch'));await yes(M('tch'));await no(M('c4'));await no(M('hod'));await no(getDoc(doc(db('ali'),D,'marks','k')));await yes(getDoc(doc(db('c1'),D,'marks','k')));await yes(getDocs(collection(db('c3'),D,'marks')));await no(updateDoc(doc(db('c3'),D,'marks','k'),{rows:{}}));await yes(updateDoc(doc(db('c3'),D,'marks','k'),{st:'lock'}));await no(M('tch'));
   await yes(A('tch'));await no(A('c4'));await no(A('ali'));await yes(getDocs(collection(db('c1'),D,'abs')));await yes(getDocs(collection(db('hod'),D,'abs')));await no(getDoc(doc(db('ali'),D,'abs','k')))});
 test('objections: to one\'s own released result, in time, decided from level 3',async()=>{const set=n=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'people',mail('ali')),{name:'ali',res:{y:{r:'z',until:h(n)}}})),ask=(u,id,o={})=>setDoc(doc(db(u),D,'cases',id),C(u,'appeal',{ay:'y',c:'رياضيات',...o}));
-  await no(ask('sara','a0'));await set(-1);await no(ask('ali','a1'));await set(24);await yes(ask('ali','a1'));await no(ask('ali','a2',{ay:'other'}));const ok=u=>upd(u,D+'/cases/a1',{status:'ok',reply:'',by:mail(u),doneAt:now()});await no(ok('c2'));await yes(ok('c3'))});
+  await no(ask('sara','a0'));await set(-1);await no(ask('ali','a1'));await set(24);await yes(ask('ali','a1'));await no(ask('ali','a2',{ay:'other'}));const ok=u=>upd(u,D+'/cases/a1',{status:'ok',reply:'',by:mail(u),doneAt:now()});await yes(ok('c1'))});
 
 // the official list sent to the teachers, and the invitations it opens
 const SENT=D+'/sent/الأولى_أ_صباحي',sent=o=>({...ROLL,names:['ali','b'],ems:[mail('ali')],to:[mail('tch')],cls:['c1'],...o});
@@ -107,15 +106,106 @@ test('paper tests: the teacher\'s own sheet; a mark goes only to the account lin
   await yes(getDoc(pa('tch')));for(const u of ['c1','c4','hod','ali','tch2'])await no(getDoc(pa(u)));
   const M=(u,to='ali',id='p1',o={})=>setDoc(doc(db(u),'paperMarks',mail(to),'r',id),{n:'ali',title:'q1',subject:'lab',type:'quiz',date:'2026-12-27',mark:3,weight:5,from:u,te:mail(u),at:now(),...o});
   await yes(M('tch'));await no(M('tch','sara'));await no(M('tch','ali','p1',{mark:6}));await no(M('tch','ali','p1',{n:'b'}));await no(M('tch2'));await no(M('tch2','ali','p3'));await no(M('c1'));await no(M('ali'));
-  const R=u=>getDocs(collection(db(u),'paperMarks',mail('ali'),'r'));await yes(R('ali'));for(const u of ['sara','c1','c4','hod'])await no(R(u))});
+  const R=u=>getDocs(collection(db(u),'paperMarks',mail('ali'),'r'));await yes(R('ali'));for(const u of ['sara','c1','c4','hod'])await no(R(u));
+  // the note that says why a mark did not arrive: from the sheet's teacher, to one student, with no mark in it
+  const W=(u,id='p1',o={},to='sara')=>setDoc(doc(db(u),'paperWait',mail(to),'r',id),{n:'b',title:'q1',subject:'lab',type:'quiz',date:'2026-12-27',from:u,te:mail(u),why:['link','info'],at:now(),...o});
+  await yes(W('tch'));await no(W('tch','p1',{mark:3}));await no(W('tch','p1',{why:['3']}));await no(W('tch','p1',{why:[]}));await no(W('tch2'));await no(W('ali'));await no(W('c1'));
+  const Y=u=>getDocs(collection(db(u),'paperWait',mail('sara'),'r')),del=u=>deleteDoc(doc(db(u),'paperWait',mail('sara'),'r','p1'));await yes(Y('sara'));for(const u of ['ali','c1','tch2'])await no(Y(u));
+  await no(del('sara'));await no(del('tch2'));await yes(del('tch'));await yes(del('tch'))});
 test('the exam committee: receives the teachers\' coursework sheets, returns them, changes no mark',async()=>{await post();await lists();
   await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();for(const [u,did] of [['com','w~ee'],['com2','x~x']]){await setDoc(doc(d,'examCom',mail(u)),{did,name:u});await setDoc(doc(d,'teachers',mail(u)),{banks:[]})}});
   const X=(u,o={})=>({te:mail(u),teacher:u,rid:'الأولى_أ_صباحي',stage:'الأولى',section:'أ',shift:'صباحي',subject:'math',term:'c1',ay:'y',weight:40,rows:{a:{n:'ali',m:30}},st:'sent',by:mail(u),at:now(),...o}),sa=(u,id='s1')=>doc(db(u),D,'saai',id);
   await no(setDoc(doc(db('com'),'examCom',mail('tch')),{did:'w~ee'}));await yes(getDoc(doc(db('com'),'examCom',mail('com'))));await no(getDoc(doc(db('tch'),'examCom',mail('com'))));
   await yes(setDoc(sa('tch'),X('tch')));await yes(setDoc(sa('tch'),X('tch',{weight:50})));await no(setDoc(sa('tch2','s2'),X('tch2')));await no(setDoc(sa('ali','s2'),X('ali')));await no(setDoc(sa('tch','s2'),X('tch',{st:'ok'})));await no(setDoc(sa('tch','s2'),X('tch',{te:mail('tch2')})));
-  for(const u of ['com','c3','c4','tch'])await yes(getDoc(sa(u)));for(const u of ['com2','c1','c2','hod','dp','tch2','ali'])await no(getDoc(sa(u)));await yes(getDocs(collection(db('com'),D,'saai')));await yes(getDocs(query(collection(db('tch'),D,'saai'),where('te','==',mail('tch')))));await no(getDocs(collection(db('tch'),D,'saai')));
+  for(const u of ['com','c1','c3','c4','tch'])await yes(getDoc(sa(u)));for(const u of ['com2','hod','dp','tch2','ali'])await no(getDoc(sa(u)));await yes(getDocs(collection(db('com'),D,'saai')));await yes(getDocs(query(collection(db('tch'),D,'saai'),where('te','==',mail('tch')))));await no(getDocs(collection(db('tch'),D,'saai')));
   const R=(u,o)=>updateDoc(sa(u),{rec:mail(u),recN:u,recAt:now(),why:'',...o});await no(R('c4',{st:'ok'}));await no(R('com2',{st:'ok'}));await no(R('tch',{st:'ok'}));await no(R('com',{st:'ok',rows:{}}));await no(R('com',{st:'ok',weight:10}));
   await yes(R('com',{st:'back',why:'x'}));await yes(setDoc(sa('tch'),X('tch')));await yes(R('com',{st:'ok'}));await no(setDoc(sa('tch'),X('tch')));await no(deleteDoc(sa('tch')));await no(deleteDoc(sa('com')));
   const P=(u,o={})=>X(u,{te:'',teacher:'on paper',st:'ok',rec:mail(u),recN:u,recAt:now(),...o});await yes(setDoc(sa('com','p'),P('com')));await yes(setDoc(sa('com','p'),P('com',{weight:30})));await no(setDoc(sa('tch','q'),P('tch')));await no(setDoc(sa('com','q'),P('com',{te:mail('tch')})));await yes(deleteDoc(sa('com','p')));
   await yes(getDocs(collection(db('com'),D,'rolls')));await no(getDocs(collection(db('com2'),D,'rolls')));await no(put('com',RA,st('com',{...ROLL,st:{a:s('ali'),b:s('b')},mv:''})));await no(getDocs(collection(db('com'),D,'cases')))});
 test('the start of the semesters is kept in the department\'s record',async()=>{const o={...U,absMax:3,halls:[],days:[1],slots:{},terms:{c1:{'الأولى':['2026-11-15','']},c2:{}}};await yes(setDoc(doc(db('c1'),D),st('c1',o)));await no(setDoc(doc(db('tch'),D),st('tch',o)))});
+
+const acct=(u,o,{uid='ali',log=true}={})=>{const d=db(u),b=writeBatch(d);const l=log?lg(b,d,u,'acc'):'none';b.update(doc(d,'profiles',uid),{...o,lg:l});return b.commit()};
+test('a student account: the coordinator corrects the study details of their own department, with a line in the register',async()=>{
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore(),P=(u,o)=>setDoc(doc(d,'profiles',u),{email:mail(u),name:u,role:'stu',bio:'',handle:u,...o});
+    await P('ali',{univ:'جامعة واسط',dept:'الهندسة الكهربائيه'});await P('sara',{});await P('tch',{role:'tch',...U});await P('out',{univ:'جامعة بغداد',dept:U.dept});await P('nob',{role:'sub'});});
+  const ok={...U,name:'ali hasan',stage:'الأولى',section:'أ',shift:'صباحي'};
+  await yes(acct('c1',ok));await no(acct('c1',ok,{log:false}));await no(acct('far',ok));await no(acct('tch',ok));await no(acct('sara',ok));
+  for(const bad of [{role:'tch'},{email:'z@x.test'},{handle:'zz'},{bio:'x'},{photo:''},{sno:'1'},{crd:4}])await no(acct('c1',{...ok,...bad}));
+  await no(acct('c1',{...ok,dept:'قسم آخر'}));await no(acct('c1',ok,{uid:'tch'}));await no(acct('c1',ok,{uid:'out'}));await no(acct('c1',ok,{uid:'nob'}));
+  await env.withSecurityRulesDisabled(x=>setDoc(doc(x.firestore(),D,'people',mail('nob')),{name:'nob'}));await yes(acct('c1',ok,{uid:'nob'}));
+  await yes(updateDoc(doc(db('ali'),'profiles/ali'),{bio:'mine',stage:'الثانية'}));await no(updateDoc(doc(db('ali'),'profiles/ali'),{lg:'x'}));await yes(updateDoc(doc(as(own),'profiles/ali'),{name:'ali h'}))});
+test('a new student account: approved by the coordinator of that department, never over an existing one or a teacher',async()=>{
+  const mk=(u,e,o={},log=true)=>{const d=db(u),b=writeBatch(d),l=log?lg(b,d,u,'new'):'none';b.set(doc(d,'approved',e),{...U,name:'New One',stage:'الأولى',section:'أ',shift:'صباحي',ay:'2026-2027',by:mail(u),via:'new',at:now(),lg:l,...o});return b.commit()};
+  await yes(mk('c1',mail('fresh')));await no(mk('c1',mail('fresh')));await no(mk('c1',mail('ali')));await no(mk('c1',mail('tch')));await no(mk('c1',mail('c1')));await no(mk('c1',own));
+  await no(mk('c1',mail('f2'),{},false));await no(mk('c1',mail('f3'),{dept:'x'}));await no(mk('far',mail('f4')));await no(mk('tch',mail('f5')));await no(mk('ali',mail('f6')));await no(mk('c1','UP@x.test'));await no(mk('c1',mail('f7'),{stage:'x'}))});
+test('quick accounts: reserved by the coordinator for a name on the list, taken once by whoever holds the code, with their own email',async()=>{
+  const V={did:'w~ee',rid:'الأولى_أ_صباحي',sid:'b',name:'New One Two',...U,stage:'الأولى',section:'أ',shift:'صباحي',h:'new.one123',ay:'2026-2027',st:'new'},K=n=>('ABCD2345'+String(n).padStart(4,'0')).slice(0,12);
+  const mk=(u,ids,o={},log=true)=>{const d=db(u),b=writeBatch(d),l=log?lg(b,d,u,'new'):'none';ids.forEach(i=>b.set(doc(d,'claims',i),{...V,until:h(24*60),by:mail(u),at:now(),lg:l,...o}));return b.commit()};
+  await yes(mk('c1',Array.from({length:100},(_,i)=>K(i))));await no(mk('c1',[K(200)],{},false));await no(mk('far',[K(200)]));await no(mk('tch',[K(200)]));await no(mk('ali',[K(200)]));await no(mk('c1',['SHORT']));
+  for(const bad of [{did:'x~x'},{dept:'x'},{st:'used'},{until:h(24*90)},{em:mail('x')}])await no(mk('c1',[K(201)],bad));
+  await yes(getDocs(query(collection(db('c1'),'claims'),where('did','==','w~ee'))));for(const u of ['far','tch','ali','newbie'])await no(getDocs(query(collection(db(u),'claims'),where('did','==','w~ee'))));await no(getDocs(query(collection(db('newbie'),'claims'),limit(1))));
+  const take=(u,c,o={},claimed={},both=true)=>{const d=db(u),b=writeBatch(d);b.set(doc(d,'approved',mail(u)),{...Object.fromEntries(['name','univ','college','dept','stage','section','shift','ay'].map(k=>[k,V[k]])),by:mail('c1'),via:'claim',code:c,at:now(),...o});if(both)b.update(doc(d,'claims',c),{st:'used',em:mail(u),usedAt:now(),...claimed});return b.commit()};
+  await yes(getDoc(doc(db('newbie'),'claims',K(1))));await no(take('newbie',K(1),{name:'Someone Else'}));await no(take('newbie',K(1),{stage:'الرابعة'}));await no(take('newbie',K(1),{by:mail('newbie')}));await no(take('newbie',K(1),{},{em:mail('z')}));await no(take('newbie',K(1),{},{},false));await no(take('newbie',K(999)));
+  const raw=env.authenticatedContext('nov',{email:mail('nov'),email_verified:false,firebase:{sign_in_provider:'password'}}).firestore();await no(getDoc(doc(raw,'claims',K(1))));
+  await yes(take('newbie',K(1)));await no(take('late',K(1)));await no(take('newbie',K(2)));await no(updateDoc(doc(db('tch'),'claims',K(2)),{st:'used',em:mail('tch'),usedAt:now()}));await yes(updateDoc(doc(db('ali'),'claims',K(2)),{st:'used',em:mail('ali'),usedAt:now()}));
+  await no(updateDoc(doc(db('newbie'),'claims',K(1)),{st:'new'}));await no(updateDoc(doc(db('far'),'claims',K(1)),{st:'done'}));await yes(updateDoc(doc(db('c1'),'claims',K(1)),{st:'done'}));await no(deleteDoc(doc(db('c1'),'claims',K(1))));await no(deleteDoc(doc(db('ali'),'claims',K(3))));await yes(deleteDoc(doc(db('c1'),'claims',K(3))));
+  await env.withSecurityRulesDisabled(x=>updateDoc(doc(x.firestore(),'claims',K(4)),{until:h(-1)}));await no(take('late',K(4)))});
+test('people without a page: only the developer writes them, only the department\'s coordinator reads them',async()=>{const p='accs/list',v={L:[{n:'x',e:'x@x.y'}],at:now()};
+  await yes(setDoc(doc(as(own),D,p),v));for(const u of ['c1','c4'])await yes(getDoc(doc(db(u),D,p)));for(const u of ['far','tch','ali'])await no(getDoc(doc(db(u),D,p)));for(const u of ['c1','c4','tch'])await no(setDoc(doc(db(u),D,p),v))});
+
+test('one post, every permission; the deputy keeps the everyday work only',async()=>{await post();
+  await no(getDocs(collection(db('dp'),D,'results')));await no(getDocs(collection(db('dp'),D,'marks')));await no(put('dp',D+'/exams/d',st('dp',{title:'t',type:'m1',ay:'y',rows:[],pub:true})));await no(move('dp','الأولى_ب_صباحي',{section:'ب'},'sec'));
+  await no(put('dp',RA,st('dp',{...ROLL,st:{a:s('ali')},mv:''})));await yes(put('dp',RA,st('dp',{...ROLL,st:{a:s('ali'),b:s('b'),d:s('d')},mv:''})));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{did:'x~x'}))});
+test('a coordinator of the first level has every permission of the fourth; a deputy stays at the first, a coordinator elsewhere has none',async()=>{
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'teachers',mail('dp')),{banks:[]});await setDoc(doc(d,'deputies',mail('dp')),{...U,did:'w~ee',name:'dp',by:mail('c1'),until:h(100)});for(const k of ['saai','results'])await setDoc(doc(d,D,k,'q'),{te:mail('c4'),rows:{}})});
+  const x={title:'t',type:'m1',ay:'y',rows:[],pub:false},T=[u=>put(u,D+'/exams/z',st(u,x)),u=>setDoc(doc(db(u),D,'people',mail('ali')),st(u,{res:{y:{r:u}}}),{merge:true}),u=>getDocs(collection(db(u),D,'results')),u=>getDocs(collection(db(u),D,'saai'))];
+  for(const t of T){await yes(t('c1'));for(const u of ['dp','far','tch','ali'])await no(t(u))}await yes(getDocs(collection(db('dp'),D,'rolls')));for(const u of ['dp','far','tch'])await no(deleteDoc(doc(db(u),RA)));await yes(deleteDoc(doc(db('c1'),RA)));
+  await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{level:4}));await no(updateDoc(doc(db('c1'),'coordinators',mail('c1')),{did:'x~x'}))});
+test('users\' problems: written by the person, solved by their teacher, coordinator or the developer, and passed on with what was done',async()=>{
+  const id=(u,k='login')=>mail(u)+'~'+k,B=(u,o={})=>({em:mail(u),name:u,role:'stu',did:'w~ee',k:'login',text:'x',diag:['list'],tch:mail('tch'),cls:'c',to:'tch',st:'open',ask:'',done:[],note:'',ans:'',by:mail(u),byName:u,at:now(),...o}),put=(u,o={},i=id(u,(o.k||'login')))=>setDoc(doc(db(u),'problems',i),B(u,o));
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'teachers',mail('tch2')),{banks:[]});await setDoc(doc(d,'deputies',mail('dp')),{...U,did:'w~ee',name:'dp',by:mail('c1'),until:h(100)});await setDoc(doc(d,'teachers',mail('dp')),{banks:[]})});
+  await yes(put('ali'));await no(put('ali'));await no(put('ali',{},'x'));await no(put('sara',{em:mail('ali')}));await no(put('sara',{to:'own',ask:'verify'}));await no(put('sara',{st:'done'}));await no(put('sara',{k:'zzz'}));await no(put('sara',{text:'x'.repeat(601)}));await no(put('sara',{tch:mail('nobody')}));await yes(put('sara',{k:'verify',to:'crd',tch:''}));
+  const g=(u,i=id('ali'))=>getDoc(doc(db(u),'problems',i));for(const u of ['ali','tch','c1','c4'])await yes(g(u));for(const u of ['sara','tch2','far','dp'])await no(g(u));await yes(getDocs(query(collection(db('c1'),'problems'),where('did','==','w~ee'))));await yes(getDocs(query(collection(db('tch'),'problems'),where('tch','==',mail('tch')))));await yes(getDocs(query(collection(db('ali'),'problems'),where('em','==',mail('ali')))));await yes(getDocs(query(collection(as(own),'problems'),where('st','==','open'))));for(const u of ['tch2','ali','far'])await no(getDocs(collection(db(u),'problems')));
+  const up=(u,o,i=id('ali'))=>updateDoc(doc(db(u),'problems',i),{upBy:mail(u),upName:u,upAt:now(),...o});await no(up('ali',{st:'done'}));await no(up('sara',{st:'done'}));await no(up('tch2',{st:'done'}));await no(up('tch',{text:'other'}));await no(up('tch',{to:'crd',upBy:mail('c1')}));
+  await yes(up('tch',{to:'crd',done:['one'],note:'n'}));await yes(up('c1',{to:'own',ask:'verify',done:['one','two'],note:'approve'}));await no(up('c1',{st:'done'}));await no(up('tch',{to:'tch'}));
+  await yes(updateDoc(doc(as(own),'problems',id('ali')),{st:'done',ans:'ok',upBy:own,upName:'d',upAt:now()}));await no(up('c1',{st:'open'}));await yes(deleteDoc(doc(db('ali'),'problems',id('ali'))));await no(deleteDoc(doc(db('sara'),'problems',id('sara','verify'))));await yes(put('ali'))});
+test('what the developer sets on a page stays: its owner and the coordinator ask for a change',async()=>{
+  const P=(u,o)=>updateDoc(doc(db(u),'profiles',u),o),O=(u,o)=>updateDoc(doc(as(own),'profiles',u),o),R=(u,o={},id=u)=>setDoc(doc(db(u),'fixReqs',id),{email:mail(u),name:u,want:{name:'علي حسن'},note:'',st:'new',at:now(),...o});
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();for(const u of ['c1','tch','plain'])await setDoc(doc(d,'profiles',u),{email:mail(u),name:u,role:u==='plain'?'sub':'tch',bio:'',handle:u});await setDoc(doc(d,'handles/ali'),{uid:'ali'});await setDoc(doc(d,'profiles/ali'),{...U,email:mail('ali'),name:'ali',role:'stu',bio:'',handle:'ali',stage:'الأولى'})});
+  // the developer edits every role; nobody else edits another's page
+  for(const u of ['ali','tch','c1','plain'])await yes(O(u,{name:u+' x',title:'مدرس',lock:['name','title']}));await no(updateDoc(doc(db('tch'),'profiles/ali'),{name:'z'}));await no(updateDoc(doc(db('c1'),'profiles/tch'),{name:'z'}));
+  await no(O('ali',{lock:['role']}));await no(O('ali',{lock:'name'}));await no(O('ali',{email:'z@x.iq',lock:[]}));
+  // the owner: the locked field stays, the lock stays, the rest is free
+  await no(P('ali',{name:'mine'}));await no(P('ali',{title:deleteField()}));await no(P('ali',{lock:[]}));await no(P('ali',{lock:deleteField()}));await yes(P('ali',{stage:'الثانية',bio:'free'}));await yes(P('ali',{name:'ali x',bio:'same name'}));
+  await no(setDoc(doc(db('sara'),'profiles/sara'),{email:mail('sara'),name:'s',role:'stu',bio:'',handle:'s',lock:['name']}));await no(deleteDoc(doc(db('ali'),'profiles/ali')));
+  await no(acct('c1',{name:'by coordinator'}));await yes(acct('c1',{stage:'الثالثة'}));
+  // a locked username cannot be given away
+  await yes(O('ali',{lock:['name','handle']}));await no(deleteDoc(doc(db('ali'),'handles/ali')));await yes(setDoc(doc(as(own),'handles/newname'),{uid:'ali'}));await no(setDoc(doc(db('tch'),'handles/other'),{uid:'ali'}));
+  // requests: one's own, for locked fields only, answered by the developer alone
+  await no(R('ali',{want:{stage:'x'}}));await no(R('ali',{st:'ok'}));await no(R('ali',{},'sara'));await yes(R('ali'));await yes(R('ali',{note:'خطأ'}));await no(getDoc(doc(db('c1'),'fixReqs/ali')));await no(updateDoc(doc(db('ali'),'fixReqs/ali'),{st:'ok',ans:'',upAt:now()}));
+  await yes(getDocs(query(collection(as(own),'fixReqs'),where('st','==','new'))));await yes(updateDoc(doc(as(own),'fixReqs/ali'),{st:'ok',ans:'',upAt:now()}));await yes(R('ali'));
+  await yes(O('ali',{lock:[]}));await yes(P('ali',{name:'mine again'}))});
+test('the section representative: one for a section, named by the coordinator, asks and changes nothing',async()=>{
+  const RID='الأولى_أ_صباحي',P=D+'/reps/'+RID,rep=(u,o={})=>st(u,{em:mail('ali'),sid:'a',n:'ali',stage:'الأولى',section:'أ',shift:'صباحي',L:[{i:'a',n:'ali',a:1}],...o});
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'deputies',mail('dp')),{...U,did:'w~ee',name:'dp',by:mail('c1'),until:h(100)});await setDoc(doc(d,'teachers',mail('dp')),{banks:[]})});
+  for(const u of ['ali','tch','far','dp'])await no(put(u,P,rep(u)));await no(put('c1',P,rep('c1',{em:mail('sara')})));await no(put('c1',P,rep('c1',{sid:'b'})));await no(put('c1',D+'/reps/x',rep('c1')));await no(setDoc(doc(db('c1'),P),rep('c1')));await no(put('c1',P,rep('c1',{extra:1})));await yes(put('c1',P,rep('c1')));await yes(put('dp',P,rep('dp')));
+  await yes(getDoc(doc(db('ali'),P)));await yes(getDocs(query(collection(db('ali'),D,'reps'),where('em','==',mail('ali')))));for(const u of ['sara','tch','far'])await no(getDoc(doc(db(u),P)));await no(getDocs(collection(db('ali'),D,'reps')));await no(getDoc(doc(db('ali'),RA)));
+  const Q=(u,o={},id='q1')=>setDoc(doc(db(u),D,'repReqs',id),{rid:RID,em:mail(u),byName:'ali',kind:'add',items:[{i:'',n:'x y'}],text:'',st:'new',at:now(),...o});
+  await no(Q('sara'));await no(Q('ali',{rid:'الأولى_ب_صباحي'}));await no(Q('ali',{st:'ok'}));await no(Q('ali',{em:mail('sara')}));await no(Q('ali',{byName:'other'}));await no(Q('ali',{kind:'zz'}));await no(Q('ali',{items:Array(31).fill({n:'x'})}));await no(Q('ali',{text:'x'.repeat(501)}));await no(Q('ali',{reply:'x'}));await yes(Q('ali'));await yes(Q('ali',{kind:'miss'},'q2'));await yes(Q('ali',{},'q3'));
+  await yes(getDocs(query(collection(db('ali'),D,'repReqs'),where('em','==',mail('ali')))));await no(getDocs(collection(db('ali'),D,'repReqs')));for(const u of ['sara','tch','far'])await no(getDoc(doc(db(u),D,'repReqs','q1')));await yes(getDocs(query(collection(db('c1'),D,'repReqs'),orderBy('at','desc'),limit(150))));
+  const A=o=>({st:'ok',reply:'',doneAt:now(),...o});for(const u of ['ali','sara','tch','far'])await no(upd(u,D+'/repReqs/q1',A({by:mail(u)})));await no(upd('c1',D+'/repReqs/q1',A({by:mail('c1'),items:[]})));await yes(upd('c1',D+'/repReqs/q1',A({by:mail('c1')})));await no(upd('c1',D+'/repReqs/q1',A({by:mail('c1'),st:'no'})));await yes(upd('dp',D+'/repReqs/q2',A({by:mail('dp'),st:'no'})));
+  await no(deleteDoc(doc(db('ali'),D,'repReqs','q1')));await no(deleteDoc(doc(db('sara'),D,'repReqs','q3')));await yes(deleteDoc(doc(db('ali'),D,'repReqs','q3')));
+  await no(put('ali',RA,st('ali',{...ROLL,st:{a:s('ali',mail('ali')),b:s('b'),z:s('z')},mv:''})));await no(deleteDoc(doc(db('ali'),P)));await yes(deleteDoc(doc(db('c1'),P)));await no(Q('ali',{},'q4'))});
+test('one representative: takes the activation codes of the section, and asks its teachers for online lectures',async()=>{
+  const RID='الأولى_أ_صباحي',rep=(em,sid,n)=>({em:mail(em),sid,n,stage:'الأولى',section:'أ',shift:'صباحي',L:[]}),C=D+'/repCards/'+RID,G=u=>st(u,{L:{b:{n:'b',h:'b1',c:'ABCDEFGHJKLM'}}});
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,RA),{...ROLL,st:{a:s('ali',mail('ali')),b:s('sara',mail('sara'))},mv:''});await setDoc(doc(d,D,'sent',RID),{to:[mail('tch')],names:[],ems:[]});await setDoc(doc(d,'teachers',mail('tch2')),{banks:[]});
+    await setDoc(doc(d,'classes/k1'),{name:'A',ownerEmail:mail('tch'),stage:'الأولى',section:'أ',shift:'صباحي'});await setDoc(doc(d,'classes/k2'),{name:'B',ownerEmail:mail('tch'),stage:'الأولى',section:'ب',shift:'صباحي'});await setDoc(doc(d,'classes/k3'),{name:'C',ownerEmail:mail('tch2'),stage:'الأولى',section:'أ',shift:'صباحي'})});
+  await no(put('c1',C,G('c1')));await yes(put('c1',D+'/reps/'+RID,st('c1',rep('ali','a','ali'))));await yes(put('c1',C,G('c1')));for(const u of ['ali','tch','far'])await no(put(u,C,G(u)));
+  await yes(getDoc(doc(db('ali'),C)));for(const u of ['sara','tch','far'])await no(getDoc(doc(db(u),C)));await no(getDocs(collection(db('ali'),D,'repCards')));await yes(getDocs(collection(db('c1'),D,'repCards')));await yes(getDocs(collection(as(own),D,'repCards')));
+  await yes(getDoc(doc(db('tch'),D,'reps',RID)));await no(getDoc(doc(db('tch2'),D,'reps',RID)));await yes(getDocs(query(collection(db('ali'),D,'reps'),where('em','==',mail('ali')))));
+  const Q=(u,o={})=>setDoc(doc(collection(db(u),'liveReq')),{did:'w~ee',cid:'k1',clsName:'A',teacher:mail('tch'),by:mail(u),byName:u,kind:'ask',title:'t',when:0,meet:'',note:'',status:'pending',at:now(),...o});
+  await yes(Q('ali'));await no(Q('sara'));await no(Q('ali',{cid:'k2'}));await no(Q('ali',{cid:'k3',teacher:mail('tch2')}));await no(Q('ali',{did:''}));await no(Q('ali',{did:'x~x'}));
+  await yes(put('c1',D+'/reps/'+RID,st('c1',rep('sara','b','sara'))));await no(getDoc(doc(db('ali'),C)));await yes(getDoc(doc(db('sara'),C)));await no(Q('ali'));await yes(Q('sara'))});
+test('the developer does whatever a coordinator does, a deputy named for the coordinator included',async()=>{
+  const O=as(own),b=writeBatch(O),l=doc(O,D,'log','o1');b.set(l,{k:'rep',t:'x',by:own,byName:'d',at:now()});b.set(doc(O,D,'reps','الأولى_أ_صباحي'),{em:mail('ali'),sid:'a',n:'ali',stage:'الأولى',section:'أ',shift:'صباحي',L:[],by:own,at:now(),lg:'o1'});await yes(b.commit());
+  await yes(setDoc(doc(O,'deputies',mail('tch')),{...U,did:'w~ee',name:'t',by:mail('c1'),until:h(100)}));await yes(getDocs(collection(db('tch'),D,'rolls')))});

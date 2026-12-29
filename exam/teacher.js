@@ -196,7 +196,7 @@ function staffUI() {
     b.textContent = (IB.s === null || (T.role === "owner" && IB.t === null)) ? "…" : n; b.style.background = n ? "#b3261e" : "#1f7a5a"; };
   // with automatic acceptance on: why this one still waits for the developer
   const vWhy = (k, r, id) => { const V = window.MHKVerify; if (T.role !== "owner" || !V || !V.on(k) || r.to) return ""; const w = V.why(k, r, id);
-    return w.length ? `<div style="color:#c2571a;font-size:.9em;margin-top:4px">⚠️ ${bi("لم يُقبل آلياً: ", "Not accepted automatically: ")}${bi(w.map(x => x[0]).join("، "), w.map(x => x[1]).join(", "))}</div>` : ""; };
+    return w.length ? `<div style="color:#b5501a;font-size:.9em;margin-top:4px">⚠️ ${bi("لم يُقبل آلياً: ", "Not accepted automatically: ")}${bi(w.map(x => x[0]).join("، "), w.map(x => x[1]).join(", "))}</div>` : ""; };
   addEventListener("mhk-phn", ibTotal);   // the number checks count too (exam/teacher-ui.js)
   const drawSR = async () => {
     try { const me = lowE(T.user.email), q = T.role === "owner" ? await T.db.collection("studentRequests").where("status", "==", "pending").get()
@@ -360,12 +360,34 @@ function joinQrUI() {
 // ---------- activation codes (owner only; portal project: vouchers/{code}) ----------
 const perUsd = () => (SN() && SN().CREDIT) || 60;
 // ---------- requests to buy units and use them in a simulator (creditReqs/{email}): checked and answered here only ----------
-function creditReqsUI() {
+// the names of the simulators and the receiving number come from the menu file, which loads on its own
+const menuReady = async () => { for (let i = 0; i < 60 && !(SN() && SN().simNames); i++) await new Promise(r => setTimeout(r, 200)); };
+async function creditReqsUI() {
+  await menuReady();
   const fs = firebase.firestore(), FV = firebase.firestore.FieldValue, say = (h, ok) => { const m = $("cq-msg"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
-  const simN = id => { const s = SN().simNames().find(x => x[0] === id); return s ? bi(s[2], s[3]) : esc(id); };
+  const simN = id => { const s = ((SN() && SN().simNames && SN().simNames()) || []).find(x => x[0] === id); return s ? bi(s[2], s[3]) : esc(id); };
   $("py-open").onchange = async () => { const c = $("py-open"); try { await fs.collection("config").doc("pay").set({open: !c.checked}, {merge: true}); say(c.checked ? bi("موافقة المطور مطلوبة لكل محاكاة.", "Each simulator needs your approval.") : bi("أُلغيت الموافقة: من عنده رصيد يفتح أي محاكاة. تأكيد وصول المبلغ يبقى عليك.", "Approval lifted: any credit opens any simulator. Confirming payments stays with you."), true); } catch (e) { c.checked = !c.checked; say(esc(e.code || String(e))); } };
-  const old = async () => { try { const q = await fs.collection("creditReqs").orderBy("done", "desc").limit(30).get();
-    $("cq-old").innerHTML = q.docs.map((d, i) => { const r = d.data(); return `<div style="margin:6px 0">${i + 1}. ${r.status === "ok" ? "✅" : "❌"} <b>${esc(r.name)}</b> <span dir="ltr">${esc(r.email)}</span> · ${r.status === "ok" ? bi(`${r.units || 0} وحدة`, `${r.units || 0} units`) : esc(r.note || "")} · ${(r.sims || []).map(simN).join("، ")} · ${fmtDate(r.done.toMillis())}</div>`; }).join("") || `<p style="opacity:.7">${bi("لا يوجد بعد.", "None yet.")}</p>`; } catch (e) { $("cq-old").innerHTML = esc(e.code || String(e)); } };
+  // the register: read only when opened, 300 newest entries; numbers and filters come from assets/tables.js
+  const KIND = {pay: ["شحن بعد تأكيد الدفع", "Payment"], use: ["موافقة على محاكاة", "Simulator approved"], no: ["طلب مرفوض", "Declined"], code: ["شحن بكود", "Code"], add: ["إضافة مباشرة", "Added"], cut: ["خصم", "Deducted"], revoke: ["إلغاء موافقة", "Approval withdrawn"]};
+  let LOG = [];
+  const old = async () => { if (!$("cq-logd").open) return; try { const q = await fs.collection("creditLog").orderBy("at", "desc").limit(300).get(); LOG = q.docs.map(d => d.data({serverTimestamps: "estimate"}));
+    const now = new Date(), money = f => LOG.filter(r => (r.kind === "pay" || r.kind === "code" || r.kind === "add") && f(r)).reduce((a, r) => a + (r.usd || 0), 0), mon = money(r => { const d = r.at.toDate(); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+    $("cq-old").innerHTML = LOG.length ? `<p>${bi(`المقبوض هذا الشهر: <b>${mon}$</b> · مجموع المعروض: <b>${money(() => true)}$</b>`, `This month: <b>$${mon}</b> · all shown: <b>$${money(() => true)}</b>`)} <button class="btn ghost" type="button" id="cq-csv">⬇️ ${bi("تصدير إلى Excel", "Export for Excel")}</button></p>
+      <div style="overflow-x:auto"><table class="tbl"><thead><tr>${[["التاريخ", "Date"], ["الاسم", "Name"], ["البريد", "Email"], ["العملية", "Entry"], ["المبلغ ($)", "Amount ($)"], ["الوحدات", "Units"], ["الرصيد بعدها", "Credit after"], ["المحاكيات", "Simulators"], ["بيانات التحويل أو السبب", "Transfer or reason"]].map(h => `<th>${bi(...h)}</th>`).join("")}</tr></thead><tbody>${LOG.map(r => `<tr><td dir="ltr" style="white-space:nowrap">${r.at.toDate().toLocaleDateString("en-CA")}</td><td>${esc(r.name || "—")}</td><td dir="ltr">${esc(r.email)}</td><td>${bi(...(KIND[r.kind] || [esc(r.kind), esc(r.kind)]))}</td><td>${r.usd || 0}</td><td dir="ltr">${r.units || 0}</td><td>${r.left ?? "—"}</td><td>${(r.sims || []).map(simN).join("، ") || "—"}</td><td>${esc(r.ref || r.note || "—")}</td></tr>`).join("")}</tbody></table></div>` : `<p style="opacity:.7">${bi("لا حركات مسجّلة بعد.", "No entries yet.")}</p>`;
+    if ($("cq-csv")) $("cq-csv").onclick = () => { const cell = v => { v = String(v ?? ""); if (/^[=+\-@\t]/.test(v) && isNaN(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }, nm = id => (SN().simNames().find(x => x[0] === id) || [])[2] || id;
+      const T0 = [["ت", "التاريخ", "الاسم", "البريد", "العملية", "المبلغ ($)", "الوحدات", "الرصيد بعدها", "المحاكيات", "بيانات التحويل", "السبب"], ...LOG.map((r, i) => [i + 1, r.at.toDate().toLocaleString("sv"), r.name, r.email, (KIND[r.kind] || [r.kind])[0], r.usd || 0, r.units || 0, r.left, (r.sims || []).map(nm).join("، "), r.ref, r.note])];
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + T0.map(l => l.map(cell).join(",")).join("\r\n")], {type: "text/csv"})); a.download = "credit-register.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  } catch (e) { $("cq-old").innerHTML = esc(e.code || String(e)); } };
+  $("cq-logd").ontoggle = old;
+  // the accounts with credit: correct a balance (with a reason) or withdraw a simulator
+  const accs = async () => { if (!$("cq-accd").open) return; try { const [q, rq] = await Promise.all([fs.collection("credits").get(), fs.collection("creditReqs").get()]), P = {}, N = {}, nm = em => ((T.urows || []).find(r => r.em === em) || {}).name || N[em] || "—"; rq.docs.forEach(d => { N[d.id] = d.data().name; });
+    q.docs.forEach(d => Object.entries(d.data().per || {}).forEach(([k, n]) => { P[k] = (P[k] || 0) + n; })); const top = Object.entries(P).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    $("cq-acc").innerHTML = q.size ? `${top.length ? `<p>${bi("الأكثر استهلاكاً:", "Most used:")} ${top.map(([k, n]) => `${simN(k)} <b>${n}</b>`).join(" · ")}</p>` : ""}<div style="overflow-x:auto"><table class="tbl"><thead><tr>${[["الاسم", "Name"], ["البريد", "Email"], ["المتبقي", "Left"], ["المشحون", "Bought"], ["المستهلك", "Used"], ["آخر شحن", "Last top-up"], ["المحاكيات الموافق عليها", "Approved simulators"], ["الإجراء", "Action"]].map(h => `<th>${bi(...h)}</th>`).join("")}</tr></thead><tbody>${q.docs.map(d => { const c = d.data(); return `<tr><td>${esc(nm(d.id))}</td><td dir="ltr">${esc(d.id)}</td><td>${Math.max(0, (c.bought || 0) - (c.used || 0))}</td><td>${c.bought || 0}</td><td>${c.used || 0}</td><td dir="ltr" style="white-space:nowrap">${c.topAt ? c.topAt.toDate().toLocaleDateString("en-CA") : "—"}</td><td>${(c.sims || []).map(s => `<span style="white-space:nowrap">${simN(s)} <button type="button" class="btn ghost" data-rv="${esc(d.id)}|${esc(s)}" title="${ar() ? "إلغاء الموافقة" : "Withdraw"}" aria-label="${ar() ? "إلغاء الموافقة" : "Withdraw"}" style="min-height:24px;padding:0 7px">✕</button></span>`).join("<br>") || "—"}</td><td><button type="button" class="btn ghost" data-fx="${esc(d.id)}">✏️ ${bi("تصحيح الرصيد", "Correct")}</button></td></tr>`; }).join("")}</tbody></table></div>` : `<p style="opacity:.7">${bi("لا حسابات فيها رصيد بعد.", "No accounts with credit yet.")}</p>`;
+    $("cq-acc").querySelectorAll("[data-fx]").forEach(b => b.onclick = () => creditFix(b.dataset.fx, nm(b.dataset.fx)).then(m => { if (m) { say(m, true); accs(); old(); } }).catch(e => say(esc(e.code || String(e)))));
+    $("cq-acc").querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { const [em, s] = b.dataset.rv.split("|"); if (!confirm(ar() ? `إلغاء موافقة ${em} على هذه المحاكاة؟ يبقى رصيده كما هو.` : `Withdraw this simulator from ${em}? Their credit stays.`)) return;
+      try { const w = fs.batch(); w.update(fs.collection("credits").doc(em), {sims: FV.arrayRemove(s), at: FV.serverTimestamp()}); w.set(fs.collection("creditLog").doc(), {email: em, name: nm(em), kind: "revoke", usd: 0, units: 0, sims: [s], by: lowE(T.user.email), at: FV.serverTimestamp()}); await w.commit(); say(bi("أُلغيت الموافقة.", "Withdrawn."), true); accs(); old(); } catch (e) { say(esc(e.code || String(e))); } });
+  } catch (e) { $("cq-acc").innerHTML = esc(e.code || String(e)); } };
+  $("cq-accd").ontoggle = accs;
   const answer = async (id, ok, usd) => {
     const ref = fs.collection("creditReqs").doc(id), cr = fs.collection("credits").doc(id), units = usd * perUsd(); let note = "";
     if (ok) { if (!confirm(ar() ? (usd ? `هل تأكدت في كي كارد من وصول ${usd}$؟\nستُضاف ${units} وحدة إلى ${id} وتُفتح له المحاكاة المطلوبة.` : `الموافقة لـ ${id} على المحاكاة المطلوبة دون إضافة وحدات؟`) : (usd ? `Did $${usd} arrive in Qi Card?\n${units} units go to ${id} and the simulator opens.` : `Approve the simulator for ${id} without adding units?`))) return; }
@@ -373,15 +395,19 @@ function creditReqsUI() {
     try { await fs.runTransaction(async tx => { const r = await tx.get(ref); if (!r.exists || r.data().status !== "new") throw {code: ar() ? "تغيّر هذا الطلب أو أُجيب عنه." : "This request has changed or was answered."};
         const c = ok ? (await tx.get(cr)).data() || {} : {}, left = Math.max(0, (c.bought || 0) - (c.used || 0)) + units;   // told to the person with the answer
         if (ok) tx.set(cr, {bought: FV.increment(units), used: FV.increment(0), sims: FV.arrayUnion(...r.data().sims), by: lowE(T.user.email), at: FV.serverTimestamp(), ...(units ? {topAt: FV.serverTimestamp()} : {})}, {merge: true});
+        const q = r.data(); tx.set(fs.collection("creditLog").doc(), {email: id, name: q.name || "", kind: !ok ? "no" : units ? "pay" : "use", usd: ok ? usd : 0, asked: q.usd || 0, units: ok ? units : 0, left: ok ? left : null, sims: q.sims || [], ref: q.ref || "", refKey: refKey(q.ref), note: ok ? "" : note.slice(0, 200), by: lowE(T.user.email), at: FV.serverTimestamp()});
         tx.update(ref, ok ? {status: "ok", units, paid: usd, left, done: FV.serverTimestamp()} : {status: "no", note: note.slice(0, 200), done: FV.serverTimestamp()}); });
       say(ok ? bi(`تمت الموافقة: ${units} وحدة إلى ${esc(id)}، ووصله إشعار.`, `Approved: ${units} units to ${esc(id)}.`) : bi(`رُفض طلب ${esc(id)}.`, `Declined ${esc(id)}.`), true); old(); } catch (e) { say(esc(e.code || String(e))); } };
   fs.collection("creditReqs").where("status", "==", "new").onSnapshot(async q => {
     const C = {}; await Promise.all(q.docs.map(d => fs.collection("credits").doc(d.id).get().then(x => { C[d.id] = x.data() || {}; }).catch(() => { C[d.id] = {}; })));
+    // the same transfer details in another request, or in a payment already approved
+    const D = {}; await Promise.all(q.docs.map(async d => { const k = refKey(d.data().ref); if (!d.data().usd || k.length < 5) return; const two = q.docs.filter(x => x.id !== d.id && refKey(x.data().ref) === k).map(x => x.id);
+      try { (await fs.collection("creditLog").where("refKey", "==", k).limit(5).get()).docs.forEach(x => { if (x.data().kind === "pay") two.push(x.data().email); }); } catch (e) {} if (two.length) D[d.id] = [...new Set(two)]; }));
     $("cq-n").textContent = q.size;
     $("cq-rows").innerHTML = q.docs.map((d, i) => { const r = d.data({serverTimestamps: "estimate"}), c = C[d.id];
       return `<div class="card" style="margin:10px 0"><b>${i + 1}. ${esc(r.name)}</b> · <span dir="ltr">${esc(r.email)}</span> · ${fmtDate(r.at.toMillis())}
         <p style="margin:6px 0">${r.usd ? bi(`يقول إنه دفع <b>${r.usd}$</b> مقابل <b>${r.usd * perUsd()}</b> وحدة.`, `Says they paid <b>$${r.usd}</b> for <b>${r.usd * perUsd()}</b> units.`) : bi("يطلب استخدام رصيده الحالي دون دفع جديد.", "Wants to use the credit they already have.")} ${bi("رصيده الآن:", "Credit now:")} <b>${Math.max(0, (c.bought || 0) - (c.used || 0))}</b></p>
-        <p style="margin:6px 0">${bi("المحاكاة المطلوبة:", "Simulators:")} <b>${r.sims.map(simN).join("، ")}</b></p>${r.ref ? `<p style="margin:6px 0">${bi("بيانات التحويل:", "Transfer details:")} <b>${esc(r.ref)}</b></p>` : ""}
+        <p style="margin:6px 0">${bi("المحاكاة المطلوبة:", "Simulators:")} <b>${r.sims.map(simN).join("، ")}</b></p>${r.ref ? `<p style="margin:6px 0">${bi("بيانات التحويل:", "Transfer details:")} <b>${esc(r.ref)}</b></p>` : ""}${D[d.id] ? `<p class="msg err">⚠️ ${bi("نفس بيانات التحويل مستعملة في طلب آخر:", "The same transfer details are in another request:")} <span dir="ltr">${D[d.id].map(esc).join("، ")}</span>. ${bi("تأكد أن المبلغ وصل مرتين.", "Check that the money arrived twice.")}</p>` : ""}
         <div class="row" style="flex-wrap:wrap;align-items:end"><label>${bi("المبلغ الذي وصل فعلاً", "Amount that arrived")}<select data-cu="${esc(d.id)}">${[...new Set([0, 1, 2, 3, 5, 10, r.usd])].sort((a, b) => a - b).map(v => `<option value="${v}"${v === r.usd ? " selected" : ""}>${v}$ · ${v * perUsd()}</option>`).join("")}</select></label>
         <button class="btn" type="button" data-cy="${esc(d.id)}">✅ ${bi("تأكيد الدفع والموافقة", "Confirm and approve")}</button><button class="btn ghost" type="button" data-cx="${esc(d.id)}">❌ ${bi("رفض", "Decline")}</button></div></div>`; }).join("") || `<p style="opacity:.7">${bi("لا توجد طلبات بانتظارك.", "No requests waiting.")}</p>`;
     const by = (a, id) => $("cq-rows").querySelector(`[data-${a}="${CSS.escape(id)}"]`);
@@ -389,7 +415,24 @@ function creditReqsUI() {
   }, e => { $("cq-rows").innerHTML = esc(e.code || String(e)); });
   old();
 }
+// transfer details compared without spaces, signs or the kind of digits
+const refKey = t => String(t || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").slice(0, 100);
+// one correction of a balance: plus or minus units, with the reason, written to the register in the same step
+async function creditFix(em, name, preset) {
+  const fs = firebase.firestore(), FV = firebase.firestore.FieldValue, ref = fs.collection("credits").doc(em);
+  const v = preset || prompt(ar() ? `عدد الوحدات التي تضاف إلى ${em}، أو بالسالب لتخصم (مثال: 60 أو -30):` : `Units to add to ${em}, or negative to deduct (60 or -30):`); if (v === null) return "";
+  const n = Math.trunc(+String(v).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace("−", "-")); if (!n || Math.abs(n) > 6000) throw {code: ar() ? "اكتب عدداً صحيحاً من 1 إلى 6000." : "Write a whole number from 1 to 6000."};
+  const usd = n > 0 ? Math.max(0, +(prompt(ar() ? "المبلغ المقبوض بالدولار (اكتب 0 إذا كانت هدية أو تصحيحاً):" : "Dollars received (0 for a gift or a correction):", preset ? "1" : "0") ?? NaN)) : 0; if (isNaN(usd)) return "";
+  const note = prompt(ar() ? "السبب (يُحفظ في السجل ويراه صاحب الحساب):" : "Reason (kept in the register; the person sees it):", ""); if (note === null) return "";
+  let left = 0, done = n;
+  await fs.runTransaction(async tx => { const c = (await tx.get(ref)).data() || {}, b = c.bought || 0, u = c.used || 0; done = Math.max(n, -(b - u)); if (!done) throw {code: ar() ? "الرصيد صفر، فلا شيء يُخصم." : "The credit is already zero."}; left = b - u + done;
+    tx.set(ref, {bought: b + done, used: u, by: lowE(T.user.email), at: FV.serverTimestamp(), ...(done > 0 ? {topAt: FV.serverTimestamp()} : {})}, {merge: true});
+    tx.set(fs.collection("creditLog").doc(), {email: em, name: name || "", kind: done > 0 ? "add" : "cut", usd, units: done, left, note: note.slice(0, 200), by: lowE(T.user.email), at: FV.serverTimestamp()}); });
+  if (T.subs) T.subs[em] = {left, bought: ((T.subs[em] || {}).bought || 0) + done};
+  return bi(`رصيد ${esc(em)} الآن: ${left} وحدة، وسُجّلت الحركة.`, `${esc(em)} now has ${left} units; the entry is in the register.`);
+}
 async function vouchersUI() {
+  await menuReady();
   // where the payer sends the money (config/pay): shown to everyone on the payment page
   const pay = firebase.firestore().collection("config").doc("pay"), pm = (h, ok) => { const m = $("py-msg"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
   pay.get().then(d => { const x = d.data() || {}; $("py-qi").value = x.qi || SN().PAY_QI; $("py-iqd").value = x.iqd || ""; $("py-open").checked = x.open !== true; }).catch(() => {});
@@ -507,20 +550,15 @@ function usersUI() {
       : `<select data-em="${esc(r.em)}">${Object.keys(ROLE).map(k => `<option value="${k}"${k === r.role ? " selected" : ""}>${ROLE[k][ar() ? 0 : 1]}</option>`).join("")}</select>`}</td>
       <td style="white-space:nowrap" title="${partsOf(r)}"><b>${SN() ? SN().usageText(r.score) : r.score + " min"}</b> <button type="button" class="btn ghost" data-ltime="${esc(r.em)}" title="${ar() ? "الوقت في كل مختبر وكل تجربة" : "Time per lab and experiment"}" style="min-height:24px;padding:0 6px">⏱️</button>${(r.role === "stu" || r.role === "tch" || r.role === "crd" || r.role === "head") && SN() ? "<br>" + SN().levelBadge(r.role === "crd" || r.role === "head" ? "tch" : r.role, r.score) : ""}</td>
       <td>${subOf(r) === "none" ? "—" : `${subOf(r) === "act" ? "🔋" : "🪫"} <b>${T.subs[r.em].left}</b> / ${T.subs[r.em].bought} ${bi("وحدة", "units")}`}
-        <button class="btn ghost" type="button" data-sub="${esc(r.em)}|1" title="${ar() ? "إضافة ما يقابل 1$ بعد وصول المبلغ" : "Add $1 worth once the payment has arrived"}" style="min-height:26px;padding:0 8px">+${perUsd()}</button>${subOf(r) === "act" ? ` <button class="btn ghost" type="button" data-sub="${esc(r.em)}|0" style="min-height:26px;padding:0 8px">${bi("تصفير", "Clear")}</button>` : ""}</td></tr>`).join("")
+        <button class="btn ghost" type="button" data-sub="${esc(r.em)}|1" title="${ar() ? "إضافة وحدات أو خصمها مع السبب" : "Add or deduct units, with the reason"}" style="min-height:26px;padding:0 8px">✏️ ${bi("تعديل", "Edit")}</button></td></tr>`).join("")
       || `<tr><td colspan="7">${bi("لا نتائج.", "No results.")}</td></tr>`;
     $("us-rows").querySelectorAll("select[data-em]").forEach(s => s.onchange = () => setRole(s.dataset.em, s.value, s));
     $("us-rows").querySelectorAll("[data-ltime]").forEach(b => b.onclick = () => labTimeRow(b, b.dataset.ltime, 7));
     $("us-rows").querySelectorAll("[data-qr]").forEach(b => b.onclick = () => { const r = rows.find(x => x.em === b.dataset.qr); if (r && r.uid) bigQR(personLink(r.uid), r.name || r.em, r.em); });
     $("us-rows").querySelectorAll("[data-prof]").forEach(a => a.onclick = e => { e.preventDefault(); openProfile("", a.dataset.prof); });
     $("us-rows").querySelectorAll("[data-sub]").forEach(b => b.onclick = async () => {
-      const [em, n] = b.dataset.sub.split("|"), add = perUsd(), FV = firebase.firestore.FieldValue, ref = firebase.firestore().collection("credits").doc(em);
-      if (!confirm(ar() ? (+n ? `إضافة ${add} وحدة (1$) إلى ${em}؟` : `تصفير رصيد ${em}؟`) : (+n ? `Add ${add} units ($1) to ${em}?` : `Clear the credit of ${em}?`))) return;
-      try { if (+n) await ref.set({bought: FV.increment(add), used: FV.increment(0), by: lowE(T.user.email), topAt: FV.serverTimestamp(), at: FV.serverTimestamp()}, {merge: true});
-        else await firebase.firestore().runTransaction(async tx => { const s = await tx.get(ref); if (s.exists) tx.update(ref, {used: s.data().bought || 0, at: FV.serverTimestamp()}); });
-        const x = (await ref.get()).data() || {}; T.subs[em] = {left: Math.max(0, (x.bought || 0) - (x.used || 0)), bought: x.bought || 0}; draw();
-        say(bi(`رصيد ${esc(em)} الآن: ${T.subs[em].left} وحدة.`, `${esc(em)} now has ${T.subs[em].left} units.`), true);
-      } catch (e) { say(esc(e.code || String(e))); } });
+      const em = b.dataset.sub.split("|")[0], r = rows.find(x => x.em === em) || {};
+      try { const m = await creditFix(em, r.name); if (m) { draw(); say(m, true); } } catch (e) { say(esc(e.code || String(e))); } });
   };
   const setRole = async (em, role, sel) => {
     const r = rows.find(x => x.em === em), prev = r.role;
@@ -707,7 +745,7 @@ function mineUI() {
   // classes and their members
   const drawClasses = async () => {
     try { const q = await mineQ("classes").get(); const cls = q.docs.map(d => ({id: d.id, ...d.data()}));
-      const gp = GRP(), was = $("f-class").value, own = cls.filter(c => T.role !== "owner" || c.ownerEmail === em), rest = cls.filter(c => !own.includes(c)); CLS = cls;
+      const gp = GRP(), was = $("f-class").value, own = cls.filter(c => T.role !== "owner" || c.ownerEmail === em), rest = cls.filter(c => !own.includes(c)); CLS = cls; if (window.MHKCodes) MHKCodes.keep(T.db, cls);
       const co = c => `<option value="${esc(c.id)}">${esc([c.name, c.subjectName, c.ownerEmail === em ? "" : c.teacher].filter(Boolean).join(" · "))}</option>`;
       $("f-class").innerHTML = (gp ? `<option value="@group">👥 ${esc(tx("مجموعة: ", "Group: ") + gp.name)}</option>` : "") + (T.role === "owner" ? `<option value="">${tx("كل الطلاب الموثّقين", "All approved students")}</option>` : gp ? "" : `<option value="">${tx("— اختر —", "— Choose —")}</option>`)
         + (own.length ? `<optgroup label="${tx("شُعبي الدراسية", "My classes")}">${own.map(co).join("")}</optgroup>` : "") + (rest.length ? `<optgroup label="${tx("شُعب الأساتذة", "Teachers' classes")}">${rest.map(co).join("")}</optgroup>` : "")
@@ -718,7 +756,7 @@ function mineUI() {
       $("cl-rows").innerHTML = cls.map(c => `<div class="card" style="margin:8px 0;padding:10px"><b>${esc(c.name)}</b> · ${esc(c.subjectName || "")} · ${bi("رمز الانضمام:", "Join code:")} <b dir="ltr" style="font-size:1.2em;letter-spacing:2px">${esc(c.code)}</b>
         <button class="btn ghost" type="button" data-cld="${esc(c.id)}" style="min-height:28px;padding:2px 8px">🗑️</button><div data-mem="${esc(c.id)}">…</div></div>`).join("");
       $("cl-rows").querySelectorAll("[data-cld]").forEach(b => b.onclick = async () => { if (!confirm(ar() ? "حذف هذه الشعبة وأعضائها؟" : "Delete this class and its members?")) return;
-        const ref = T.db.collection("classes").doc(b.dataset.cld); const m = await ref.collection("members").get(); for (const d of m.docs) await d.ref.delete(); if (window.MHKRoster) await MHKRoster.drop(T.db, ref.id).catch(() => {}); await ref.delete(); drawClasses(); });
+        const ref = T.db.collection("classes").doc(b.dataset.cld); const m = await ref.collection("members").get(); for (const d of m.docs) await d.ref.delete(); if (window.MHKRoster) await MHKRoster.drop(T.db, ref.id).catch(() => {}); const cc = (cls.find(c => c.id === ref.id) || {}).code; if (cc) await T.db.collection("classCodes").doc(cc).delete().catch(() => {}); await ref.delete(); drawClasses(); });
       for (const c of cls) {
         const box = $("cl-rows").querySelector(`[data-mem="${c.id}"]`), m = await T.db.collection("classes").doc(c.id).collection("members").get();
         const pend = m.docs.filter(d => d.data().status === "pending"), ok = m.docs.filter(d => d.data().status === "approved"), PN = await profNames();
@@ -1173,7 +1211,7 @@ function summary() {
   const on = [...$("f-exps").querySelectorAll("input:checked")].map(i => i.value), pool = b.questions.filter(q => !on.length || on.includes(String(q.x))).length, n = Math.min(+$("f-n").value || 10, pool), w = +$("f-weight").value || 0, mode = EMBED ? "on" : document.querySelector("input[name=mode]:checked").value;
   const sk = simK(), sm = simMin(), mins = +$("f-dur").value + sk * sm, tq = n + (pCfg() ? 2 : 0) + sk * X.SIM_PT, V = id => { const s = $(id), o = s.options[s.selectedIndex]; return o ? o.textContent : ""; };
   const row = (a, e, v) => `<div><span>${bi(a, e)}</span><b>${v}</b></div>`;
-  return `<div class="meta">${row("الطلبة", "Students", esc(whoText()) + (R.src ? ` (${R.on.size})` : ""))}${row("المقرر", "Course", esc($("f-subj").value))}${row("بنك الأسئلة", "Bank", bi(esc(b.title.ar), esc(b.title.en)))}${row("التجارب", "Experiments", on.length)}${row("النوع", "Type", bi(...X.typeName($("f-type").value)))}${row("الأسئلة", "Questions", n + (pCfg() ? " + " + bi("السؤال العملي", "practical") : ""))}${sk ? row("العملي على المحاكي", "On the simulator", bi(`${sk} × ${X.mins(sm)}، كل مهمة بـ ${X.SIM_PT} أسئلة`, `${sk} × ${sm} min, each counts as ${X.SIM_PT}`)) : ""}${row(sk ? "الوقت الكلي" : "الوقت", sk ? "Total time" : "Time", bi(mins + " دقيقة", mins + " min"))}${row("الدرجة", "Marks", `${w} <small style="font-weight:500">(${bi("لكل إجابة", "each")} ${tq ? +(w / tq).toFixed(2) : 0})</small>`)}${row("العملي والنظري", "Practical and theory", esc(V("f-pr")))}${row("الخروج المسموح", "Exits allowed", $("f-x").value)}${row("تأمين الهاتف", "Phone security", bi(...GUARD.LV[mode === "on" ? +$("f-lk").value : Math.min(1, +$("f-lk").value)]))}${$("f-bd").checked ? row("اللوحات المختبرية", "Lab boards", esc($("f-bdn").value)) : ""}${$("f-rot").checked && mode === "on" ? row("باركود الشاشة", "Screen code", bi("يتجدد كل 30 ثانية", "changes every 30 s")) : ""}</div>
+  return `<div class="meta">${row("الطلبة", "Students", esc(whoText()) + (R.src ? ` (${R.on.size})` : ""))}${row("المقرر", "Course", esc($("f-subj").value))}${row("بنك الأسئلة", "Bank", bi(esc(b.title.ar), esc(b.title.en)))}${row("التجارب", "Experiments", on.length)}${row("النوع", "Type", bi(...X.typeName($("f-type").value)))}${row("الأسئلة", "Questions", n + (pCfg() ? " + " + bi("السؤال العملي", "practical") : "") + (sk ? ` + ${sk} ` + bi("على المحاكي", "on the simulator") : ""))}${sk ? row("العملي على المحاكي", "On the simulator", bi(`${sk} × ${X.mins(sm)}، كل مهمة بـ ${X.SIM_PT} نقاط، والمجموع ${tq} نقطة تُحوَّل إلى الدرجة من ${w}`, `${sk} × ${sm} min, ${X.SIM_PT} points each; ${tq} points in all, scaled to ${w}`)) : ""}${row(sk ? "الوقت الكلي" : "الوقت", sk ? "Total time" : "Time", bi(mins + " دقيقة", mins + " min"))}${row("الدرجة", "Marks", `${w} <small style="font-weight:500">(${bi("لكل إجابة", "each")} ${tq ? +(w / tq).toFixed(2) : 0})</small>`)}${row("العملي والنظري", "Practical and theory", esc(V("f-pr")))}${row("الخروج المسموح", "Exits allowed", $("f-x").value)}${row("تأمين الهاتف", "Phone security", bi(...GUARD.LV[mode === "on" ? +$("f-lk").value : Math.min(1, +$("f-lk").value)]))}${$("f-bd").checked ? row("اللوحات المختبرية", "Lab boards", esc($("f-bdn").value)) : ""}${$("f-rot").checked && mode === "on" ? row("باركود الشاشة", "Screen code", bi("يتجدد كل 30 ثانية", "changes every 30 s")) : ""}</div>
     ${n < +$("f-n").value ? `<p class="msg err">${bi(`طلبت ${$("f-n").value} سؤالاً والمتاح في التجارب المختارة ${pool} فقط.`, `You asked for ${$("f-n").value} but the chosen experiments have only ${pool}.`)}</p>` : ""}
     ${R.src && mode === "off" ? `<p class="msg err">${bi("تنبيه: في وضع «بدون إنترنت» لا يستطيع النظام منع غير المحددين من فتح الامتحان. نتيجة من هو خارج القائمة تظهر بعلامة تحذير.", "Note: offline, others cannot be stopped from opening the exam. A result from outside the list is flagged.")}</p>` : ""}`;
 }
@@ -1311,7 +1349,7 @@ function sessHeader(cfg, code, joinUrl, sub) {
   $("s-title").innerHTML = bi(esc(cfg.title.ar) + " · " + X.typeName(cfg.type)[0], esc(cfg.title.en) + " · " + X.typeName(cfg.type)[1]);
   $("s-sub").innerHTML = sub;
   joinQR(cfg, joinUrl, code);
-  $("s-meta").innerHTML = `${cfg.subject ? `<div><span>${bi("المقرر", "Course")}</span><b>${esc(cfg.subject)}</b></div>` : ""}${cfg.who ? `<div><span>${bi("الطلبة", "Students")}</span><b>${esc(cfg.who)}${cfg.emails ? ` (${cfg.emails.length})` : ""}</b></div>` : ""}<div><span>${bi("الأسئلة", "Questions")}</span><b>${cfg.n}${cfg.pr != null ? ` <small style="font-weight:500">(${Math.round(cfg.pr * 100)}% ${bi("عملي", "practical")})</small>` : ""}</b></div><div><span>${bi("الوقت", "Time")}</span><b id="m-dur">${bi(cfg.dur + " د", cfg.dur + " min")}</b></div><div><span>${bi("الخروج المسموح", "Exits allowed")}</span><b>${cfg.maxExits}</b></div><div><span>${bi("الدرجة", "Marks")}</span><b>${cfg.weight}</b></div><div><span>${bi("الوقت المتبقي", "Time left")}</span><b id="m-left">—</b></div>${expsHTML(cfg)}${cfg.prac && cfg.prac.sim ? `<div style="grid-column:1/-1"><span>${bi("الامتحان المدمج بالمحاكي", "Simulator exam")}</span><b style="font-size:14.5px;font-weight:500">${bi(`${cfg.prac.sim.k} مهام على ${(X.SIMLABS[cfg.prac.sim.lab] || {}).ar || cfg.prac.sim.lab}`, `${cfg.prac.sim.k} tasks on the ${(X.SIMLABS[cfg.prac.sim.lab] || {}).en || cfg.prac.sim.lab}`)}</b></div>` : ""}${cfg.prac && !cfg.prac.none ? `<div style="grid-column:1/-1"><span>${bi("السؤال العملي الأول", "Practical first question")}</span><b style="font-size:14.5px;font-weight:500">${bi(...X.PK[cfg.prac.k || "I"])} · ${cfg.prac.rand ? bi("قيم مختلفة لكل طالب", "values per student") : `${cfg.prac.v} V · ${X.fmtR(cfg.prac.r1)}${cfg.prac.k !== "I" ? " · " + X.fmtR(cfg.prac.r2) : ""}`} · ±${cfg.prac.tol}%${cfg.prac.photo ? " · 📷" : ""}</b></div>` : ""}`;
+  $("s-meta").innerHTML = `${cfg.subject ? `<div><span>${bi("المقرر", "Course")}</span><b>${esc(cfg.subject)}</b></div>` : ""}${cfg.who ? `<div><span>${bi("الطلبة", "Students")}</span><b>${esc(cfg.who)}${cfg.emails ? ` (${cfg.emails.length})` : ""}</b></div>` : ""}<div><span>${bi("الأسئلة", "Questions")}</span><b>${cfg.n}${cfg.prac && cfg.prac.sim ? ` + ${cfg.prac.sim.k} ${bi("على المحاكي", "on the simulator")}` : ""}${cfg.pr != null ? ` <small style="font-weight:500">(${Math.round(cfg.pr * 100)}% ${bi("عملي", "practical")})</small>` : ""}</b></div><div><span>${bi("الوقت", "Time")}</span><b id="m-dur">${bi(cfg.dur + " د", cfg.dur + " min")}</b></div><div><span>${bi("الخروج المسموح", "Exits allowed")}</span><b>${cfg.maxExits}</b></div><div><span>${bi("الدرجة", "Marks")}</span><b>${cfg.weight}</b></div><div><span>${bi("الوقت المتبقي", "Time left")}</span><b id="m-left">—</b></div>${expsHTML(cfg)}${cfg.prac && cfg.prac.sim ? `<div style="grid-column:1/-1"><span>${bi("الامتحان المدمج بالمحاكي", "Simulator exam")}</span><b style="font-size:14.5px;font-weight:500">${bi(`${cfg.prac.sim.k} مهام على ${(X.SIMLABS[cfg.prac.sim.lab] || {}).ar || cfg.prac.sim.lab}`, `${cfg.prac.sim.k} tasks on the ${(X.SIMLABS[cfg.prac.sim.lab] || {}).en || cfg.prac.sim.lab}`)}${cfg.prac.sim.v === 2 ? `<br>${bi(`كل مهمة تُحسب بـ ${X.SIM_PT} نقاط (الدائرة، ضبط الأجهزة، القراءات)، وكل سؤال بنقطة. ثم تُحوَّل النقاط إلى الدرجة من ${cfg.weight}.`, `Each task counts ${X.SIM_PT} points (circuit, settings, readings) and each question one. The points are then scaled to a mark out of ${cfg.weight}.`)}` : ""}</b></div>` : ""}${cfg.prac && !cfg.prac.none ? `<div style="grid-column:1/-1"><span>${bi("السؤال العملي الأول", "Practical first question")}</span><b style="font-size:14.5px;font-weight:500">${bi(...X.PK[cfg.prac.k || "I"])} · ${cfg.prac.rand ? bi("قيم مختلفة لكل طالب", "values per student") : `${cfg.prac.v} V · ${X.fmtR(cfg.prac.r1)}${cfg.prac.k !== "I" ? " · " + X.fmtR(cfg.prac.r2) : ""}`} · ±${cfg.prac.tol}%${cfg.prac.photo ? " · 📷" : ""}</b></div>` : ""}`;
   const gp = GRP(); let sb = $("s-grp"); if (sb) sb.remove();
   // a code sent to the chat stays the same, so it cannot open an exam whose code changes on the lab screen
   if (gp && T.sess.mode === "on" && cfg.status !== "ended" && cfg.rot) $("s-screen").insertAdjacentHTML("afterend", `<div id="s-grp" style="margin-top:8px"><p class="msg" style="margin:0">🔄 ${bi("رمز هذا الامتحان متغيّر، فيدخله الطلاب بمسح شاشة المختبر فقط، ولا يُرسل باركوده إلى المحادثة.", "This exam has a changing code: students enter by scanning the lab screen only, so it cannot be sent to the chat.")}</p></div>`);
@@ -1340,21 +1378,28 @@ $("sc-x").onclick = () => { $("screen").hidden = true; if (T.sess) T.sess.big = 
 function drawRows(list, weight) {
   if (document.activeElement && document.activeElement.matches("[data-mk]")) { T.redraw = () => drawRows(list, weight); return; }   // a mark is being typed
   T.redraw = null; T.rows = list; const rev = T.sess.cfg && T.sess.cfg.review && T.sess.approve, ed = T.sess.edit = T.sess.edit || {}; $("s-count").textContent = list.length;
-  const st = r => r.done ? (r.forced === "exits" ? `<span class="tag bad">${bi("سُلّم بسبب الخروج", "Auto: exits")}</span>` : r.forced === "time" ? `<span class="tag done">${bi("سُلّم بانتهاء الوقت", "Auto: time")}</span>` : `<span class="tag done">${bi("سلّم", "Submitted")}</span>`)
+  const st = r => r.done ? (r.forced === "exits" ? `<span class="tag bad">${bi("سُلّم بسبب الخروج", "Auto: exits")}</span>` : r.forced === "time" ? `<span class="tag done">${bi("سُلّم بانتهاء الوقت", "Auto: time")}</span>` : r.forced === "teacher" ? `<span class="tag bad">⛔ ${bi("أنهاه المراقب", "Ended by the invigilator")}</span><br><small>${bi(esc(X.endWhy(r)), esc(X.endWhy(r, 1)))}</small>` : `<span class="tag done">${bi("سلّم", "Submitted")}</span>`)
+    : r.over ? `<span class="tag bad">${r.ids ? bi("انتهى الوقت ولم يُسلّم", "Time over, not submitted") : bi("لم يبدأ", "Did not start")}</span>`
     : r.ids ? `<span class="tag run">${bi("يمتحن", "Writing")}</span>` : `<span class="tag wait">${bi("بانتظار البدء", "Waiting")}</span>`;
   const markCell = r => r.securityHold ? `<span class="tag bad">${bi("موقوف للتدقيق", "Review required")}</span><br><small>${bi("ورقة غير مطابقة للبنك المعتمد؛ لا تُرسل درجة تلقائياً.", "Paper does not match the approved bank; no automatic mark.")}</small>${r.mark != null ? `<br>${bi("درجة محفوظة سابقاً: ", "Previously saved: ")}${esc(r.mark)}` : ""}` : !rev || r.mark == null ? `<b>${r.mark != null ? r.mark : "—"}</b>` : `<span style="display:flex;gap:6px;align-items:center"><input type="number" data-mk="${esc(r.uid)}" value="${ed[r.uid] ?? r.mark}" min="0" max="${weight}" step="0.25" aria-label="${ar() ? "الدرجة" : "Mark"}" style="width:84px;min-height:40px;padding:4px 8px"><button class="btn${r.sentMark != null ? " ghost" : " green"}" type="button" data-app="${esc(r.uid)}" style="min-height:40px;padding:4px 12px;white-space:nowrap">${r.sentMark != null ? bi("إعادة الإرسال", "Send again") : bi("اعتماد وإرسال", "Approve and send")}</button></span>${r.sentMark != null ? `<small>✅ ${bi(`وصلت الطالب: ${r.sentMark}`, `Sent: ${r.sentMark}`)}</small>` : ""}`;
   const seeBtn = r => T.banks[(T.sess.cfg || {}).bank] && r.ids && r.done ? `<br><button class="btn ghost" type="button" data-see="${esc(r.uid || r.rkey)}" style="min-height:34px;padding:3px 10px;margin-top:4px">👁️ ${bi("الأجوبة", "Answers")}</button>` : "";
   const lkv = T.sess.cfg && T.sess.cfg.lk || 0; let nt = $("s-lk"); if (!nt) { nt = document.createElement("p"); nt.id = "s-lk"; nt.className = "msg"; $("s-rows").closest(".tblw").before(nt); } nt.innerHTML = T.sess.mode === "on" ? GUARD.teacher.note(list, lkv) : ""; nt.hidden = !nt.innerHTML;
   const seats = {}; list.forEach(r => { if (r.board) seats[r.board] = (seats[r.board] || 0) + 1; });
   const seat = r => !r.board ? "" : `<br><span class="tag${seats[r.board] > 1 ? " bad" : ""}">📍 ${bi("لوحة", "Board")} ${esc(r.board)}${seats[r.board] > 1 ? " · " + bi("مكررة", "repeated") : ""}</span>`;
-  const more = r => { const s = T.sess; if (s.mode !== "on") return ""; const cap = s.newRules ? 30 : 5, x = r.extra || 0;
+  const c0 = T.sess.cfg || {}, endBtn = r => T.sess.mode !== "on" || !/^(open|running)$/.test(c0.status) || r.over ? "" : !r.done ? `<br><button class="btn red" type="button" data-endx="${esc(r.uid)}" style="min-height:36px;padding:3px 12px;margin-top:4px">⛔ ${bi("إنهاء امتحانه", "End this exam")}</button>`
+    : r.forced === "teacher" ? `<br><button class="btn ghost" type="button" data-undo="${esc(r.uid)}" style="min-height:34px;padding:3px 10px;margin-top:4px">↩️ ${bi("تراجع عن الإنهاء", "Undo")}</button>` : "";
+  const late = r => T.sess.mode === "on" && c0.startAt && c0.startAt.toMillis && r.joined && r.joined.toMillis && r.joined.toMillis() > c0.startAt.toMillis() ? `<br><span class="tag bad">🕒 ${bi("انضم بعد بدء الامتحان", "Joined after the start")}</span>` : "";
+  const more = r => { const s = T.sess; if (s.mode !== "on") return ""; const cap = (s.newRules ? 30 : 5) + (s.xt ? s.xt(r.uid) : 0), x = r.extra || 0;
     return (x ? `<br><small>⏱️ +${x} ${bi("د", "min")}</small>` : "") + (s.cfg && s.cfg.status === "running" && r.ids && !r.done && x + 5 <= cap ? `<br><button class="btn ghost" type="button" data-more="${esc(r.uid)}" style="min-height:34px;padding:3px 10px;margin-top:4px">⏱️ ${bi("تمديد 5 دقائق", "+5 min")}</button>` : ""); };
-  $("s-rows").innerHTML = list.map((r, i) => `<tr data-u="${esc(r.uid || "")}"><td>${i + 1}</td><td><b>${esc(r.name)}</b>${seat(r)}${T.sess.mode === "on" ? GUARD.teacher.tags(r, list, lkv) : ""}</td><td>${esc(r.stage)}</td><td>${st(r)}${more(r)}</td><td>${r.answered}/${r.n || "—"}</td><td>${r.exits ? `<span class="tag ${r.exits > 0 ? "bad" : ""}">${esc(r.exits)}</span>` : 0}${T.sess.mode === "on" ? GUARD.teacher.logBtn(r) : ""}</td><td>${r.score != null ? esc(r.score) + "/" + esc(r.total) : "—"}${r.nP != null ? `<br><small>${bi("ع", "P")} ${r.sP}/${r.nP} · ${bi("ن", "T")} ${r.sT}/${r.nT}</small>` : ""}${seeBtn(r)}</td><td>${markCell(r)}</td><td>${pracCell(r)}</td></tr>`).join("")
+  $("s-rows").innerHTML = list.map((r, i) => `<tr data-u="${esc(r.uid || "")}"><td>${i + 1}</td><td><b>${esc(r.name)}</b>${seat(r)}${late(r)}${T.sess.mode === "on" ? GUARD.teacher.tags(r, list, lkv) : ""}</td><td>${esc(r.stage)}</td><td>${st(r)}${more(r)}${endBtn(r)}</td><td>${r.answered}/${r.n || "—"}</td><td>${r.exits ? `<span class="tag ${r.exits > 0 ? "bad" : ""}">${esc(r.exits)}</span>` : 0}${T.sess.mode === "on" ? GUARD.teacher.logBtn(r) : ""}</td><td>${r.score != null ? esc(r.score) + "/" + esc(r.total) + ` <small>${bi("نقطة", "points")}</small>` : "—"}${r.nP != null ? `<br><small>${bi("ع", "P")} ${r.sP}/${r.nP} · ${bi("ن", "T")} ${r.sT}/${r.nT}</small>` : ""}${seeBtn(r)}</td><td>${markCell(r)}</td><td>${pracCell(r)}</td></tr>`).join("")
     || `<tr><td colspan="9">${bi("لم يدخل أي طالب بعد.", "No students yet.")}</td></tr>`;
   $("s-rows").querySelectorAll("[data-mk]").forEach(i => { i.oninput = () => { ed[i.dataset.mk] = i.value; }; i.onblur = () => setTimeout(() => { if (T.redraw) T.redraw(); }, 400); });
   $("s-rows").querySelectorAll("[data-app]").forEach(b => b.onclick = async () => { b.disabled = true; await T.sess.approve([b.dataset.app]); });
   $("s-rows").querySelectorAll("[data-more]").forEach(b => b.onclick = () => { b.disabled = true;
     T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.more).update({extra: firebase.firestore.FieldValue.increment(5)}).catch(e => alert(e.code || e)); });
+  $("s-rows").querySelectorAll("[data-endx]").forEach(b => b.onclick = () => endOne(list.find(r => r.uid === b.dataset.endx)));
+  $("s-rows").querySelectorAll("[data-undo]").forEach(b => b.onclick = () => { if (!confirm(ar() ? "إرجاع الطالب إلى امتحانه؟ الوقت لم يتوقف أثناء الإنهاء." : "Let the student back into the exam? The clock did not stop.")) return; b.disabled = true; const FV = firebase.firestore.FieldValue, x = FV.delete();
+    T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.undo).update({done: false, forced: x, endWhy: x, endNote: x, endBy: x, doneAt: x, back: FV.serverTimestamp()}).catch(e => { alert(e.code || e); b.disabled = false; }); });
   $("s-rows").querySelectorAll("[data-see]").forEach(b => b.onclick = () => seeAnswers(list.find(r => (r.uid || r.rkey) === b.dataset.see)));
   if (T.sess.mode === "on") GUARD.teacher.bind($("s-rows"), list, T.db.collection("exams").doc(T.sess.code));
   let all = $("s-appall"); if (all) all.remove();
@@ -1370,7 +1415,24 @@ function drawRows(list, weight) {
     if (T.sess.mode === "on") T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.pok).update({photoOk: ok === null ? firebase.firestore.FieldValue.delete() : false});
     else T.sess.regradeOff(b.dataset.pok, ok === null ? undefined : false); });
   $("s-csv").onclick = () => X.csv([[ar() ? "الاسم" : "Name", ar() ? "المرحلة" : "Stage", ar() ? "الصحيح" : "Correct", ar() ? "من" : "Of", ar() ? "الدرجة" : "Mark", ar() ? "من" : "Out of", ar() ? "العملي" : "Practical", ar() ? "من" : "Of", ar() ? "النظري" : "Theory", ar() ? "من" : "Of", ar() ? "مرات الخروج" : "Exits", ar() ? "اللوحة" : "Board", ar() ? "ملاحظة" : "Note", ar() ? "سجل الجهاز" : "Device log"],
-    ...list.map(r => [r.name, r.stage, r.score ?? "", r.total ?? "", r.mark ?? "", weight, r.sP ?? "", r.nP ?? "", r.sT ?? "", r.nT ?? "", r.exits || 0, r.board || "", r.forced === "exits" ? (ar() ? "سُلّم تلقائياً بسبب الخروج" : "auto-submitted: exits") : r.forced === "time" ? (ar() ? "انتهى الوقت" : "time up") : "", GUARD.teacher.text(r)]), ...(T.sess.away || []).map(x => [x.name, "", "", "", "", weight, "", "", "", "", "", "", ar() ? "لم يدخل" : "absent"])], `exam-${T.sess.code}.csv`);
+    ...list.map(r => [r.name, r.stage, r.score ?? "", r.total ?? "", r.mark ?? "", weight, r.sP ?? "", r.nP ?? "", r.sT ?? "", r.nT ?? "", r.exits || 0, r.board || "", r.forced === "exits" ? (ar() ? "سُلّم تلقائياً بسبب الخروج" : "auto-submitted: exits") : r.forced === "teacher" ? (ar() ? "أنهاه المراقب: " : "ended by the invigilator: ") + X.endWhy(r, !ar()) : r.forced === "time" ? (ar() ? "انتهى الوقت" : "time up") : "", GUARD.teacher.text(r)]), ...(T.sess.away || []).map(x => [x.name, "", "", "", "", weight, "", "", "", "", "", "", ar() ? "لم يدخل" : "absent"])], `exam-${T.sess.code}.csv`);
+}
+// the invigilator ends one student's exam, with one reason or more; the answers so far stay and are marked as usual
+function endOne(r) {
+  if (!r) return; const d = document.createElement("dialog"); d.className = "evd"; d.id = "endx";
+  d.innerHTML = `<h3 style="margin-top:0">⛔ ${bi("إنهاء امتحان الطالب", "End this student's exam")}: ${esc(r.name)}</h3><p>${bi("اختر سبباً أو أكثر. يُقفل الامتحان على هاتفه فوراً، ويظهر له السبب، وتُحفظ إجاباته حتى هذه اللحظة لتقرر درجته.", "Choose one reason or more. The exam closes on the student's phone at once and shows the reason; the answers so far are kept for you to decide the mark.")}</p>
+    <div style="display:grid;gap:4px">${Object.entries(X.END_WHY).map(([k, v]) => `<label style="display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer"><input type="checkbox" value="${k}" style="width:20px;height:20px;flex:none"><span>${bi(...v)}</span></label>`).join("")}</div>
+    <label data-o hidden style="display:block;margin-top:6px">${bi("اكتب السبب", "Write the reason")}<input type="text" maxlength="200" style="display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;padding:8px 12px"></label><p class="msg err" hidden></p>
+    <div class="row" style="margin-top:12px;position:sticky;bottom:-18px;background:var(--bg,#fff);padding:10px 0"><button class="btn red" type="button" data-y>⛔ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button><button class="btn ghost" type="button" data-n>${bi("إلغاء", "Cancel")}</button></div>`;
+  document.body.appendChild(d); const o = d.querySelector("[data-o]"), m = d.querySelector(".msg"), note = o.querySelector("input"), on = () => [...d.querySelectorAll("input:checked")].map(i => i.value), say = h => { m.hidden = false; m.innerHTML = h; };
+  d.querySelectorAll("[type=checkbox]").forEach(i => i.onchange = () => { o.hidden = !on().includes("other"); m.hidden = true; });
+  d.querySelector("[data-n]").onclick = () => d.close(); d.onclose = () => d.remove();
+  d.querySelector("[data-y]").onclick = async e => { const w = on(), n = note.value.trim(), b = e.currentTarget; if (!w.length) return say(bi("اختر سبباً واحداً على الأقل.", "Choose at least one reason.")); if (w.includes("other") && !n) return say(bi("اكتب السبب.", "Write the reason."));
+    b.disabled = true; const ref = T.db.collection("exams").doc(T.sess.code).collection("att").doc(r.uid);
+    try { const a = (await ref.get()).data() || {}; if (a.done) { d.close(); return alert(ar() ? "سلّم الطالب امتحانه قبل الإنهاء." : "The student had already submitted."); }
+      await ref.update({done: true, forced: "teacher", endWhy: w, endNote: w.includes("other") ? n : "", endBy: lowE(T.user.email), doneAt: firebase.firestore.FieldValue.serverTimestamp()}); d.close(); }
+    catch (x) { say(esc(x.code || String(x))); b.disabled = false; } };
+  d.showModal();
 }
 // the class at a glance: average, pass rate, who has not come, and the questions most students missed
 async function expected() {   // [{uid, name}] of everyone who should sit this exam; null for an open one
@@ -1381,20 +1443,46 @@ async function expected() {   // [{uid, name}] of everyone who should sit this e
   if (S.exp && !S.exp.length) S.exp = null;
   return S.exp;
 }
+// quality of each question, as large exam systems report it: facility = share of the marks earned on it; discrimination = correlation
+// between the mark on the question and the mark on the rest of the paper. With few papers the second says nothing, so it waits for 10.
+const ITEM_MIN = 10;
+function itemStats(Q) {
+  return Object.entries(Q).map(([id, k], i) => { const n = k.n, w = k.q.pt || 1, xs = k.xy.map(p => +p[0] || 0), ys = k.xy.map(p => +p[1] || 0), m = a => a.reduce((x, y) => x + y, 0) / n, mx = m(xs), my = m(ys);
+    let c = 0, vx = 0, vy = 0; xs.forEach((x, j) => { c += (x - mx) * (ys[j] - my); vx += (x - mx) ** 2; vy += (ys[j] - my) ** 2; });
+    const f = Math.round(mx / w * 100), d = n >= ITEM_MIN && vx > 1e-9 && vy > 1e-9 ? Math.round(c / Math.sqrt(vx * vy) * 100) : null;
+    const v = n < ITEM_MIN ? "few" : d != null && d < 0 ? "bad" : f <= 5 ? "bad" : d != null && d < 20 ? "weak" : f >= 95 ? "easy" : "good";
+    return {id, q: k.q, x: k.q.x, n, f, d, v}; }).sort((a, b) => ["bad", "weak", "easy", "few", "good"].indexOf(a.v) - ["bad", "weak", "easy", "few", "good"].indexOf(b.v) || a.f - b.f);
+}
+const ITEM_V = {bad: ["🔴 راجع السؤال أو مفتاح إجابته", "Check the question or its key"], weak: ["🟠 تمييز ضعيف", "Weak discrimination"], easy: ["🟡 سهل جداً", "Very easy"], few: ["⚪ الأوراق قليلة", "Too few papers"], good: ["🟢 جيد", "Good"]};
+function itemsHTML(L, S) {
+  if (!L.length) return ""; const en = !ar(), o = (v, a, e) => `<option value="${v}">${en ? e : a}</option>`, sel = (id, a, e, h) => `<label style="flex:1 1 150px">${bi(a, e)} <select id="${id}">${o("", "الكل", "All")}${h}</select></label>`;
+  return `<details${S.itemsOpen ? " open" : ""} id="s-items"><summary>🔬 ${bi("تحليل جودة الأسئلة", "Question quality")} (${L.length})</summary>
+    <p class="lead" style="margin:6px 0">${bi(`السهولة: نسبة الدرجات التي حصل عليها الطلاب في السؤال. التمييز: هل يصيب فيه المتفوقون أكثر من غيرهم، ويُحسب بعد ${ITEM_MIN} أوراق على الأقل.`, `Facility: the share of the marks earned on the question. Discrimination: whether stronger students do better on it, worked out from ${ITEM_MIN} papers or more.`)}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${sel("si-v", "الحكم", "Verdict", Object.entries(ITEM_V).map(([k, v]) => o(k, v[0], v[1])).join(""))}${sel("si-f", "السهولة", "Facility", o("0-34", "صعب: 0–34%", "Hard: 0–34%") + o("35-65", "متوسط: 35–65%", "Medium: 35–65%") + o("66-94", "سهل: 66–94%", "Easy: 66–94%") + o("95-100", "سهل جداً: 95–100%", "Very easy: 95–100%"))}${sel("si-d", "التمييز", "Discrimination", o("-100--1", "سالب", "Negative") + o("0-19", "ضعيف جداً: 0–19", "Very weak: 0–19") + o("20-29", "ضعيف: 20–29", "Weak: 20–29") + o("30-49", "كافٍ: 30–49", "Adequate: 30–49") + o("50-100", "جيد جداً: 50 فأكثر", "Very good: 50+"))}</div>
+    <div style="overflow-x:auto" tabindex="0"><table class="tbl"><thead><tr><th>${bi("السؤال", "Question")}</th><th>${bi("التجربة", "Exp.")}</th><th>${bi("الأوراق", "Papers")}</th><th>${bi("السهولة", "Facility")}</th><th>${bi("التمييز", "Discrimination")}</th><th>${bi("الحكم", "Verdict")}</th></tr></thead><tbody id="si-rows"></tbody></table></div></details>`;
+}
+function itemsUI(L, S) {
+  if (!$("si-rows")) return; const F = S.itemF = S.itemF || {}, inR = (v, r) => { const m = /^(-?\d+)-(-?\d+)$/.exec(r); return v != null && v >= +m[1] && v <= +m[2]; };
+  const draw = () => { const R = L.filter(i => (!F.v || i.v === F.v) && (!F.f || inR(i.f, F.f)) && (!F.d || inR(i.d, F.d)));
+    $("si-rows").innerHTML = R.map(i => `<tr><td style="min-width:220px">${X.rtlHTML(i.q.t || "")}</td><td>${esc(i.x == null ? "" : i.x)}</td><td>${i.n}</td><td dir="ltr">${i.f}%</td><td dir="ltr">${i.d == null ? "–" : i.d}</td><td>${bi(...ITEM_V[i.v])}</td></tr>`).join("") || `<tr><td colspan="6">${bi("لا توجد أسئلة بهذه الفلاتر.", "No questions match these filters.")}</td></tr>`; };
+  ["v", "f", "d"].forEach(k => { const e = $("si-" + k); if (!e) return; e.value = F[k] || ""; e.onchange = () => { F[k] = e.value; draw(); }; }); draw();
+}
 async function drawStats(list, weight) {
   const box = $("s-stats"), S = T.sess, exp = await expected(); if (T.sess !== S || !box) return;
   const M = list.filter(r => !r.securityHold && r.mark != null && r.total), pct = r => r.score / r.total * 100, avg = M.length ? M.reduce((a, r) => a + r.mark, 0) / M.length : 0, f = x => +x.toFixed(2);
   const here = new Set(list.map(r => r.uid).filter(Boolean)), names = new Set(list.map(r => r.name)), away = exp ? exp.filter(x => !(x.uid && here.has(x.uid)) && !names.has(x.name)) : []; S.away = away;
   const out = exp && S.mode === "off" ? list.filter(r => r.uid && !exp.some(x => x.uid === r.uid)) : [];
   const b = T.banks[(S.cfg || {}).bank], Q = {};
-  if (b) { const km = keyMap(b); M.forEach(r => (r.ids || []).forEach(id => { const q = km[id]; if (!q) return; const k = Q[id] = Q[id] || {n: 0, ok: 0, q}; k.n++; if (X.gradeOne(q, (r.ans || {})[id])) k.ok++; })); }
+  if (b) { const km = keyMap(b); M.forEach(r => (r.ids || []).forEach(id => { const q = km[id]; if (!q) return; const k = Q[id] = Q[id] || {n: 0, ok: 0, q, xy: []}, g = X.gradeOne(q, (r.ans || {})[id]); k.n++; if (g) k.ok++; k.xy.push([g, r.score - g]); })); }
+  const items = itemStats(Q);
   const hard = Object.values(Q).filter(k => k.n >= 2 && k.ok / k.n < .5).sort((x, y) => x.ok / x.n - y.ok / y.n || y.n - x.n).slice(0, 5);
   const t = (a, e, v) => `<div><span>${bi(a, e)}</span><b>${v}</b></div>`;
   box.innerHTML = !list.length && !exp ? "" : `<div class="meta" style="margin:10px 0">${exp ? t("دخلوا", "Entered", `${exp.length - away.length} / ${exp.length}`) : t("دخلوا", "Entered", list.length)}${t("سلّموا", "Submitted", list.filter(r => r.done).length)}${M.length ? t("المعدل", "Average", `${f(avg)} / ${weight}`) + t("أعلى درجة", "Highest", f(Math.max(...M.map(r => r.mark)))) + t("أدنى درجة", "Lowest", f(Math.min(...M.map(r => r.mark)))) + t("نسبة النجاح", "Pass rate", Math.round(M.filter(r => weight ? r.mark / weight >= .5 : pct(r) >= 50).length / M.length * 100) + "%") : ""}</div>
     ${away.length ? `<details${S.awayOpen ? " open" : ""} id="s-away"><summary>🚫 ${bi(`لم يدخلوا (${away.length})`, `Not here (${away.length})`)}</summary><p class="lead" style="margin:6px 0">${away.map(x => esc(x.name)).join("، ")}</p></details>` : ""}
     ${out.length ? `<p class="msg err">⚠️ ${bi("نتائج من خارج قائمة الطلبة: ", "Results from outside the list: ")}${out.map(r => esc(r.name)).join("، ")}</p>` : ""}
-    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}</div>`).join("")}</details>` : ""}`;
-  [["s-away", "awayOpen"], ["s-hard", "hardOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
+    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}`;
+  itemsUI(items, S);
+  [["s-away", "awayOpen"], ["s-hard", "hardOpen"], ["s-items", "itemsOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
 }
 // one student's paper: each question, the answer given and the right one
 function seeAnswers(r) {
@@ -1449,7 +1537,7 @@ function openOnline(sid) {
   const ref = T.db.collection("exams").doc(sid); let ex = null, atts = [];
   // the changing code: the last four are accepted (about two minutes), so a slow student still gets in
   let toks = [], tokAt = 0; const gate = ref.collection("gate").doc("g");
-  const joinUrl = () => X.BASE + "/exam/#j=" + sid + (ex && ex.rot && toks.length ? "&k=" + toks[toks.length - 1] : "") + (ex && ex.status !== "ended" && T.sess.admit ? "&a=" + T.sess.admit : "");
+  const joinUrl = () => X.BASE + "/exam/#j=" + sid + (ex && ex.rot && toks.length ? "&k=" + toks[toks.length - 1] : "") + (ex && ex.status === "open" && T.sess.admit ? "&a=" + T.sess.admit : "");
   const rotate = () => { if (!ex || !ex.rot || !T.sess.newRules || ex.status === "ended" || Date.now() - tokAt < 30000) return; tokAt = Date.now(); gate.set({t: [...toks.slice(-3), newTok()]}).catch(() => {}); };
   const sess = T.sess;
   T.unsub.push(gate.onSnapshot(d => { const first = !sess.newRules; sess.newRules = true; toks = (d.exists && d.data().t) || []; if (!first) tokAt = Date.now(); if (ex && ex.rot && toks.length) joinQR(ex, joinUrl(), sid); if (ex) regrade(); }, () => {}));
@@ -1457,8 +1545,8 @@ function openOnline(sid) {
     if (!ex) return; const b = T.banks[ex.bank];
     const ended = ex.status === "ended" || (ex.startAt && Date.now() > ex.startAt.toMillis() + ex.dur * 60000 + 20000);
     const over = a => ended && (!a.extra || !ex.startAt || Date.now() > ex.startAt.toMillis() + (ex.dur + a.extra) * 60000 + 20000);
-    const list = atts.map(a => { const r = {...a, answered: Object.values(a.ans || {}).filter(v => v !== "" && v !== null).length, n: (a.ids || []).length || ex.n};
-      if (b && (a.done || (a.ids && over(a)))) {
+    const list = atts.map(a => { const r = {...a, over: !a.done && over(a), answered: Object.values(a.ans || {}).filter(v => v !== "" && v !== null).length, n: (a.ids || []).length || ex.n};
+      if (b && a.ids && (a.done || over(a))) {   // ended before the paper opened: nothing to mark
         const g = X.assessPaper(b, ex, sid + ":" + a.uid, a.ids, a.ans, a.photoOk);
         const historic = !ex.paperV && ex.status === "ended" && a.mark != null;
         if (!g || !g.matches) {
@@ -1506,24 +1594,37 @@ function openOnline(sid) {
     head(); };
   let admN = 0;
   const admitBox = () => { let b = $("s-adm"); if (!b) { $("s-qr").insertAdjacentHTML("afterend", `<div id="s-adm" style="margin:6px 0;text-align:start;font-size:.92em"></div>`); b = $("s-adm"); }
-    b.innerHTML = ex.status === "ended" ? "" : `<label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="s-admc"${T.sess.admit ? " checked" : ""} style="margin-top:4px">
+    b.innerHTML = ex.status === "ended" ? "" : ex.status === "running" ? `<p class="msg" style="margin:0">🔒 ${bi("أُغلق الانضمام عند بدء الامتحان. الباركود الآن يُرجع المسجلين قبل البدء فقط.", "Joining closed when the exam started. The code now only brings back students who had registered.")}</p>` : `<label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="s-admc"${T.sess.admit ? " checked" : ""} style="margin-top:4px">
       <span><b>➕ ${bi("إضافة تلقائية لمن يمسح الباركود", "Add whoever scans the QR")}</b><br><small style="opacity:.8">${T.sess.admErr ? bi("لم تُنشر قواعد الإضافة بالباركود بعد.", "The QR admission rules are not published yet.")
         : T.sess.admit ? bi(`الطالب الموثّق الذي يمسح هذا الباركود يُضاف إلى طلبة الامتحان فوراً، حتى لو لم يكن في القائمة أو الشعبة. أُضيف به: <b>${admN}</b>`, `A verified student who scans this QR joins the exam's students at once. Added so far: <b>${admN}</b>`)
         : bi("الباركود يُدخل الطلبة المحددين فقط.", "The QR admits only the chosen students.")}</small></span></label>`;
     const c = $("s-admc"); if (c) c.onchange = () => setAdmit(c.checked); };
-  T.unsub.push(ref.collection("in").onSnapshot(s => { admN = s.size; if (ex) admitBox(); }, () => {}));
+  T.unsub.push(ref.collection("in").onSnapshot(s => { admN = sess.scanned = s.size; if (ex) admitBox(); }, () => {}));
   T.sess.admit = null; let admInit = false;
   T.unsub.push(ref.onSnapshot(d => {
     ex = d.data(); if (!ex) return;
     T.sess.cfg = ex; syncGroup();
     if (!admInit) { admInit = true;   // off until the teacher ticks it; an exam that already has an admission code keeps it on every device
       if (ex.status !== "ended") admRef.get().then(a => { if (a.exists && T.sess === sess) { sess.admit = a.data().code; head(); } }).catch(() => {}); }
-    head(); ctlOnline(ref, ex); regrade();
+    head(); ctlOnline(ref, ex); regrade(); extraTime();
   }));
-  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); regrade(); }));
+  // extra time set beforehand for chosen students of the section (classes/{cid}/meta/extra, exam/section.js): given once, as each of them joins
+  let XT = null, xtAsked = false; const xtDone = new Set();
+  const extraTime = () => { if (!ex || !ex.classId || ex.status === "ended") return;
+    if (!xtAsked) { xtAsked = true; T.db.collection("classes").doc(ex.classId).collection("meta").doc("extra").get().then(d => { XT = (d.data() || {}).m || {}; extraTime(); }).catch(() => {}); }
+    if (XT) sess.xt = u => X.extraMin(ex.dur, XT[u]);
+    if (XT) atts.forEach(a => { const m = X.extraMin(ex.dur, XT[a.uid]); if (!m || a.done || a.extra != null || xtDone.has(a.uid)) return; xtDone.add(a.uid);
+      ref.collection("att").doc(a.uid).update({extra: m}).catch(() => xtDone.delete(a.uid)); }); };
+  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); sess.joined = atts.length; regrade(); extraTime(); }));
+  // past the allowed exits but not handed in (the phone was closed, lost its connection, or runs an old copy of the app): the dashboard
+  // hands the paper in itself, after a few seconds left for the student's own phone to do it
+  const seen = {}, overLimit = () => { if (ex.status !== "running") return; atts.forEach(a => { if (a.done || !a.ids) return; const n = GUARD.teacher.exits(a); if (n <= ex.maxExits) { delete seen[a.uid]; return; }
+    if (!seen[a.uid]) seen[a.uid] = Date.now(); if (Date.now() - seen[a.uid] < 6000) return; seen[a.uid] = Date.now() + 20000;
+    ref.collection("att").doc(a.uid).update({done: true, forced: "exits", exits: n, doneAt: firebase.firestore.FieldValue.serverTimestamp()}).catch(() => {}); }); };
   const t = setInterval(() => {
     if (!ex || T.sess.code !== sid) return clearInterval(t);
     rotate();
+    overLimit();
     if (ex.status === "running" && ex.startAt) { const late = Math.max(0, ...atts.map(a => a.done ? 0 : a.extra || 0)) * 60, left = (ex.startAt.toMillis() + ex.dur * 60000 - Date.now()) / 1000; $("m-left").textContent = X.fmtTime(left);
       if (left + late < -20) { ref.update({status: "ended"}).catch(() => {}); } }
     else $("m-left").textContent = ex.status === "ended" ? (ar() ? "انتهى" : "Ended") : "—";
@@ -1532,10 +1633,11 @@ function openOnline(sid) {
 }
 function ctlOnline(ref, ex) {
   const c = $("s-ctl"); $("s-scan-card").hidden = true;
-  if (ex.status === "open") c.innerHTML = `<button class="btn big green" id="c-start" type="button">▶️ ${bi("ابدأ الامتحان للجميع", "Start the exam for everyone")}</button><p class="lead">${bi("اطلب من الطلاب مسح الباركود والتسجيل، ثم اضغط ابدأ.", "Ask students to scan and register, then press start.")}${GRP() ? " " + bi("أو أرسل الباركود إلى المحادثة ليدخلوا منها.", "Or send the code to the chat.") : ""}</p><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان وإغلاق الدخول", "End the exam and close entry")}</button>`;
+  if (ex.status === "open") c.innerHTML = `<button class="btn big green" id="c-start" type="button">▶️ ${bi("ابدأ الامتحان للجميع", "Start the exam for everyone")}</button><p class="lead">${bi("اطلب من الطلاب مسح الباركود والتسجيل، ثم اضغط ابدأ. يُغلق الانضمام عند البدء.", "Ask students to scan and register, then press start. Joining closes at the start.")}${GRP() ? " " + bi("أو أرسل الباركود إلى المحادثة ليدخلوا منها.", "Or send the code to the chat.") : ""}</p><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان وإغلاق الدخول", "End the exam and close entry")}</button>`;
   else if (ex.status === "running") c.innerHTML = `<button class="btn blue" id="c-more" type="button">⏱️ ${bi("+5 دقائق", "+5 min")}</button><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button>`;
   else c.innerHTML = `<p class="msg ok">${ex.review ? bi("انتهى الامتحان. دقّق الأجوبة ثم اعتمد الدرجات من الجدول لتصل الطلاب.", "The exam has ended. Check the answers, then approve the marks in the table to send them to the students.") : bi("انتهى الامتحان. الدرجات في الجدول ويمكن تصديرها.", "The exam has ended. Marks are in the table and can be exported.")}</p>`;
-  const s = $("c-start"); if (s) s.onclick = () => ref.update({status: "running", startAt: firebase.firestore.FieldValue.serverTimestamp()});
+  const s = $("c-start"); if (s) s.onclick = () => { const j = T.sess.joined || 0, w = Math.max(0, (T.sess.scanned || 0) - j);
+    if (confirm(ar() ? `سجّل للامتحان: ${j}${w ? `\nمسحوا الباركود ولم يكملوا التسجيل: ${w}` : ""}\n\nعند البدء يُغلق الانضمام، ولا يستطيع أحد غير المسجلين الدخول. هل تبدأ الآن؟` : `Registered: ${j}${w ? `\nScanned but not registered: ${w}` : ""}\n\nJoining closes at the start; nobody else can enter. Start now?`)) ref.update({status: "running", startAt: firebase.firestore.FieldValue.serverTimestamp()}); };
   const m = $("c-more"); if (m) m.onclick = () => ref.update({dur: firebase.firestore.FieldValue.increment(5)});
   const e = $("c-end"); if (e) e.onclick = () => { if (confirm(ar() ? "إنهاء الامتحان لجميع الطلاب؟" : "End the exam for all students?")) ref.update({status: "ended"}); };
 }

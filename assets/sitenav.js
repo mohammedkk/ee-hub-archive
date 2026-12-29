@@ -21,7 +21,9 @@ const MENU = [
     ["/curriculum.html", "المناهج", "Curricula"],
     ["/quiz.html", "الاختبارات", "Quizzes"],
     ["/exam/me.html", "امتحانات المختبر", "Lab exams"],
+    ["/exam/tasks.html", "الواجبات واستبيان المادة", "Assignments and course survey"],
     ["/exam/attendance.html", "سجل حضور المختبر", "Lab attendance"],
+    ["/exam/live.html", "🔴 الجلسات المباشرة", "🔴 Live sessions"],
     ["/exam/devices.html", "سجل أجهزة المختبر", "Lab equipment"],
     ["/exam/safety.html", "اختبار السلامة المختبرية", "Lab safety test"],
     ["/exam/booking.html", "حجز لوحات المختبر", "Lab board booking"],
@@ -57,6 +59,7 @@ const MENU = [
   {ar: "ℹ️ حول التطبيق", en: "ℹ️ About", about: true, items: [
     ["/credit/#pay", "💳 آلية الدفع وشحن الرصيد", "💳 Payment and top-up"],
     ["/credit/#balance", "🔋 رصيدي المتبقي", "🔋 My remaining credit"],
+    ["/privacy/", "🔒 الخصوصية وبيانات المستخدمين", "🔒 Privacy and user data"],
     ["#about-app", "🔄 إصدار التطبيق وتحديثه", "🔄 App version and update"]]}
 ];
 const bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e}</span>`;
@@ -125,8 +128,11 @@ function mountSupport(){
 html:not([data-lang=en]) #site-support-shortcut [lang=en],html[data-lang=en] #site-support-shortcut [lang=ar]{display:none!important}
 body:has(#offbar:not([hidden])) #site-support-shortcut,body:has(#mhk-update-bar:not([hidden])) #site-support-shortcut{bottom:88px}
 @media(max-width:760px){html,body{overflow-x:clip}#site-support-shortcut{bottom:max(12px,env(safe-area-inset-bottom));inset-inline-end:9px;padding:7px 11px;min-height:42px;font-size:13px}body:has(textarea:focus,input:focus,select:focus) #site-support-shortcut{visibility:hidden}}
+@media(max-width:760px){#site-support-shortcut.compact{padding:7px;gap:0}#site-support-shortcut.compact>[lang]{display:none!important}}
 @media print{#site-support-shortcut{display:none!important}}`;document.head.appendChild(style)}
   if(!a){a=document.createElement("a");a.id="site-support-shortcut";a.href="/hub/#assistant?mode=support";a.innerHTML='<span class="support-icon" aria-hidden="true">?</span>'+bi("الدعم التقني","Support");document.body.appendChild(a)}
+  /* on a phone the simulators need the whole width: the support button shrinks to its "?" there */
+  if(/^\/(vlab|sim)\//.test(location.pathname)){a.classList.add("compact");a.title="الدعم التقني | Technical support";a.setAttribute("aria-label",a.title)}
 }
 // Home has its own static rich menu. Add only the support entry and the promotional card at runtime.
 function mountHomeSupport(){
@@ -344,7 +350,7 @@ function updates() {
   setInterval(()=>{if(available){bar();if(Date.now()>=deadline&&!protectedWork())refresh();}check();},CHECK);
 }
 // ---------- levels: students and teachers rise with a score in hours (window.MHKLab.score): time in the app + time in
-// the labs + half an hour for each experiment marked done.
+// the labs + half an hour for each experiment marked done (one for every 10 minutes in the labs).
 // 1 new · 2 active (5 h) · 3 advanced (15 h) · 4 expert (30 h) · 5 distinguished (50 h). From level 2 a student may open a work group.
 const LEVEL_MIN = [0, 300, 900, 1800, 3000];   // students
 const levelMins = role => (role === "tch" ? [0, 300, 900, 1800] : LEVEL_MIN);   // teachers have four levels: new, active (5 h), advanced (15 h), distinguished (30 h)
@@ -450,7 +456,7 @@ function levelLines(p, en) {
     T(`• وقتك في التطبيق: ${p.app ? hmText(p.app) : "لا يوجد بعد"}`, `• time in the app: ${hmText(p.app, 1)}`),
     T(`• وقتك في المختبرات: ${p.lab ? hmText(p.lab) : "لا يوجد بعد"}`, `• time in the labs: ${hmText(p.lab, 1)}`),
     T(`• وقتك في المكتبة: ${p.read ? hmText(p.read) : "لا يوجد بعد"}`, `• time in the library: ${hmText(p.read, 1)}`),
-    T(`• التجارب المنجزة: ${p.done || 0} (كل تجربة بنصف ساعة)`, `• experiments done: ${p.done || 0} (half an hour each)`),
+    T(`• التجارب المنجزة: ${p.done || 0} (كل تجربة بنصف ساعة، وتُحتسب واحدة لكل 10 دقائق في المختبرات)`, `• experiments counted: ${p.done || 0} (half an hour each, one for every 10 minutes in the labs)`),
     ...(p.plus ? [T(`• نقاط التقييم من الأساتذة: ${p.plus} (كل نقطة بساعة)`, `• evaluation points from teachers: ${p.plus} (an hour each)`)] : []), ...(p.talk ? [T(`• أسئلتك وإجاباتك لزملائك: ${hmText(p.talk)}`, `• your questions and answers to classmates: ${hmText(p.talk, 1)}`)] : []), ...(p.boost ? [T(`• ترقية بطلب من أستاذك: ${hmText(p.boost)}`, `• promotion asked by your teacher: ${hmText(p.boost, 1)}`)] : []));
   const perk = n => p.role === "stu" && PERKS[n - 1] ? PERKS[n - 1].map(x => "• " + x[en ? 1 : 0]) : [];
   if (lv.next) { const left = lv.next - pts, nx = LEVELS[p.role][lv.n], ex = Math.ceil(left / 30);
@@ -460,8 +466,8 @@ function levelLines(p, en) {
       T("1. استعمل التطبيق: يُحتسب وقتك وأنت تتصفح الملازم والمحاكيات.", "1. Use the app: your time with the manuals and simulators counts."),
       T("2. اعمل في صفحات المختبرات: يُحتسب وقتها إضافةً إلى وقت التطبيق.", "2. Work on the lab pages: their time counts on top of the app time."),
       T("3. اقرأ في المكتبة: يُحتسب وقت قراءتك في كل كتاب ومصدر، ويظهر في «مكتبتي».", "3. Read in the library: your reading time in each book and source counts, and shows under “My library”."),
-      T(`4. أشّر «أنجزت» على كل تجربة تُكملها فعلاً: كل تجربة تضيف نصف ساعة${ex <= 20 ? ` (أي أن ${arN(ex, "تجربة واحدة تكفي", "تجربتين تكفيان", "تجارب تكفي", "تجربة تكفي")} لبلوغ المستوى التالي)` : ""}.`,
-        `4. Tick “Done” on each experiment you really finish: each adds half an hour${ex <= 20 ? ` (${ex} would be enough for the next level)` : ""}.`));
+      T(`4. أشّر «أنجزت» على كل تجربة تُكملها فعلاً: كل تجربة تضيف نصف ساعة، وتُحتسب واحدة لكل 10 دقائق من وقتك في المختبرات${ex <= 20 ? ` (أي أن ${arN(ex, "تجربة واحدة تكفي", "تجربتين تكفيان", "تجارب تكفي", "تجربة تكفي")} لبلوغ المستوى التالي)` : ""}.`,
+        `4. Tick “Done” on each experiment you really finish: each adds half an hour, one for every 10 minutes of your lab time${ex <= 20 ? ` (${ex} would be enough for the next level)` : ""}.`));
     if (lv.n + 1 === PHONE_FROM) L.push("", T("عند بلوغ المستوى 3 توثّق رقم هاتفك من «صفحتي» لتُفتح لك صلاحياته.", "At level 3 you confirm your phone number on “My page” to open its permissions."));
     const pk = perk(lv.n + 1); if (pk.length) L.push("", T("ما يضيفه لك المستوى التالي:", "What the next level adds:"), ...pk);
   } else L.push("", T("بلغت أعلى مستوى في التطبيق.", "You have reached the top level."));
@@ -519,7 +525,7 @@ function guide() {
   d.style.cssText = "position:fixed;inset:0;z-index:99997;background:rgba(4,16,22,.88);display:flex;align-items:center;justify-content:center;padding:12px";
   d.innerHTML = `<div style="width:min(420px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px">
     <video src="/assets/video/register-guide.mp4?v=2" poster="/assets/video/register-guide.jpg?v=2" controls autoplay playsinline preload="auto" style="width:100%;max-height:calc(100vh - 90px);border-radius:16px;background:#0b4f6c;aspect-ratio:9/16"></video>
-    <div style="display:flex;gap:8px;justify-content:center"><a href="/account.html" style="background:#c2571a;color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;text-decoration:none">${bi("👤 صفحتي", "👤 My page")}</a>
+    <div style="display:flex;gap:8px;justify-content:center"><a href="/account.html" style="background:#b5501a;color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;text-decoration:none">${bi("👤 صفحتي", "👤 My page")}</a>
     <button type="button" data-x style="font:inherit;background:transparent;color:#fff;border:1.5px solid #fff;border-radius:10px;padding:10px 18px;cursor:pointer">${bi("إغلاق", "Close")}</button></div></div>`;
   const close = () => { d.remove(); if (location.hash === "#guide") try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} };
   d.onclick = e => { if (e.target === d || e.target.closest("[data-x]")) close(); };
@@ -531,8 +537,8 @@ if (typeof document !== "undefined" && typeof location !== "undefined") {
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#guide"]'); if (a) { e.preventDefault(); closeAll && closeAll(); guide(); } });
 }
 // numbers and filters on every table of the dashboards and account pages (assets/tables.js); not on exam papers or simulators
-if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=01fa3fb2"; s.defer = true; document.head.append(s); }
-window.SiteNav = {CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
+if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster|live)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=e0fdc2bd"; s.defer = true; document.head.append(s); }
+window.SiteNav = {SIMS, CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
 // new features under trial carry data-beta: the top level (students 5, teachers 4) sees them first
 if (typeof document !== "undefined") addEventListener("DOMContentLoaded", () => { const ml = myLevel(); if (!LEVELS[ml.role] || ml.n < LEVELS[ml.role].length) document.querySelectorAll("[data-beta]").forEach(e => { e.hidden = true; }); });
 if (typeof document !== "undefined") {
@@ -542,7 +548,7 @@ if (typeof document !== "undefined") {
   addEventListener("hashchange",mountSupport);
   updates(); presence();
   // the owner's preview goes on over pages that do not load it themselves (the hub)
-  try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=cb1841e9"; document.head.appendChild(s); } } catch (e) {}
+  try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=253cc484"; document.head.appendChild(s); } } catch (e) {}
 }
 // screen readers and the keyboard: a field takes the name of the label beside it; a box that scrolls sideways can be reached with Tab
 if (typeof document !== "undefined") { let n = 0; const name = root => {
@@ -551,6 +557,28 @@ if (typeof document !== "undefined") { let n = 0; const name = root => {
     if (!l) { const p = f.parentElement, q = p && (p.previousElementSibling && /^(LABEL|TH|TD|DT|B|SPAN)$/.test(p.previousElementSibling.tagName) ? p.previousElementSibling : p.querySelector(":scope>label")); if (q && q.textContent.trim() && !q.contains(f)) l = q; }
     if (l) { if (!l.id) l.id = "fl-" + (++n); f.setAttribute("aria-labelledby", l.id); } else if (f.placeholder) f.setAttribute("aria-label", f.placeholder); });
   root.querySelectorAll('[style*="overflow"],.tblw,.lviz-w,.eq').forEach(b => { if (b.scrollWidth > b.clientWidth + 1 && !b.hasAttribute("tabindex") && !b.querySelector("a,button,input,select,textarea,[tabindex]")) b.tabIndex = 0; }); };
-  const soon = () => { clearTimeout(soon.t); soon.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => name(document)), 700); };
-  addEventListener("load", soon); addEventListener("change", soon, true); addEventListener("click", soon, true); addEventListener("hashchange", soon); }
+  // Inside Arabic text the browser puts "3.5 V" on screen as "V 3.5", "8000 × 8 = 64000" back to front and "−2" as "2−".
+  // Such a value is wrapped in the invisible isolate marks U+2066 and U+2069, so it reads left to right.
+  const NUM = "(?:[−+±-](?=\\d))?\\d+(?:[.,]\\d+)*", UNIT = "(?:[kKMGTmµμnp]?(?:Vp-p|Vpp|Vrms|VAR|VAh|VA|Var|var|Wh|Ah|V|A|Ω|W|Hz|F|H|S|J|N·m|N|T|m[²³]|m|g|b\\/s|bit\\/s|bps|baud|bar|eV|s|min)|dB[im]?|pu|BTU\\/h|Counts|rpm|hp|°C|°F|K|%|ECTS)(?:\\/[A-Za-zµ°²³]+)?(?![A-Za-z\\u0621-\\u064a])",
+    GRP = "\\([^()\\u0590-\\u08ff\\u2066\\u2069]*\\d[^()\\u0590-\\u08ff\\u2066\\u2069]*\\)", VAL = "√?" + NUM + "(?:°|\\s?" + UNIT + ")?(?:" + GRP + ")?", OP = "\\s?[=×÷+−≈≤≥<>/^·]\\s?",
+    TOK = "(?:" + VAL + "|" + GRP + "|[A-Za-z√ΔβτωπΦζ][\\w₀-₉²³⁰-⁹⁻·√()]*)", EXPR = new RegExp("(^|[^\\w.,\\u2066−+^√-])((?:" + VAL + "|" + GRP + "(?=" + OP + "))(?:" + OP + TOK + ")*)(?![\\w])", "g"),
+    SKIP = /^(SCRIPT|STYLE|TEXTAREA|PRE|CODE|OPTION|BDI|KBD)$/;
+  // after a Latin letter ("Vmin = 1 V") the browser already keeps the order, so only values that follow Arabic, or open the text, are wrapped
+  const isolate = t => { if (t.indexOf("\u2066") >= 0) return t; let ltr = false, at = 0;
+    return t.replace(EXPR, (all, pre, x, i) => { const s = (t.slice(at, i) + pre).match(/[A-Za-z\u0370-\u03ff\u0590-\u08ff\u200f]/g); if (s) ltr = /[A-Za-z\u0370-\u03ff]/.test(s.pop()); at = i + all.length;
+      if (ltr || !(/\s\D|[=×÷≈≤≥^√]/.test(x) || /^[−+±-]/.test(x) && !/^\s?\d/.test(t.slice(at)))) { const m = x.match(/[A-Za-zΩµ]/); if (m) ltr = true; return all; }
+      return pre + "\u2066" + x + "\u2069"; }); };
+  window.EE_BIDI = isolate;
+  const values = root => { const w = document.createTreeWalker(root, 4), L = []; let t;
+    while ((t = w.nextNode())) if (/\d/.test(t.data) && t.data.length > 1) L.push(t);
+    for (const t of L) { const e = t.parentElement; if (!e || SKIP.test(e.tagName) || e.closest("pre,code,textarea,[contenteditable],[dir=ltr]")) continue;
+      const v = isolate(t.data); if (v !== t.data && getComputedStyle(e).direction === "rtl") t.data = v; } };
+  // text the page writes later (steps, checks, messages); a read-out that keeps changing is left alone, so it does not flicker
+  const seen = new WeakMap(), wait = new Set(); let tm = 0;
+  const flush = () => { tm = 0; wait.forEach(e => { if (e.isConnected) values(e); }); wait.clear(); };
+  const mo = new MutationObserver(L => { for (const m of L) { const e = m.target; if (e === document.body) { m.addedNodes.forEach(x => { if (x.nodeType === 1) wait.add(x); }); continue; } const k = seen.get(e) || {n: 0, t: 0}, now = Date.now(); if (now - k.t > 6000) { k.n = 0; k.t = now; } k.n++; seen.set(e, k); if (k.n <= 6) wait.add(e); else wait.delete(e); }
+    if (wait.size && !tm) tm = setTimeout(flush, 250); });
+  const watch = () => mo.observe(document.body, {childList: true, subtree: true});
+  const soon = () => { clearTimeout(soon.t); soon.t = setTimeout(() => (window.requestIdleCallback || (f => f()))(() => { name(document); values(document.body); }), 350); };
+  const go = () => { soon(); watch(); }; if (document.readyState === "complete") go(); else addEventListener("load", go); addEventListener("change", soon, true); addEventListener("click", soon, true); addEventListener("hashchange", soon); }
 })();

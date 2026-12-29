@@ -829,7 +829,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const ac = e.target.closest('[data-act]'); if (ac && ac.dataset.act !== 'mcb') { if (T.act) T.act(S, ac.dataset.act); draw(); return; }
     if (e.target.closest('.mcb') || (ac && ac.dataset.act === 'mcb')) { if (S.trip) { S.trip = 0; S.tripT = 0; } S.mcb = S.mcb ? 0 : 1; draw(); return; }
     const cd = e.target.closest('.mcord'); if (cd) { selCord = +cd.dataset.k; pick = null; $('mdel').hidden = false; draw(); return; }
-    const j = e.target.closest('.mj'); if (!j) { pick = null; selCord = -1; $('mdel').hidden = true; draw(); return; }
+    let j = e.target.closest('.mj');
+    /* a finger is wider than a jack on a phone: snap a missed touch to the nearest jack within ~22 screen px */
+    if (!j && e.pointerType !== 'mouse') { let best = 22; $('mpanel').querySelectorAll('.mj').forEach(q => { const r = q.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); if (d < best) { best = d; j = q; } }); }
+    if (!j) { pick = null; selCord = -1; $('mdel').hidden = true; draw(); return; }
     const id = j.dataset.j;
     if (S.mcb) { $('mread').insertAdjacentHTML('afterbegin', `<span class="chip bad">🔒 ${tx('أطفئ MCB قبل تغيير الأسلاك', 'Switch the MCB off before changing cords')}</span>`); return; }
     if (!pick) { pick = id; draw(); return; }
