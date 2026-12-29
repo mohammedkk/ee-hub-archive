@@ -459,6 +459,7 @@ function simFull() {
   const st = document.createElement("style");
   st.textContent = `.mhk-fsb{position:sticky;top:6px;z-index:50;float:inline-end;margin:0 0 6px 8px;font:inherit;font-size:14px;font-weight:700;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid #1f4a60;background:#0f2633;color:#cfeaf5;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .mhk-fsb:hover{background:#174055}
+@media(max-width:760px){.mhk-fsb{position:static}}
 .mhk-fs{background:var(--bg,#fff);overflow:auto;padding:10px 12px;width:100vw;max-width:none!important;margin:0!important;box-sizing:border-box}
 .mhk-fsx{position:fixed!important;inset:0;z-index:9990;height:100vh;height:100dvh}
 .mhk-fs #mpanel,.mhk-fs #dpanel,.mhk-fs .mstage>svg{max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);width:100%;}
