@@ -2670,7 +2670,14 @@ function render() {
 function svgPt(e) { const p = UI.svg.createSVGPoint(); const t = e.touches ? e.touches[0] : e; p.x = t.clientX; p.y = t.clientY; return p.matrixTransform(UI.svg.getScreenCTM().inverse()); }
 function stageEvents() {
   const svg = UI.svg; let drag = null;
-  svg.addEventListener('pointerdown', e => {
+  /* two-finger pinch zooms the topology on touch screens (one finger already pans or moves a device) */
+  const tp = new Map(); let pinch = null;
+  const pinchPt = () => { const [a, b] = [...tp.values()]; return {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, p: svgPt({clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2})}; };
+  svg.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (tp.size === 2) { drag = null; pinch = pinchPt(); } }, true);
+  svg.addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (pinch && tp.size >= 2) { const n = pinchPt(); zoomBy(pinch.d / n.d, pinch.p); pinch.d = n.d; e.stopImmediatePropagation(); } }, true);
+  const tEnd = e => { tp.delete(e.pointerId); if (tp.size < 2) pinch = null; };
+  svg.addEventListener('pointerup', tEnd, true); svg.addEventListener('pointercancel', tEnd, true);
+  svg.addEventListener('pointerdown', e => { if (pinch) return;
     const g = e.target.closest('.nl-dev'), lk = e.target.closest('.nl-link');
     const pt = svgPt(e);
     if (UI.tool.startsWith('add:')) { const ty = UI.tool.slice(4); const cnt = Object.values(NET.devs).filter(d => d.type === ty).length; const want = UI.exp && UI.build ? UI.exp.devs.find(([n, t]) => t === ty && !devByName(n)) : null; const nm = want ? want[0] : { rt: 'Router', sw: 'Switch', pc: 'PC', server: 'Server' }[ty] + cnt; const d = mkDevice(ty, nm, Math.round(pt.x), Math.round(pt.y)); d.cfg && (d.cfg.hostname = ty === 'rt' ? 'Router' : ty === 'sw' ? 'Switch' : nm); render(); setTool('select'); return; }

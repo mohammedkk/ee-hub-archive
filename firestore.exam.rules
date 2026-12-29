@@ -1445,7 +1445,12 @@ service cloud.firestore {
           && request.resource.data.email == email() && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && request.resource.data.at == request.time && get(/databases/$(database)/documents/live/$(id)).data.state == 'live';
         allow read: if verified() && (uid == request.auth.uid || owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email());
-        allow delete: if verified() && get(/databases/$(database)/documents/live/$(id)).data.host == email();
+        allow delete: if verified() && (owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email());
+        // raising a hand with a short question (the student), lowering it (the student or the host)
+        allow update: if verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt'])
+          && request.resource.data.get('hand', false) is bool && request.resource.data.get('q', '') is string && request.resource.data.get('q', '').size() <= 200
+          && ((uid == request.auth.uid && get(/databases/$(database)/documents/live/$(id)).data.state == 'live')
+            || (get(/databases/$(database)/documents/live/$(id)).data.host == email() && request.resource.data.get('hand', false) == false));
       }
     }
 

@@ -73,3 +73,12 @@ test('An outside or unverified account sees only what is open to everyone: no me
   await no(live(raw,where('kind','==','all')));await no(getDoc(doc(raw,'liveReq/z')));await no(setDoc(doc(raw,'liveReq/y'),rq('ali')));await no(updateDoc(doc(env.authenticatedContext('t',{email:mail('tch'),email_verified:false,firebase:{sign_in_provider:'password'}}).firestore(),'live/L0'),{state:'ended',ended:now()}));
   await no(setDoc(doc(db('ali'),'live/old'),base('ali',{req:'z'})));
 });
+test('Raising a hand: the student himself while live; the host only lowers it',async()=>{
+  await yes(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));
+  await yes(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{hand:true,q:'why?',qt:now()}));
+  await no(updateDoc(doc(db('sara'),'live/L0/joined/ali'),{hand:false}));
+  await no(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:true}));
+  await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false}));
+  await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'other'}));
+});
+test('the developer removes a join record',async()=>{await yes(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));await no(deleteDoc(doc(db('sara'),'live/L0/joined/ali')));await yes(deleteDoc(doc(db('own'),'live/L0/joined/ali')))});

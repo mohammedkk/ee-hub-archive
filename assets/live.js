@@ -19,6 +19,8 @@
   const low = s => String(s || "").trim().toLowerCase();
   const ms = t => t && t.toMillis ? t.toMillis() : (t && t.seconds ? t.seconds * 1000 : 0);
   const here = () => { const u = new URL(location.href); ["live", "c"].forEach(k => { if (u.pathname !== "/exam/live.html") u.searchParams.delete(k); }); return u.pathname + (u.search || ""); };
+  // never during an exam: the exam page itself, a simulator in exam mode, or the exam simulator
+  const inExam = () => !!window.__mhkExam || /^\/exam\/(index\.html|sim\.html)?$/.test(location.pathname) || /[?&]exam=/.test(location.search);
   const MEET_OK = /^https:\/\/(meet\.google\.com|([a-z0-9-]+\.)?zoom\.us|teams\.microsoft\.com|teams\.live\.com)\//i;
 
   /* ---------- look ---------- */
@@ -90,24 +92,36 @@
     const ref = DB.collection("live").doc(h.id);
     let d = null; try { d = (await ref.get()).data(); } catch (e) {}
     if (!d || d.state !== "live" || ms(d.until) < Date.now()) { ss.set(KH, null); dropBar(); return; }
-    let n = 0;
+    let n = 0, hands = [], panel = null;
+    const handsPanel = () => { if (panel) panel.remove(); panel = null; if (!hands.length) return;
+      panel = document.createElement("div"); panel.className = "mhl-inv"; panel.innerHTML = `<h4>✋ ${bi("الأيدي المرفوعة", "Raised hands")} (${hands.length})</h4>` +
+        hands.map((x, i) => `<div style="padding:6px 0;border-top:1px solid #8883">${i + 1}. <b>${esc(x.name)}</b>${x.q ? `<div style="opacity:.85">${esc(x.q)}</div>` : ""}<div class="row"><button type="button" class="no" data-down="${esc(x.id)}">${bi("تمّت الإجابة", "Answered")}</button></div></div>`).join("");
+      stack().appendChild(panel);
+      panel.onclick = e => { const b = e.target.closest("[data-down]"); if (b) ref.collection("joined").doc(b.dataset.down).update({hand: false}).catch(x => alert(x.code || x)); }; };
     const paint = () => putBar(`<b class="dot"></b><span class="t" title="${esc(d.title)}">${bi("جلستك المباشرة:", "Your live session:")} ${esc(d.title)}</span>
       <span>${bi("الرمز", "Code")}</span><span class="code">${esc(d.code)}</span>
       <button type="button" data-a="qr">📱 ${bi("الباركود", "QR")}</button>
       <a href="/exam/live.html#s=${esc(h.id)}">👥 ${n} ${bi("حاضر", "joined")}</a>
+      <button type="button" data-a="hands"${hands.length ? ' class="go"' : ""}>✋ ${hands.length}</button>
+      <button type="button" data-a="more" title="${ar() ? "تمديد الجلسة 30 دقيقة" : "Extend by 30 minutes"}">⏱ +30</button>
       ${d.meet ? `<a class="meet" href="${esc(d.meet)}" target="_blank" rel="noopener">🎧 ${bi("الصوت والشاشة", "Voice & screen")}</a>` : ""}
       <button type="button" class="go" data-a="end">⏹ ${bi("إنهاء", "End")}</button>`);
     paint();
     bar.onclick = async e => { const a = e.target.closest("[data-a]"); if (!a) return;
       if (a.dataset.a === "qr") showQR(d);
+      if (a.dataset.a === "hands") { if (panel) { panel.remove(); panel = null; } else handsPanel(); }
+      if (a.dataset.a === "more") { try { await ref.update({until: firebase.firestore.Timestamp.fromMillis(ms(d.until) + 30 * 60e3)}); } catch (x) { alert(x.code || x); } }
       if (a.dataset.a === "end" && confirm(ar() ? "إنهاء الجلسة المباشرة لكل الحاضرين؟" : "End the live session for everyone?")) await end(h.id); };
-    hostOff.push(ref.collection("joined").onSnapshot(q => { n = q.size; paint(); }, () => {}));
+    hostOff.push(ref.collection("joined").onSnapshot(q => { n = q.size; const before = hands.length;
+      hands = q.docs.map(x => ({id: x.id, ...x.data()})).filter(x => x.hand).sort((a, b) => ms(a.qt) - ms(b.qt)); paint();
+      if (panel || hands.length > before) handsPanel(); if (hands.length > before) try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }, () => {}));
     hostOff.push(ref.onSnapshot(s => { const x = s.data(); if (!x || x.state !== "live") { ss.set(KH, null); hostOff.forEach(f => f()); dropBar(); } else { d = x; } }, () => {}));
     // send the page, place and simulator state once it settles (0.7 s without change), at most every 2 s
     const now = ref.collection("s").doc("now"); let last = "", pend = null, changedAt = 0, pendSince = 0, sentAt = 0;
     const state = () => { const H = document.documentElement, max = Math.max(1, H.scrollHeight - innerHeight);
       const o = {p: here(), y: Math.round(Math.min(1, scrollY / max) * 100) / 100};
       try { const c = window.XLAB && XLAB.cur; if (c && c.E) o.x = {e: c.E.id, s: JSON.stringify(c.S)}; } catch (e) {}
+      try { if (!o.x && window.LIVESYNC) o.g = JSON.stringify(LIVESYNC.get()); } catch (e) {}   // the other labs (assets/flab.js, dlab.js)
       return o; };
     const loop = setInterval(() => {
       const o = state(), k = JSON.stringify(o);
@@ -115,7 +129,7 @@
       // settled for 0.7 s, or still changing after 3 s (a running simulator): send, never more than once in 2 s
       if (pend && (Date.now() - changedAt >= 700 || Date.now() - pendSince >= 3000) && Date.now() - sentAt >= 2000) {
         const send = pend; pend = null; sentAt = Date.now(); last = JSON.stringify(send);
-        if (send.x && send.x.s.length > 600000) delete send.x;
+        if (send.x && send.x.s.length > 600000) delete send.x; if (send.g && send.g.length > 600000) delete send.g;
         now.set({...send, t: firebase.firestore.FieldValue.serverTimestamp()}).catch(() => {});
       }
     }, 350);
@@ -143,21 +157,29 @@
     const ref = DB.collection("live").doc(j.id);
     const paint = () => putBar(`<b class="dot"></b><span class="t" title="${esc(j.title)}">${bi("مباشر:", "Live:")} ${esc(j.title)} · ${esc(j.hostName)}</span>
       ${j.meet ? `<a class="meet" href="${esc(j.meet)}" target="_blank" rel="noopener">🎧 ${bi("الصوت والشاشة", "Voice & screen")}</a>` : ""}
+      <button type="button" data-a="h"${j.hand ? ' class="go"' : ""}>✋ ${j.hand ? bi("أنزل اليد", "Lower hand") : bi("رفع اليد", "Raise hand")}</button>
       <button type="button" data-a="f">${j.follow ? "⏸ " + bi("إيقاف المتابعة", "Stop following") : "▶ " + bi("متابعة الأستاذ", "Follow the host")}</button>
       <button type="button" data-a="x">✖ ${bi("مغادرة", "Leave")}</button>`);
     paint();
     bar.onclick = e => { const a = e.target.closest("[data-a]"); if (!a) return;
       if (a.dataset.a === "f") { j.follow = !j.follow; ss.set(KJ, j); paint(); if (j.follow && lastSt) apply(lastSt); }
-      if (a.dataset.a === "x") leave(); };
+      if (a.dataset.a === "x") leave();
+      if (a.dataset.a === "h") { const up = !j.hand, q = up ? (prompt(ar() ? "سؤالك للأستاذ (اختياري):" : "Your question (optional):") || "").trim().slice(0, 200) : "";
+        if (up && q === null) return;
+        ref.collection("joined").doc(EU.uid).update(up ? {hand: true, q, qt: firebase.firestore.FieldValue.serverTimestamp()} : {hand: false}).then(() => { j.hand = up; ss.set(KJ, j); paint(); }).catch(x => alert(x.code || x)); } };
+    // the host lowers my hand once answered
+    folOff.push(ref.collection("joined").doc(EU.uid).onSnapshot(s => { const x = s.data(); if (x && !x.hand && j.hand) { j.hand = false; ss.set(KJ, j); paint(); } }, () => {}));
     let lastSt = null, tries = 0;
     const apply = st => {
-      if (!j.follow || !st) return;
+      if (!j.follow || !st || inExam()) return;
       if (st.p && st.p !== here()) {   // another page: go there; the same simulator page with other parameters: the state below is enough
         const to = new URL(st.p, location.origin);
-        if (to.pathname !== location.pathname || (!st.x && !window.XLAB)) { if (Date.now() - (+sessionStorage.getItem("mhk-live-go") || 0) > 1500) { sessionStorage.setItem("mhk-live-go", Date.now()); location.assign(st.p); } return; }
+        if (to.pathname !== location.pathname || (!st.x && !st.g && !window.XLAB && !window.LIVESYNC)) { if (Date.now() - (+sessionStorage.getItem("mhk-live-go") || 0) > 1500) { sessionStorage.setItem("mhk-live-go", Date.now()); location.assign(st.p); } return; }
       }
       if (Date.now() - userScroll > 5000 && typeof st.y === "number") { const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
         if (Math.abs(scrollY / max - st.y) > 0.02) scrollTo({top: st.y * max, behavior: "smooth"}); }
+      if (st.g) { if (!window.LIVESYNC) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
+        try { const now = JSON.stringify(LIVESYNC.get()); if (now !== st.g) LIVESYNC.set(JSON.parse(st.g)); } catch (e) {} }
       if (st.x) { const c = window.XLAB && XLAB.cur;
         if (!c) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
         try { if (!c.E || c.E.id !== st.x.e) { c.selectExp(st.x.e); const sel = document.getElementById("xexp"); if (sel) sel.value = st.x.e; } if (JSON.stringify(c.S) !== st.x.s) c.S = JSON.parse(st.x.s); } catch (e) {} }
@@ -198,7 +220,7 @@
     if (invOff) invOff();
     invOff = open(m).limit(20).onSnapshot(q => {
       document.querySelectorAll(".mhl-iv").forEach(x => x.remove());
-      if (ss.get(KJ) || ss.get(KH) || /\/exam\/live\.html$/.test(location.pathname)) return;
+      if (ss.get(KJ) || ss.get(KH) || inExam() || /\/exam\/live\.html$/.test(location.pathname)) return;
       const hide = ss.get(KX) || [];
       const d = q.docs.map(x => ({id: x.id, ...x.data()})).filter(x => meantFor(x, m) && !hide.includes(x.id)).sort((a, b) => ms(b.at) - ms(a.at))[0];
       if (!d) return;
@@ -244,6 +266,7 @@
   }
 
   async function boot() {
+    if (inExam()) return;
     const r = await ready(); if (!r) return;
     DB = r.a.firestore(); EU = r.u;
     const h = ss.get(KH), j = ss.get(KJ);

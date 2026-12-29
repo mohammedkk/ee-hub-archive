@@ -122,3 +122,14 @@ textarea{width:100%;font:inherit;font-size:15.5px;color:var(--ink);background:va
 
 /* phones: 16px fields, so iPhone does not zoom in on focus */
 @media (max-width:760px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}
+/* touch screens: controls big enough for a finger (sim audit, Dec 2026) */
+@media (pointer: coarse){
+  .crumb a{display:inline-block;padding:8px 4px}
+  input[type=range]{min-height:30px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;vertical-align:middle}
+  button,select,.btn{min-height:34px}
+  button{min-width:34px}
+  input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]){min-height:34px}
+  #nlab .nl-cp{padding:6px 10px}
+  #nlToBuild{display:inline-block;padding:8px 2px}
+}
