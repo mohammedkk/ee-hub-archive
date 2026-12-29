@@ -765,7 +765,9 @@ document.addEventListener('DOMContentLoaded', () => {
   stg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom(viewK * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, {passive: false});
   const tp = new Map(); let pinch = null, pan = null;
   const ACT = '.pwr,.outb,.kb,.knob,.pknob,.disp,.dpos,.mstep,.kn,.swst,.swrs,.fcord,.fj';
-  P.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  P.addEventListener('pointerdown', e => { if (XM || e.pointerType !== 'touch') return;   // the exam page has its own touch handling (exam/sim.js)
+    if (e.isPrimary) { tp.clear(); pinch = null; }   // a new touch: a redrawn node can lose its pointerup, and a contact left behind would read one finger as two
+    tp.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (tp.size === 2) { const [a, b] = [...tp.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: viewK}; pan = null; drag = null; return; }
     if (tp.size === 1 && !e.target.closest(ACT)) pan = {x: e.clientX, y: e.clientY, py: e.clientY, l: stg.scrollLeft, pick, sel: selCord, n: cords.length, moved: false}; }, true);
   P.addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY});

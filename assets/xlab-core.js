@@ -406,7 +406,8 @@ function run(lab) {
       h.style.cssText = 'margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff6d6;color:#3b2a00;border:1px solid #e1b12c;font-size:14px;direction:' + (document.documentElement.dataset.lang === 'en' ? 'ltr' : 'rtl');
       stg.before(h); h.querySelector('button').onclick = () => { h.remove(); try { localStorage.setItem('mhk-xl-pinch', '1'); } catch (e) {} }; } }
   svg.addEventListener('pointerdown', ev => {
-    if (ev.pointerType !== 'touch') return; tp.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (ev.pointerType !== 'touch') return; if (ev.isPrimary) { tp.clear(); pinch = null; }   // a new touch: a redrawn node can lose its pointerup, and a contact left behind would read one finger as two
+    tp.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
     if (tp.size === 2) { const [a, b] = [...tp.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom}; pan = null; drag = null; return; }
     if (tp.size === 1 && !ev.target.closest('[data-j],[data-c],.xcord')) pan = {x: ev.clientX, y: ev.clientY, l: stg.scrollLeft, t: stg.scrollTop, moved: false, pend, n: S.cords.length};
   }, true);
