@@ -1,0 +1,67 @@
+// Live sessions on the real rules: who may start one for whom, the host's state, joining and who reads the join list.
+import {readFileSync} from 'node:fs';
+import {test,before,beforeEach,after} from 'node:test';
+import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,serverTimestamp as now,Timestamp,collection,getDocs,query,where} from 'firebase/firestore';
+let env; const mail=u=>u==='own'?'mhmdhmazahkut@gmail.com':u+'@example.test';
+const db=u=>env.authenticatedContext(u,{email:mail(u),email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
+before(async()=>{env=await initializeTestEnvironment({projectId:'demo-live-rules',firestore:{rules:readFileSync('firestore.exam.rules','utf8')}})});
+after(()=>env?.cleanup());
+beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();
+  await setDoc(doc(d,'teachers',mail('tch')),{banks:[]});
+  await setDoc(doc(d,'coordinators',mail('crd')),{did:'wasit~ee',univ:'واسط',dept:'الكهربائية'});
+  await setDoc(doc(d,'approved',mail('ali')),{name:'ali'}); await setDoc(doc(d,'approved',mail('sara')),{name:'sara'});
+  await setDoc(doc(d,'classes/c1'),{name:'A',ownerEmail:mail('tch'),reps:[mail('ali')]});
+  await setDoc(doc(d,'live/L0'),base('tch',{kind:'cls',cls:['c1'],clsNames:['A'],at:Timestamp.now()}));
+})});
+const until=h=>Timestamp.fromMillis(Date.now()+h*36e5);
+function base(u,o={}){return {code:'123456',title:'Exp 3',host:mail(u),hostName:u,kind:'cls',cls:['c1'],clsNames:['A'],did:'',meet:'https://meet.google.com/abc-defg-hij',page:'/vlab/motor/',state:'live',at:now(),until:until(2),...o};}
+test('Start: a teacher for his sections, a coordinator for his department, the developer for everyone',async()=>{
+  await yes(setDoc(doc(db('tch'),'live/a'),base('tch')));
+  await no(setDoc(doc(db('tch'),'live/b'),base('tch',{kind:'all',cls:[],clsNames:[]})));
+  await no(setDoc(doc(db('tch'),'live/c'),base('tch',{kind:'dept',did:'wasit~ee',cls:[],clsNames:[]})));
+  await yes(setDoc(doc(db('crd'),'live/d'),base('crd',{kind:'dept',did:'wasit~ee',cls:[],clsNames:[]})));
+  await no(setDoc(doc(db('crd'),'live/e'),base('crd',{kind:'dept',did:'other~dept',cls:[],clsNames:[]})));
+  await yes(setDoc(doc(db('own'),'live/f'),base('own',{kind:'all',cls:[],clsNames:[]})));
+  await no(setDoc(doc(db('ali'),'live/g'),base('ali')));
+});
+test('Start: honest host, sane fields, a real meeting link, at most 12 hours',async()=>{
+  await no(setDoc(doc(db('tch'),'live/a'),base('tch',{host:mail('tch2')})));
+  await no(setDoc(doc(db('tch'),'live/b'),base('tch',{meet:'https://evil.example/meet'})));
+  await yes(setDoc(doc(db('tch'),'live/c'),base('tch',{meet:'https://us02web.zoom.us/j/123'})));
+  await yes(setDoc(doc(db('tch'),'live/d'),base('tch',{meet:''})));
+  await no(setDoc(doc(db('tch'),'live/e'),base('tch',{until:until(20)})));
+  await no(setDoc(doc(db('tch'),'live/f'),base('tch',{code:'12ab56'})));
+  await no(setDoc(doc(db('tch'),'live/g'),base('tch',{page:'https://evil.example/'})));
+  await no(setDoc(doc(db('tch'),'live/h'),base('tch',{extra:1})));
+});
+test('Host only: the state, ending, the join list',async()=>{
+  await yes(setDoc(doc(db('tch'),'live/L0/s/now'),{p:'/vlab/motor/',y:0.2,t:now()}));
+  await no(setDoc(doc(db('ali'),'live/L0/s/now'),{p:'/',y:0,t:now()}));
+  await yes(getDoc(doc(db('ali'),'live/L0/s/now')));
+  await yes(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));
+  await no(setDoc(doc(db('ali'),'live/L0/joined/sara'),{name:'s',email:mail('ali'),at:now()}));
+  await no(getDocs(collection(db('ali'),'live/L0/joined')));
+  await yes(getDoc(doc(db('ali'),'live/L0/joined/ali')));
+  await yes(getDocs(collection(db('tch'),'live/L0/joined')));
+  await no(updateDoc(doc(db('ali'),'live/L0'),{state:'ended'}));
+  await no(updateDoc(doc(db('tch'),'live/L0'),{code:'654321'}));
+  await yes(updateDoc(doc(db('tch'),'live/L0'),{state:'ended',ended:now()}));
+  await no(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));
+  await yes(getDocs(query(collection(db('ali'),'live'),where('state','==','live'))));
+});
+const rq=(u,o={})=>({cid:'c1',clsName:'A',teacher:mail('tch'),by:mail(u),byName:u,kind:'propose',title:'Review',when:0,meet:'',note:'',status:'pending',at:now(),...o});
+test('A section representative asks the section teacher; only that teacher answers; an approved lecture is his to host',async()=>{
+  await yes(setDoc(doc(db('ali'),'liveReq/q1'),rq('ali')));
+  await no(setDoc(doc(db('sara'),'liveReq/q2'),rq('sara')));
+  await no(setDoc(doc(db('ali'),'liveReq/q3'),rq('ali',{teacher:mail('tch2')})));
+  await no(setDoc(doc(db('ali'),'liveReq/q4'),rq('ali',{status:'approved'})));
+  await no(getDoc(doc(db('sara'),'liveReq/q1')));
+  await no(updateDoc(doc(db('ali'),'liveReq/q1'),{status:'approved'}));
+  const L=base('ali',{kind:'cls',cls:['c1'],clsNames:['A'],req:'q1'});
+  await no(setDoc(doc(db('ali'),'live/r1'),L));
+  await yes(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok'}));
+  await yes(setDoc(doc(db('ali'),'live/r1'),L));
+  await no(setDoc(doc(db('ali'),'live/r2'),{...L,cls:['c2']}));
+  await no(setDoc(doc(db('sara'),'live/r3'),{...base('sara'),req:'q1'}));
+});

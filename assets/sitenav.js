@@ -23,6 +23,7 @@ const MENU = [
     ["/exam/me.html", "امتحانات المختبر", "Lab exams"],
     ["/exam/tasks.html", "الواجبات واستبيان المادة", "Assignments and course survey"],
     ["/exam/attendance.html", "سجل حضور المختبر", "Lab attendance"],
+    ["/exam/live.html", "🔴 الجلسات المباشرة", "🔴 Live sessions"],
     ["/exam/devices.html", "سجل أجهزة المختبر", "Lab equipment"],
     ["/exam/safety.html", "اختبار السلامة المختبرية", "Lab safety test"],
     ["/exam/booking.html", "حجز لوحات المختبر", "Lab board booking"],
@@ -533,8 +534,8 @@ if (typeof document !== "undefined" && typeof location !== "undefined") {
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#guide"]'); if (a) { e.preventDefault(); closeAll && closeAll(); guide(); } });
 }
 // numbers and filters on every table of the dashboards and account pages (assets/tables.js); not on exam papers or simulators
-if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=330825a7"; s.defer = true; document.head.append(s); }
-window.SiteNav = {CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
+if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster|live)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=330825a7"; s.defer = true; document.head.append(s); }
+window.SiteNav = {SIMS, CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
 // new features under trial carry data-beta: the top level (students 5, teachers 4) sees them first
 if (typeof document !== "undefined") addEventListener("DOMContentLoaded", () => { const ml = myLevel(); if (!LEVELS[ml.role] || ml.n < LEVELS[ml.role].length) document.querySelectorAll("[data-beta]").forEach(e => { e.hidden = true; }); });
 if (typeof document !== "undefined") {
