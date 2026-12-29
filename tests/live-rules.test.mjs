@@ -65,3 +65,11 @@ test('A section representative asks the section teacher; only that teacher answe
   await no(setDoc(doc(db('ali'),'live/r2'),{...L,cls:['c2']}));
   await no(setDoc(doc(db('sara'),'live/r3'),{...base('sara'),req:'q1'}));
 });
+test('An outside or unverified account sees only what is open to everyone: no meeting links, codes or requests',async()=>{
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'live/A0'),{...base('own',{kind:'all',cls:[],clsNames:[]}),at:Timestamp.now()});await setDoc(doc(d,'live/A0/s/now'),{p:'/'});await setDoc(doc(d,'live/L0/s/now'),{p:'/'});await setDoc(doc(d,'liveReq/z'),{...rq('ali'),status:'approved',at:Timestamp.fromMillis(Date.now()-40*864e5)});await setDoc(doc(d,'blocked',mail('bad')),{});await setDoc(doc(d,'approved',mail('bad')),{name:'b'})});
+  const live=(d,...w)=>getDocs(query(collection(d,'live'),where('state','==','live'),...w)),raw=env.authenticatedContext('r',{email:mail('ali'),email_verified:false,firebase:{sign_in_provider:'password'}}).firestore();
+  await no(live(db('out')));await yes(live(db('out'),where('kind','==','all')));await no(getDoc(doc(db('out'),'live/L0')));await yes(getDoc(doc(db('out'),'live/A0')));await yes(getDoc(doc(db('out'),'live/A0/s/now')));await no(getDoc(doc(db('out'),'live/L0/s/now')));
+  const J=(u,l)=>setDoc(doc(db(u),'live',l,'joined',u),{name:u,email:mail(u),at:now()});await no(J('out','L0'));await yes(J('out','A0'));await yes(J('sara','L0'));await yes(live(db('ali')));await yes(live(db('tch')));await no(live(db('bad')));
+  await no(live(raw,where('kind','==','all')));await no(getDoc(doc(raw,'liveReq/z')));await no(setDoc(doc(raw,'liveReq/y'),rq('ali')));await no(updateDoc(doc(env.authenticatedContext('t',{email:mail('tch'),email_verified:false,firebase:{sign_in_provider:'password'}}).firestore(),'live/L0'),{state:'ended',ended:now()}));
+  await no(setDoc(doc(db('ali'),'live/old'),base('ali',{req:'z'})));
+});

@@ -184,8 +184,10 @@
     if (to && new URL(to, location.origin).pathname !== location.pathname) location.assign(to); else startFollow(j);
     return j;
   }
+  // what this account may read: the department's people every live session, another account only those open to everyone (firestore.exam.rules)
+  const open = m => { const q = DB.collection("live").where("state", "==", "live"); return m.own || m.tch || m.stu ? q : q.where("kind", "==", "all"); };
   async function byCode(code) {
-    const q = await DB.collection("live").where("code", "==", String(code).trim()).where("state", "==", "live").limit(1).get();
+    const q = await open(await me()).where("code", "==", String(code).trim()).limit(1).get();
     if (q.empty) throw new Error(ar() ? "لا توجد جلسة مباشرة بهذا الرمز الآن." : "No live session with this code now.");
     return {id: q.docs[0].id, d: q.docs[0].data()};
   }
@@ -194,7 +196,7 @@
   let invOff = null;
   function invites(m) {
     if (invOff) invOff();
-    invOff = DB.collection("live").where("state", "==", "live").limit(20).onSnapshot(q => {
+    invOff = open(m).limit(20).onSnapshot(q => {
       document.querySelectorAll(".mhl-iv").forEach(x => x.remove());
       if (ss.get(KJ) || ss.get(KH) || /\/exam\/live\.html$/.test(location.pathname)) return;
       const hide = ss.get(KX) || [];
@@ -252,7 +254,7 @@
     requests(m);
   }
   window.MHKLive = {
-    join: (id, d) => join(id, d), byCode, didOf, end, leave, me: () => me(), mayHost,
+    join: (id, d) => join(id, d), byCode, didOf, end, leave, me: () => me(), open, mayHost,
     host: id => { ss.set(KJ, null); ss.set(KH, {id}); return startHost({id}); },
     get db() { return DB; }, get user() { return EU; }, ready: () => ready().then(r => { if (r) { DB = r.a.firestore(); EU = r.u; } return r; })
   };

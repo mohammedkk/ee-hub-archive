@@ -58,7 +58,7 @@ async function draw(u, m) {
 
 /* what is live now and meant for me */
 function nowList(m) {
-  db.collection("live").where("state", "==", "live").limit(20).onSnapshot(q => {
+  MHKLive.open(m).limit(20).onSnapshot(q => {
     const L = q.docs.map(d => ({id: d.id, ...d.data()})).filter(d => ms(d.until) > Date.now() && (d.host === m.em || m.own || d.kind === "all" || (d.kind === "dept" && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c)))));
     $("lv-now").innerHTML = L.length ? L.map(d => `<div class="card" style="margin:6px 0;padding:10px"><b class="lv-live">🔴 ${esc(d.title)}</b><br><small>${esc(d.hostName || d.host)} · ${bi(...KIND[d.kind] || ["", ""])} · ${when(d.at)}</small>
       <div class="lv-row" style="margin-top:6px">${d.host === m.em ? `<button class="btn ghost" type="button" data-host="${esc(d.id)}">${bi("متابعة البث كمضيف", "Resume as host")}</button>` : `<button class="btn" type="button" data-join="${esc(d.id)}">${bi("انضم", "Join")}</button>`}</div></div>`).join("")
