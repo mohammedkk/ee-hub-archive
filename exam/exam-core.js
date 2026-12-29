@@ -100,6 +100,7 @@ X.END_WHY = {phone: ["استعمال تطبيق آخر أو موقع أثناء 
   person: ["دخول شخص آخر بدلاً عن الطالب", "Someone else sat in for the student"], place: ["مغادرة القاعة أو تغيير المقعد دون إذن", "Left the hall or changed seat without permission"], rules: ["عدم الالتزام بتعليمات المراقب", "Did not follow the invigilator's instructions"],
   health: ["ظرف صحي أو طارئ", "Health or emergency reason"], tech: ["خلل تقني في جهاز الطالب", "Technical fault in the student's device"], other: ["غير ذلك", "Other"]};
 X.endWhy = (r, en) => (Array.isArray(r.endWhy) ? r.endWhy : []).filter(k => X.END_WHY[k]).map(k => k === "other" && r.endNote ? String(r.endNote) : X.END_WHY[k][en ? 1 : 0]).join(en ? ", " : "، ");
+X.endNote = r => r.forced === "teacher" ? `<br><small>⛔ ${bi("أنهى المراقب الامتحان. السبب: " + esc(X.endWhy(r)), "The invigilator ended the exam. Reason: " + esc(X.endWhy(r, 1)))}</small>` : r.forced === "exits" ? `<br><small>⛔ ${bi("سُلّم الامتحان تلقائياً لتجاوز عدد مرات الخروج المسموح.", "Submitted automatically: too many exits.")}</small>` : "";
 X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   if (!bank || !Array.isArray(bank.questions) || !Number.isInteger(cfg.n) || cfg.n < 1 || cfg.n > 200) return null;
   const bankIds=bank.questions.map(q=>q.id); if(new Set(bankIds).size!==bankIds.length || bankIds.some(id=>typeof id!=="string" || !id.length || (["__proto__","constructor","prototype","prac-R","prac-X"].includes(id) || /^sim-\d+$/.test(id))))return null;

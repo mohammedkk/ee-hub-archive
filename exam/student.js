@@ -78,7 +78,7 @@ function myResults() {
           <b>${bi(esc(t.ar || ""), esc(t.en || ""))}</b> · ${bi(esc(ty[0]), esc(ty[1]))}<br>
           <small>${[r.at && r.at.toMillis ? "📅 " + new Date(r.at.toMillis()).toLocaleDateString(ar() ? "ar-IQ" : "en-GB", {dateStyle: "medium"}) : "", r.from ? "👨‍🏫 " + esc(r.from) : ""].filter(Boolean).join(" · ")}</small><br>
           ${bi("الدرجة", "Mark")}: <b>${r.mark ?? "—"}</b> ${bi("من", "of")} ${r.weight ?? "—"} · ${bi("الأجوبة الصحيحة", "Correct answers")}: ${r.score} ${bi("من", "of")} ${r.total}
-          ${r.nP != null ? `<br><small>${bi("العملي", "Practical")} ${r.sP}/${r.nP} · ${bi("النظري", "Theory")} ${r.sT}/${r.nT}</small>` : ""}</div>`; }).join("");
+          ${r.nP != null ? `<br><small>${bi("العملي", "Practical")} ${r.sP}/${r.nP} · ${bi("النظري", "Theory")} ${r.sT}/${r.nT}</small>` : ""}${X.endNote(r)}</div>`; }).join("");
     }, () => {});
   });
 }
@@ -165,6 +165,7 @@ function lobbyWait(sid) {
   const watch = () => S.db.collection("exams").doc(sid).onSnapshot(d => { if (d.exists && !d.data().lobby) location.reload(); }, () => setTimeout(watch, 3000)); watch();
 }
 const LATE = ["🔒 أُغلق الانضمام لأن الامتحان بدأ. يدخل من سجّل اسمه قبل البدء فقط. راجع أستاذك.", "🔒 Joining closed when the exam started. Only students who registered before the start can enter. See your teacher."];
+const OLDCODE = ["🔒 انتهت صلاحية هذا الباركود أو أُغلق الانضمام. امسح الباركود الظاهر الآن على شاشة الأستاذ. إذا تكررت الرسالة ففعّل ضبط الوقت تلقائياً في هاتفك.", "🔒 This code has expired or joining is closed. Scan the one on the teacher's screen now. If this repeats, set your phone's clock to automatic."];
 const rescan = () => ` <a class="btn" href="/exam/">📷 ${bi("مسح الباركود", "Scan the code")}</a>`;
 $("j-form").onsubmit = async e => {
   e.preventDefault();
@@ -172,7 +173,7 @@ $("j-form").onsubmit = async e => {
   if (name.split(" ").length < 2) return err("j-err", "اكتب اسمك الثلاثي.", "Write your full name.");
   saveMe({name, stage}); S.name = name; S.stage = stage;
   stopBoard(); S.board = S.ex.bd ? $("j-bd").value : "";
-  if (S.mode === "off") return waitRoomOffline();
+  if (S.mode === "off") { if (!LS.get("exam-off-" + S.sid)) { if (S.late && S.late()) { $("j-form").hidden = true; return err("j-err", ...OLDCODE); } saveLocal({reg: 1}); } return waitRoomOffline(); }
   try {
     const ref = S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid);
     const rec = {uid: S.user.uid, name, stage, joined: firebase.firestore.FieldValue.serverTimestamp(), ans: {}, exits: 0, done: false, ...(S.ex.rot ? {tk: S.tk} : {})};
@@ -214,6 +215,8 @@ async function startOffline(cfg) {
   const prev = LS.get("exam-off-" + cfg.s);
   if (prev && prev.done) return offlineResult(prev);
   show("join");
+  S.late = () => cfg.e && Date.now() > cfg.e * 60000;   // the teacher's code is good for some minutes only; whoever registered on this phone may come back
+  if (!prev && S.late()) return err("j-err", ...OLDCODE);
   if (cfg.h && typeof EXA !== "undefined") EXA.auth().onAuthStateChanged(async u => { if (u) { const g = await X.examGate(u); S.gateOk = g.ok; if (g.ok) { $("j-signin").hidden = true; fromProfile(u); return; }
       $("j-signin").hidden = false; $("j-signin").innerHTML = `<div class="card"><p class="msg err" style="margin:0">${X.gateMsg(g)}<br>${bi("تستطيع دخول الامتحان، لكن نتيجتك ستُنقل بالباركود فقط.", "You can still sit the exam; your result will go by result code only.")}</p></div>`; return; }
     $("j-signin").hidden = false; X.authBox($("j-signin"), bi("اختياري: سجّل الدخول لتصل إجاباتك إلى الأستاذ تلقائياً عبر الإنترنت. بدونه تعرض له باركود النتيجة.", "Optional: sign in so your answers reach the teacher automatically. Without it, you show a result code.")); });
