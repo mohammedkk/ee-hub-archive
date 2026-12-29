@@ -833,5 +833,9 @@ if (window.XLABR) window.XLABR.use({
   circuit: () => fCircuit(E),
   parts: () => [$('fpanel')], step: () => (G.list && G.list[G.i - 1] ? G.list[G.i - 1].t : null)
 });
+// live sessions (assets/live.js): the host's experiment, cords and instrument settings, applied on a follower's page
+if (!XM) window.LIVESYNC = {get: () => ({e: E.id, c: cords, s: S}), set: st => { if (!st) return;
+  if (st.e && E.id !== st.e) { E = EXPS.find(x => x.id === st.e) || E; $('fexp').value = E.id; capSig = ''; gReset(); renderAll(); }
+  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c; dirty = true; renderAll(); }};
 if (!XM) window.FLAB = {fCircuit, gNext, gPrev, get G() { return G; }, on, MG, PS, EXPS, BOARD, J, SND, eqR, buildCirc, record, rowFrom, get S() { return S; }, get RES() { return RES; }, get cords() { return cords; }, set cords(v) { cords = v; dirty = true; }, get E() { return E; }, setE: id => { E = EXPS.find(x => x.id === id); renderAll(); }, get rows() { return rows; }, solveNow};
 })();

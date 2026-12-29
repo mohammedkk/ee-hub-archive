@@ -195,6 +195,9 @@ def sync_sitenav():
         t2 = re.sub(r"/assets/calendar\.js\?v=\w+", "/assets/calendar.js?v=" + ver("assets/calendar.js"), t2)
         t2 = re.sub(r"/assets/tables\.js\?v=\w+", "/assets/tables.js?v=" + ver("assets/tables.js"), t2)
         t2 = re.sub(r"/assets/prelab-q\.js\?v=\w+", "/assets/prelab-q.js?v=" + ver("assets/prelab-q.js"), t2)
+        # live sessions on every exam page too: invitations, the host's bar and following (assets/live.js)
+        if "/assets/live.js" not in t2 and "/assets/alerts.js" in t2 and f not in ("exam/sim.html", "exam/index.html"):
+            t2 = re.sub(r'(<script src="/assets/alerts\.js[^"]*"></script>)', r'\1\n<script src="/assets/live.js?v=0"></script>', t2, count=1)
         t2 = re.sub(r"/assets/live\.js\?v=\w+", "/assets/live.js?v=" + ver("assets/live.js"), t2)
         if f == "exam/sim.html": t2 = re.sub(r'src="/assets/([\w-]+\.js)(?:\?v=\w+)?"', lambda m: 'src="/assets/' + m.group(1) + "?v=" + ver("assets/" + m.group(1)) + '"', t2)
         if t2 != t: p.write_text(t2, encoding="utf-8")

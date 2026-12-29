@@ -65,3 +65,11 @@ test('A section representative asks the section teacher; only that teacher answe
   await no(setDoc(doc(db('ali'),'live/r2'),{...L,cls:['c2']}));
   await no(setDoc(doc(db('sara'),'live/r3'),{...base('sara'),req:'q1'}));
 });
+test('Raising a hand: the student himself while live; the host only lowers it',async()=>{
+  await yes(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));
+  await yes(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{hand:true,q:'why?',qt:now()}));
+  await no(updateDoc(doc(db('sara'),'live/L0/joined/ali'),{hand:false}));
+  await no(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:true}));
+  await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false}));
+  await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'other'}));
+});
