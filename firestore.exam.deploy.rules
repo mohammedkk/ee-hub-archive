@@ -154,7 +154,8 @@ service cloud.firestore {
       // official list and whether each has an account (no emails), kept by the coordinator's dashboard. The representative changes no record: repReqs
       // holds what they ask for, and the coordinator (or the deputy) approves it and carries it out under their own permissions.
       match /reps/{rid} {
-        allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        allow read: if crdAt(did, 1) || (verified() && resource != null && resource.data.em == email())
+          || (teacher() && email() in get(/databases/$(database)/documents/depts/$(did)/sent/$(rid)).data.to);
         allow create, update: if crdAt(did, 1) && logged() && request.resource.data.keys().hasOnly(['em', 'sid', 'n', 'stage', 'section', 'shift', 'L', 'by', 'at', 'lg'])
           && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
           && request.resource.data.em is string && request.resource.data.L is list && request.resource.data.L.size() <= 300
@@ -164,6 +165,14 @@ service cloud.firestore {
           // only the student tied to that name on that section's list
           && getAfter(/databases/$(database)/documents/depts/$(did)/rolls/$(rid)).data.st[request.resource.data.sid].e == request.resource.data.em;
         allow delete: if crdAt(did, 1);
+      }
+      // Activation codes of quick accounts (claims) the coordinator gives the representative to hand out: {L: {sid: {n, h, c}}}. Read by the section's
+      // present representative alone; naming another closes it to the one before.
+      match /repCards/{rid} {
+        allow read: if crdAt(did, 2) || (verified() && get(/databases/$(database)/documents/depts/$(did)/reps/$(rid)).data.em == email());
+        allow create, update: if crdAt(did, 2) && logged() && request.resource.data.keys().hasOnly(['L', 'by', 'at', 'lg']) && request.resource.data.L is map && request.resource.data.L.size() <= 300
+          && request.resource.data.by == email() && request.resource.data.at == request.time && exists(/databases/$(database)/documents/depts/$(did)/reps/$(rid));
+        allow delete: if crdAt(did, 2);
       }
       match /repReqs/{id} {
         function rq() { return request.resource.data; }
@@ -1443,12 +1452,16 @@ service cloud.firestore {
     // an online lecture (ask), or ask to host one himself (propose). Only that teacher (or the developer) answers.
     match /liveReq/{id} {
       function cls(c) { return get(/databases/$(database)/documents/classes/$(c)).data; }
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['cid', 'clsName', 'teacher', 'by', 'byName', 'kind', 'title', 'when', 'meet', 'note', 'status', 'at'])
+      // the one the department's coordinator named for that section, whose official list reached this teacher
+      function depRep(d) { let c = cls(d.cid); let rid = c.get('stage', '') + '_' + c.get('section', '') + '_' + c.get('shift', '');
+        return d.get('did', '') is string && d.get('did', '') != '' && get(/databases/$(database)/documents/depts/$(d.did)/reps/$(rid)).data.em == email()
+          && c.ownerEmail in get(/databases/$(database)/documents/depts/$(d.did)/sent/$(rid)).data.to; }
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['did', 'cid', 'clsName', 'teacher', 'by', 'byName', 'kind', 'title', 'when', 'meet', 'note', 'status', 'at'])
         && request.resource.data.by == email() && request.resource.data.status == 'pending' && request.resource.data.at == request.time
         && request.resource.data.kind in ['ask', 'propose'] && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
         && request.resource.data.note is string && request.resource.data.note.size() <= 500 && request.resource.data.meet is string && request.resource.data.meet.size() <= 300
         && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.clsName is string && request.resource.data.clsName.size() <= 120
-        && email() in cls(request.resource.data.cid).get('reps', []) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
+        && (email() in cls(request.resource.data.cid).get('reps', []) || (verified() && depRep(request.resource.data))) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
       allow read: if signedIn() && (resource.data.by == email() || resource.data.teacher == email() || owner());
       allow update: if (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
         && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300;

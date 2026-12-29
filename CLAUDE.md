@@ -15,3 +15,6 @@ These hold for every session and every page.
    full name. Fill in what the account already has. A role request has its own page, `exam/role-request.html`, apart from the exams.
 8. **A signed-in page is tested signed in.** `tests/signed-in-audit.py` opens every dashboard tab with a made-up database whose every text carries an HTML injection.
    A new page or tab with people's data is added to its `PAGES`, and a new collection to its `full()`.
+9. **The developer can do everything** a coordinator, teacher or student can, on every section and department, without being mentioned each time. A new page, button or
+   rule is written with the developer in it (`owner()` in the rules, `S.owner` / `m.own` in the pages); never "from the coordinator's own account only".
+10. **One representative for each section** (ممثل الشعبة): named by the coordinator (`depts/{did}/reps`), and the same person represents it for online lectures.

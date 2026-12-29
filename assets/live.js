@@ -76,6 +76,8 @@
     try { const p = (await DB.collection("profiles").doc(EU.uid).get()).data() || {}; did = didOf(p.univ, p.dept); } catch (e) {}
     // the sections whose representative (ممثل الشعبة) I am: named by the section's teacher in classes/{cid}.reps
     let reps = []; try { reps = (await DB.collection("classes").where("reps", "array-contains", em).get()).docs.map(d => ({id: d.id, name: d.data().name || d.id, sub: d.data().subjectName || "", teacher: d.data().ownerEmail || "", tname: d.data().teacher || ""})); } catch (e) {}
+    // and the one the coordinator named for the section (depts/{did}/reps): the same person, in every course section he belongs to
+    if (did && ap) try { const R = (await DB.collection("depts").doc(did).collection("reps").where("em", "==", em).get()).docs.map(d => d.id); if (R.length) for (const c of cls.filter(c => !reps.some(r => r.id === c))) { const d = await DB.collection("classes").doc(c).get().catch(() => null), x = d && d.data(); if (x && R.includes([x.stage, x.section, x.shift].join("_"))) reps.push({id: c, name: x.name || c, sub: x.subjectName || "", teacher: x.ownerEmail || "", tname: x.teacher || "", did}); } } catch (e) {}
     const o = {t: Date.now(), em, own, tch: !!tc, crd: cr ? {did: cr.did || "", name: cr.deptName || cr.dept || ""} : null, stu: !!ap, cls, did, reps};
     ss.set(KM, o); return o;
   }
