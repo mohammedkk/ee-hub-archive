@@ -34,7 +34,7 @@ async def page(br,user,sd,url,ss=None,w=1200,h=900,role=None):
     await c.add_init_script(pre); p=await c.new_page(); p.set_default_timeout(6000); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e)[:300])); p.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
     await p.goto(B+url); await p.wait_for_timeout(1800); return p
 P='سالم كاظم"\'><img src=xq onerror=__x=1>'
-KEEP={'email','em','did','to','by','te','role','status','st','kind','shift','stage','section','rid','uid','from','members','cid','maker','ownerEmail','sim','gid','code','type','ask','ym','ay','date','term','univ','dept','college'}
+KEEP={'state','host','page','meet','until','email','em','did','to','by','te','role','status','st','kind','shift','stage','section','rid','uid','from','members','cid','maker','ownerEmail','sim','gid','code','type','ask','ym','ay','date','term','univ','dept','college'}
 def bad(v,k=''):
     if isinstance(v,dict): return v if '__ts' in v else {a:bad(b,a) for a,b in v.items()}
     if isinstance(v,list): return [bad(x,k) for x in v]
@@ -60,6 +60,10 @@ def full():
      D+'/sent/الأولى_أ_صباحي':{'stage':'الأولى','section':'أ','shift':'صباحي','ay':'2026-2027','names':['x','x'],'sids':['k1','k2'],'lk':[],'ems':['s1@x.iq'],'to':['crd@x.iq'],'cls':[],'at':T(-1)},'joinCodes/ABCDEFGHIJ':{'label':'x','stage':P,'max':9,'used':0,'active':True,'by':O,'byName':'x','until':T(5),'at':T(-1)}})
     e['profiles/lockedperson1']={'email':'lk@x.iq','name':'x','handle':'lkd','bio':'x','role':'tch','univ':P,'college':P,'dept':P,'title':'x','lock':['name','title'],'joined':T(-5),'lastSeen':T(-1)}   # details the developer locked, and a request to change them
     e['fixReqs/lockedperson1']={'email':'lk@x.iq','name':'x','want':{'name':'x','title':'x'},'note':'x','st':'new','at':T(-1)}
+    e['live/lv1']={'code':'123456','title':'x','host':'crd@x.iq','hostName':'x','kind':'cls','cls':['c1'],'clsNames':['x'],'did':'','meet':'https://meet.google.com/abc-defg-hij','page':'/vlab/motor/','state':'live','at':T(-0.01),'until':T(0.05)}
+    e['live/lv1/joined/s1']={'name':'x','email':'s1@x.iq','at':T(-0.005)}
+    e['liveReq/q1']={'cid':'c1','clsName':'x','teacher':'crd@x.iq','by':'s1@x.iq','byName':'x','kind':'ask','title':'x','when':0,'meet':'','note':'x','status':'pending','at':T(-0.01)}
+    e['liveReq/q2']={'cid':'c1','clsName':'x','teacher':'crd@x.iq','by':'s1@x.iq','byName':'x','kind':'propose','title':'x','when':0,'meet':'https://meet.google.com/abc-defg-hij','note':'x','reply':'x','status':'approved','at':T(-0.02)}
     k={'title':'x','text':'x','due':T(5),'late':True,'rub':[{'t':'x','m':6,'d':'x'},{'t':'x','m':4,'d':'x'}],'max':10,'open':True,'ownerEmail':'crd@x.iq','at':T(-1)}
     e.update({'classes/c1/tasks/t1':k,'classes/c1/tasks/t2':k,'classes/c1/tasks/t1/sub/s1':{'uid':'s1','name':'x','text':'x','link':'javascript:__x=1','np':1,'at':T(-1)},'classes/c1/tasks/t1/pic/s1':{'p':['x'],'at':T(-1)},'classes/c1/tasks/t1/mark/s1':{'r':[5,3],'m':8,'note':'x','at':T(0)},
      'classes/c1/svy/v1':{'title':'x','qs':['goals','lab'],'open':True,'n':1,'last':'a','ownerEmail':'crd@x.iq','at':T(-1)},'classes/c1/svy/v2':{'title':'x','qs':['goals','lab'],'open':False,'n':5,'last':'b','ownerEmail':'crd@x.iq','at':T(-9),'end':T(-2)},**{'classes/c1/svy/v2/ans/a%d'%i:{'q':[5,4],'good':'x','fix':'x'} for i in range(5)},'classes/c1/meta/extra':{'m':{'s1':25},'at':T(-1)}})
@@ -72,14 +76,18 @@ def full():
      'creditLog/l2':{'email':'s1@x.iq','name':'x','kind':'no','usd':0,'units':0,'left':None,'sims':['x'],'ref':'x','note':'x','by':'x','at':T(-2)},
      'creditReqs/s1@x.iq':{'uid':'s1','email':'s1@x.iq','name':'x','usd':2,'sims':['x'],'ref':'x','status':'new','at':T(-1)},'promoReqs/s1@x.iq':{'em':'s1@x.iq','uid':'s1','name':'x','cls':'x','lv':2,'reason':'x','by':'u1','byName':'x','byEmail':'crd@x.iq','status':'new','at':T(-1)},'stars/s1':{'name':'x','at':T(-1)},'invites/s1@x.iq/g/g1':{'name':'x','code':'ABCDEFGHIJ','byName':'x','at':T(-1)},'labtime/s1@x.iq':{'uid':'s1','app':400,'points':900},'plus/p1':{'em':'s1@x.iq','uid':'s1','name':'x','cls':'x','reason':'x','byName':'x','by':'u1','at':T(-1)},
      'halls/h1':{'name':'x','place':'x','by':'u1','byName':'x','r':10,'at':T(-1)}}
-    return bad(s)
+    s=bad(s); x=s['exam']
+    # fields that pick who sees what: kept real so the live-session pages draw their tables
+    x['live/lv1']['cls']=['c1']; x['classes/c1']['reps']=['s1@x.iq']
+    for q in ('liveReq/q1','liveReq/q2'): x[q]['teacher']='crd@x.iq'; x[q]['cid']='c1'
+    return s
 
 CHECK = """()=>({raw:[...document.querySelectorAll('img[src="xq"]')].map(i=>i.parentElement.outerHTML.slice(0,160)),js:document.querySelectorAll('a[href^="javascript:__x"]').length,
  txt:(document.body.innerText.match(/onerror=__x/g)||[]).length,ovf:document.documentElement.scrollWidth-innerWidth,ran:!!window.__x})"""
 own, crd, head, stu, new, lkd = [({"uid": u, "email": e, "name": P}, r) for u, e, r in [("o1", O, "own"), ("u1", "crd@x.iq", "tch"), ("h1", "hd@x.iq", "tch"), ("s1", "s1@x.iq", "stu"), ("s2", "s2@x.iq", "sub"), ("lockedperson1", "lk@x.iq", "tch")]]
 PAGES = [(own, "/exam/teacher.html?admin"), (own, "/account.html"), (own, "/account.html?id=lockedperson1"), (lkd, "/account.html#edit"), (own, "/team/"), (own, "/admin.html"), (crd, "/exam/coordinator.html"), (crd, "/exam/teacher.html"), (crd, "/account.html"), (crd, "/team/"), (crd, "/teachers/"),
          (crd, "/exam/section.html#c=c1"), (crd, "/exam/dept.html"), (crd, "/timetable/"), (head, "/exam/coordinator.html"), (head, "/exam/dept.html"), (stu, "/account.html"), (stu, "/exam/dept.html"), (stu, "/exam/tasks.html"), (stu, "/exam/"), (stu, "/team/"),
-         (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html")]
+         (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html"), (crd, "/exam/live.html#s=lv1"), (stu, "/exam/live.html"), (own, "/exam/live.html")]
 async def main():
     bad = shown = 0
     async with async_playwright() as pw:
