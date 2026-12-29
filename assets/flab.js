@@ -754,8 +754,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const sb = () => { $('fsnd').innerHTML = (SND.on ? '🔊 ' : '🔇 ') + bi('الصوت', 'Sound'); }; sb();
   $('fsnd').onclick = () => { SND.on = SND.on ? 0 : 1; store.set('mhk-flab-snd', SND.on); if (SND.on) { sndInit(); if (anyPwr()) humStart(); snd('btn'); } else humStop(); sb(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) humStop(); else if (anyPwr() && SND.on && SND.ac) humStart(); });
-  $('fzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); P.style.width = (100 * viewK) + '%'; };
-  $('fzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); P.style.width = (100 * viewK) + '%'; };
+  /* zoom around a point (buttons, Ctrl + wheel, two-finger pinch) and one-finger pan on the empty panel:
+     the panel has touch-action:none for the knobs, so without this a phone could neither scroll past it nor move a zoomed panel */
+  const stg = P.parentElement, ZMAX = () => (innerWidth < 700 ? 4 : 2.5);
+  const setZoom = (z, cx, cy) => { const old = viewK; viewK = Math.max(1, Math.min(ZMAX(), z)); if (Math.abs(viewK - old) < 1e-3) return;
+    const r = stg.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top, sx = stg.scrollLeft + fx, sy = stg.scrollTop + fy, k = viewK / old;
+    P.style.width = (100 * viewK) + '%'; stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy; };
+  $('fzin').onclick = () => setZoom(viewK * 1.25);
+  $('fzout').onclick = () => setZoom(viewK / 1.25);
+  stg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom(viewK * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, {passive: false});
+  const tp = new Map(); let pinch = null, pan = null;
+  const ACT = '.pwr,.outb,.kb,.knob,.pknob,.disp,.dpos,.mstep,.kn,.swst,.swrs,.fcord,.fj';
+  P.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (tp.size === 2) { const [a, b] = [...tp.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: viewK}; pan = null; drag = null; return; }
+    if (tp.size === 1 && !e.target.closest(ACT)) pan = {x: e.clientX, y: e.clientY, py: e.clientY, l: stg.scrollLeft, pick, sel: selCord, n: cords.length, moved: false}; }, true);
+  P.addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (pinch && tp.size >= 2) { const [a, b] = [...tp.values()]; setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+    if (pan) { const dx = e.clientX - pan.x; if (!pan.moved && Math.abs(dx) + Math.abs(e.clientY - pan.y) > 6) { pan.moved = true; if (cords.length > pan.n) { cords.length = pan.n; save(); } pick = pan.pick; selCord = pan.sel; $('fdel').hidden = selCord < 0; dirty = true; }
+      if (pan.moved) { stg.scrollLeft = pan.l - dx; scrollBy(0, -(e.clientY - pan.py)); pan.py = e.clientY; } } });
+  const tEnd = e => { tp.delete(e.pointerId); if (tp.size < 2) pinch = null; if (!tp.size) pan = null; };
+  P.addEventListener('pointerup', tEnd); P.addEventListener('pointercancel', tEnd);
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
   // the exam page (exam/sim.js) takes a step back and removes one cord through this
   if (XM) { xmStart(d); XM.api.edit = {get cords() { return cords; }, get sel() { return selCord; }, get pick() { return pick; }, sig: () => '', off: () => (live() ? (warn(), 0) : 1), snd, set: c => { cords = c; selCord = -1; pick = null; dirty = true; draw(); save(); }}; XM.track(); }

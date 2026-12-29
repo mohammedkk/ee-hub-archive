@@ -263,7 +263,7 @@ function tick(S, R, dt, X) {
       const z = sc(dv(V, I), ZB); R.zap = z;
       const inM = zr => { const c = sc(zr, 0.5); return ab(sub(z, c)) <= ab(zr) / 2; };
       const zl = LN.L1.z; R.zone = inM(sc(zl, 0.8)) ? 1 : inM(sc(zl, 1.2)) ? 2 : inM(add(zl, sc(LN.L4.z, 1.2))) ? 3 : null;
-      if (S.dz.on && R.zone && fc && !fc.dead) { S.dz.acc += dt; const tz = {1: 0.03, 2: 0.4, 3: 1.0}[R.zone]; if (S.dz.acc >= tz && !S.dz.trip) { S.dz.trip = R.t - R.tf; S.dz.zone = R.zone; S.CB.L1 = false; S.ev.push(`${S.dz.trip.toFixed(3)} s · 21 Z${R.zone} ${X.tx(['فصل', 'tripped'])} L1`); X.SND.play('breaker'); } }
+      if (S.dz.on && R.zone && fc && !fc.dead) { S.dz.acc += dt; const tz = {1: 0.03, 2: 0.4, 3: 1.0}[R.zone]; if (S.dz.acc >= tz && !S.dz.trip) { S.dz.trip = Math.max(R.tf != null ? R.t - R.tf : 0, S.dz.acc, 0.001); S.dz.zone = R.zone; (R.dzZones = R.dzZones || {})[(S.fl.loc || '') + Math.round((S.fl.x || 0) * 100)] = R.zone; S.CB.L1 = false; S.ev.push(`${S.dz.trip.toFixed(3)} s · 21 Z${R.zone} ${X.tx(['فصل', 'tripped'])} L1`); X.SND.play('breaker'); } }
       else S.dz.acc = 0;
     }
   }
@@ -390,7 +390,7 @@ const EXPS = [
     ['المرحّل يقيس Z = V/I. المنطقة 1 تغطي 80% من L1 وتفصل لحظياً، والمنطقة 2 تمتد 120% بتأخير 0.4 s لتغطية نهاية الخط وبداية L4، والمنطقة 3 احتياط بعيد بزمن 1 s.', 'The relay measures Z = V/I. Zone 1 covers 80 % of L1 instantaneously, zone 2 reaches 120 % with 0.4 s to cover the line end and the start of L4, zone 3 is remote backup at 1 s.'],
     [set(['فعّل مرحّل المسافة 21 وعطّل مرحّلات التيار', 'Enable distance relay 21, overcurrent relays out'], {'CB.L3': false, 'dz.on': true, 'rl.R1.Is': 1200, 'rl.R1.tms': 1, 'rl.R2.Is': 1200, 'rl.R2.tms': 1, 'rl.R3.Is': 1200, 'rl.R3.tms': 1}, ['c:tog:dz.on'])].concat([['L1', 0.3], ['L1', 0.7], ['L1', 0.95], ['L4', 0.4]].map(([l, x]) => [FAULT(l, '3P', x), G.wait(['انتظر', 'Wait'], S => S.dz.trip > 0), G.rec(['سجّل', 'Record']), CLEAR()]).flat()),
     {setup: S => { S.CB.L3 = false; S.dz.on = true; ['R1', 'R2', 'R3'].forEach(k => { S.rl[k].Is = 1200; S.rl[k].tms = 1; }); }, tol: 0.03, cols: [{h: ['موقع العطل', 'Fault at'], v: S => `${S.fl.loc} ${Math.round(S.fl.x * 100)}%`}, {h: '|Z|', u: 'Ω', d: 3, v: (S, R) => R.zlast, th: S => ab(S.fl.loc === 'L1' ? sc(LN.L1.z, S.fl.x) : add(LN.L1.z, sc(LN.L4.z, S.fl.x)))}, {h: ['المنطقة', 'Zone'], d: 0, v: S => S.dz.zone, th: S => { const z = S.fl.loc === 'L1' ? S.fl.x : 1 + S.fl.x * ab(LN.L4.z) / ab(LN.L1.z); return z < 0.8 ? 1 : z < 1.2 ? 2 : 3; }}, {h: ['الزمن', 'Time'], u: 's', d: 2, v: S => S.dz.trip}],
-     chk: [{t: ['عطل 30% فُصل بالمنطقة 1', '30 % fault cleared in zone 1'], ok: S => S.dz.zone === 1}, {t: ['عطل نهاية الخط بالمنطقة 2', 'Line-end fault in zone 2'], ok: S => S.dz.zone === 2}]})
+     chk: [{t: ['عطل 30% فُصل بالمنطقة 1', '30 % fault cleared in zone 1'], ok: (S, R) => (R.dzZones || {}).L130 === 1}, {t: ['عطل نهاية الخط بالمنطقة 2', 'Line-end fault in zone 2'], ok: (S, R) => (R.dzZones || {}).L195 === 2}]})
 ];
 
 function observe(S, R) {
