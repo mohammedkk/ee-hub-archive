@@ -150,6 +150,31 @@ service cloud.firestore {
         allow update: if crdAt(did, 1) && rollOk() && same() && (gone().size() == 0 || crdAt(did, 2));
         allow delete: if crdAt(did, 4);
       }
+      // The section representative (ممثل الشعبة): a student named by the coordinator, one for each section (the id is the section). L = the names of the
+      // official list and whether each has an account (no emails), kept by the coordinator's dashboard. The representative changes no record: repReqs
+      // holds what they ask for, and the coordinator (or the deputy) approves it and carries it out under their own permissions.
+      match /reps/{rid} {
+        allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        allow create, update: if crdAt(did, 1) && logged() && request.resource.data.keys().hasOnly(['em', 'sid', 'n', 'stage', 'section', 'shift', 'L', 'by', 'at', 'lg'])
+          && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
+          && request.resource.data.em is string && request.resource.data.L is list && request.resource.data.L.size() <= 300
+          && request.resource.data.by == email() && request.resource.data.at == request.time
+          // the deputy keeps the copy up to date; naming and replacing is the coordinator's
+          && (crdAt(did, 2) || (resource != null && request.resource.data.em == resource.data.em))
+          // only the student tied to that name on that section's list
+          && getAfter(/databases/$(database)/documents/depts/$(did)/rolls/$(rid)).data.st[request.resource.data.sid].e == request.resource.data.em;
+        allow delete: if crdAt(did, 1);
+      }
+      match /repReqs/{id} {
+        function rq() { return request.resource.data; }
+        allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        allow create: if verified() && rq().keys().hasOnly(['rid', 'em', 'byName', 'kind', 'items', 'text', 'st', 'at']) && rq().em == email() && rq().st == 'new' && rq().at == request.time
+          && rq().rid is string && get(/databases/$(database)/documents/depts/$(did)/reps/$(rq().rid)).data.em == email() && rq().byName == get(/databases/$(database)/documents/depts/$(did)/reps/$(rq().rid)).data.n
+          && rq().kind in ['miss', 'add', 'move', 'fix', 'other'] && rq().items is list && rq().items.size() <= 30 && rq().text is string && rq().text.size() <= 500;
+        allow update: if crdAt(did, 1) && logged() && resource.data.st == 'new' && rq().diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'by', 'doneAt', 'lg'])
+          && rq().st in ['ok', 'no'] && rq().by == email() && rq().doneAt == request.time && rq().reply is string && rq().reply.size() <= 500;
+        allow delete: if owner() || (verified() && resource.data.em == email() && resource.data.st == 'new');
+      }
       // The transfer record: who, from where, to where, by whom. Never edited.
       match /moves/{id} {
         allow read: if crdAt(did, 1);

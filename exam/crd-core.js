@@ -16,6 +16,7 @@ C.LEVELS = [
     ["إرسال القائمة الرسمية للشعبة إلى أساتذة المرحلة، ودعوة طلبتها إلى الشُّعب", "Send a section's official list to that year's teachers and invite its students"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
+    ["تكليف ممثل واحد لكل شعبة، والموافقة على طلباته الإدارية أو رفضها", "Name one representative for each section, and approve or refuse their requests"],
     ["لوحة مشاكل المستخدمين: سبب كل مشكلة وخطوات حلها، وتحويل ما يحتاج موافقة إلى المطور", "Users' problems: the cause and steps of each, and passing on what needs the developer's approval"],
     ["كشف غيابات الطلبة في كل المقررات من سجلات الأساتذة", "See every student's absences, from the teachers' registers"],
     ["تدقيق استمارات أجور محاضرات الدراسة المسائية وإحالتها إلى رئيس القسم", "Check the evening lecture pay forms and pass them to the head"],
