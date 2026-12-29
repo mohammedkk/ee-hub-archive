@@ -340,7 +340,11 @@ function run(lab) {
     else if (kind === 'act' && lab.act) { lab.act(key, S, X, val); changed(); }
   }
   svg.addEventListener('pointerdown', ev => {
-    const t = ev.target, jk = t.closest('[data-j]'), cc = t.closest('[data-c]'), cd = t.closest('.xcord');
+    const t = ev.target, cc = t.closest('[data-c]'), cd = t.closest('.xcord');
+    let jk = t.closest('[data-j]');
+    /* a finger is wider than a jack: a touch that misses snaps to the nearest jack within ~22 screen px */
+    if (!jk && !cc && !cd && ev.pointerType !== 'mouse') { let best = 22;
+      svg.querySelectorAll('[data-j]').forEach(j => { const r = j.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - ev.clientX, r.top + r.height / 2 - ev.clientY); if (d < best) { best = d; jk = j; } }); }
     if (jk) {
       const id = jk.dataset.j; ev.preventDefault();
       if (!pend) { pend = id; sel = -1; SND.play('click'); }
@@ -363,7 +367,7 @@ function run(lab) {
       control(cmd, true); if (cmd.startsWith('push:')) { drag = {push: cmd}; try { svg.setPointerCapture(ev.pointerId); } catch (e) {} }
       return;
     }
-    if (pend) { pend = null; dirty = true; }
+    if (pend && ev.pointerType !== 'touch') { pend = null; dirty = true; }
   });
   svg.addEventListener('pointermove', ev => { if (drag && drag.k) { const r = svg.getBoundingClientRect(), k = lab.vb[1] / r.height; setVal(drag.k, drag.v + (drag.y - ev.clientY) * k * drag.sc); } });
   const up = () => { if (drag && drag.push) control(drag.push, false); drag = null; };
@@ -382,9 +386,39 @@ function run(lab) {
   $('xdel').onclick = () => { if (sel >= 0) { S.cords.splice(sel, 1); sel = -1; $('xdel').hidden = true; SND.play('unplug'); changed(); } };
   const sndBtn = () => { $('xsnd').textContent = SND.on ? '🔊' : '🔇'; };
   $('xsnd').onclick = () => { SND.on = !SND.on; sndBtn(); }; sndBtn();
-  let zoom = 1; const applyZoom = () => { svg.style.width = (100 * zoom) + '%'; };
-  $('xzin').onclick = () => { zoom = Math.min(2.4, zoom + 0.2); applyZoom(); };
-  $('xzout').onclick = () => { zoom = Math.max(1, zoom - 0.2); applyZoom(); };
+  /* zoom: buttons, Ctrl + wheel, and on touch screens two-finger pinch plus one-finger pan on the empty panel
+     (the panel has touch-action:none so knobs and cords can be dragged; without this a zoomed panel could not be moved on a phone) */
+  let zoom = 1; const stg = svg.parentElement, ZMAX = () => (innerWidth < 700 ? 4 : 2.4);
+  const applyZoom = () => { svg.style.width = (100 * zoom) + '%'; };
+  const setZoom = (z, cx, cy) => {
+    const old = zoom; zoom = clamp(z, 1, ZMAX()); if (Math.abs(zoom - old) < 1e-3) return;
+    const r = stg.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top;
+    const sx = stg.scrollLeft + fx, sy = stg.scrollTop + fy, k = zoom / old; applyZoom();
+    stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy;
+  };
+  $('xzin').onclick = () => setZoom(zoom + 0.3);
+  $('xzout').onclick = () => setZoom(zoom - 0.3);
+  stg.addEventListener('wheel', ev => { if (!ev.ctrlKey && !ev.metaKey) return; ev.preventDefault(); setZoom(zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY); }, {passive: false});
+  const tp = new Map(); let pinch = null, pan = null;
+  if (matchMedia('(pointer: coarse)').matches && innerWidth < 700) { let shown = false; try { shown = localStorage.getItem('mhk-xl-pinch') === '1'; } catch (e) {}
+    if (!shown) { const h = document.createElement('div'); h.className = 'xl-tip'; h.setAttribute('role', 'status');
+      h.innerHTML = tx(['🤏 كبّر اللوحة بإصبعين لتوصيل الأسلاك بدقة، واسحب بإصبع واحد على مكان فارغ للتنقل.', '🤏 Pinch with two fingers to zoom in for precise wiring; drag one finger on an empty spot to move around.']) + ' <button type="button">' + tx(['فهمت', 'Got it']) + '</button>';
+      h.style.cssText = 'margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff6d6;color:#3b2a00;border:1px solid #e1b12c;font-size:14px;direction:' + (document.documentElement.dataset.lang === 'en' ? 'ltr' : 'rtl');
+      stg.before(h); h.querySelector('button').onclick = () => { h.remove(); try { localStorage.setItem('mhk-xl-pinch', '1'); } catch (e) {} }; } }
+  svg.addEventListener('pointerdown', ev => {
+    if (ev.pointerType !== 'touch') return; tp.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (tp.size === 2) { const [a, b] = [...tp.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom}; pan = null; drag = null; return; }
+    if (tp.size === 1 && !ev.target.closest('[data-j],[data-c],.xcord')) pan = {x: ev.clientX, y: ev.clientY, l: stg.scrollLeft, t: stg.scrollTop, moved: false, pend, n: S.cords.length};
+  }, true);
+  svg.addEventListener('pointermove', ev => {
+    if (!tp.has(ev.pointerId)) return; tp.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
+    if (pinch && tp.size >= 2) { const [a, b] = [...tp.values()]; setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+    if (pan) { const dx = ev.clientX - pan.x, dy = ev.clientY - pan.y; if (!pan.moved && Math.abs(dx) + Math.abs(dy) > 6) { pan.moved = true; if (S.cords.length > pan.n) { S.cords.length = pan.n; changed(); } pend = pan.pend; dirty = true; }
+      if (pan.moved) { stg.scrollLeft = pan.l - dx; if (stg.scrollHeight > stg.clientHeight + 2) stg.scrollTop = pan.t - dy; else scrollBy(0, -(ev.clientY - (pan.py || pan.y))); pan.py = ev.clientY; } }
+  });
+  const tEnd = ev => { if (!tp.has(ev.pointerId)) return; tp.delete(ev.pointerId); if (tp.size < 2) pinch = null;
+    if (pan && tp.size === 0) { if (!pan.moved && pend && pend === pan.pend) { pend = null; dirty = true; } pan = null; } };
+  svg.addEventListener('pointerup', tEnd); svg.addEventListener('pointercancel', tEnd);
   $('xrec').onclick = record;
   $('xrst').onclick = () => { rows[E.id] = []; delete pred[E.id]; table(); predict(); save(); if (window.XLABR) window.XLABR.onClear(); };
   if ($('xshot')) $('xshot').onclick = () => { if (window.XLABR) { window.XLABR.snap(); SND.play('rec'); } };
