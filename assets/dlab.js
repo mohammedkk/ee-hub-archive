@@ -631,5 +631,9 @@ if (window.XLABR) window.XLABR.use({
   tasks: () => [...document.querySelectorAll('#dchk li')].map(li => ({ok: li.classList.contains('ok'), t: li.textContent.replace(/^\s*\S+\s*/, '')})),
   parts: () => [$('dpanel')]
 });
+// live sessions (assets/live.js): the host's experiment, cords and switches, applied on a follower's page
+if (!XM) window.LIVESYNC = {get: () => ({e: E.id, c: cords, s: S}), set: st => { if (!st) return;
+  if (st.e && E.id !== st.e) { E = EXPS.find(x => x.id === st.e) || E; $('dexp').value = E.id; }
+  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c; renderAll(); }};
 if (!XM) window.DLAB = {logicOf, SND,EXPS, BLOCKS, evaluate, jacksFor, nets, get S() { return S; }, get R() { return R; }, get cords() { return cords; }, set cords(v) { cords = v; save(); }};
 })();
