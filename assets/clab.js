@@ -2067,4 +2067,14 @@ function clabInit(root) {
   cAdapter(); cTable();
   requestAnimationFrame(loop);
 }
+// live sessions (assets/live.js): the host's trainer, experiment and step, cords, probes, power, the current trainer's knobs and the scope settings
+window.LIVESYNC = { get: () => ({ tr: UI.tr, ex: ($('#clExp') || {}).value || '', st: UI.step, c: UI.cords, p: UI.probes, pw: UI.pow, s: UI.tr ? S[UI.tr] : null, sc: { ch: SC.ch, tdiv: SC.tdiv, trig: SC.trig, xy: SC.xy } }),
+  set: st => { if (!st || !$('#clExp')) return;
+    if (st.tr && T[st.tr] && st.tr !== UI.tr) setTrainer(st.tr);
+    if (st.ex != null && $('#clExp').value != st.ex) $('#clExp').value = st.ex;
+    if (st.st != null) UI.step = st.st;
+    if (st.c) UI.cords = st.c; if (st.p) UI.probes = st.p.map(q => q && T[q.tr] && T[q.tr].pt[q.id] ? q : null); if (st.pw) UI.pow = st.pw;
+    if (st.s && UI.tr && S[UI.tr]) Object.assign(S[UI.tr], st.s);
+    if (st.sc) { if (st.sc.ch) SC.ch = st.sc.ch.map(c => Object.assign({ auto: true }, c)); ['tdiv', 'trig', 'xy'].forEach(k => { if (st.sc[k] !== undefined) SC[k] = st.sc[k]; }); }
+    renderPowBtns(); renderPanel(); renderCtrls(); renderSteps(); refreshInfo(); } };
 window.clabInit=clabInit;if(window.CLAB_DEBUG)window.__clab={SON,UI,SC,S,measure,probeSig,G,sonUpdate,T,EXPS,goStep,setTrainer,renderPanel};})();

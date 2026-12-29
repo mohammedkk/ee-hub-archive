@@ -908,5 +908,13 @@ if (window.XLABR) window.XLABR.use({
     finally { cords = c0; S = s0; draw(); }
   }
 });
+// live sessions (assets/live.js): the host's trainer, experiment, cords and settings, applied on a follower's page
+let liveBusy = false;
+window.LIVESYNC = {get: () => ({t: T.id, e: E.id, c: cords, s: S}), set: async st => { if (!st || liveBusy) return;
+  if (st.t && st.t !== T.id) { const t = TRAINERS.find(x => x.id === st.t); if (!t) return;
+    if (t !== TRAINERS[0] && window.mhkSimGate) { liveBusy = true; const ok = await window.mhkSimGate('vlab/machines:' + t.id); liveBusy = false; if (!ok) return; }
+    load(t); }
+  if (st.e && st.e !== E.id) { E = T.exps.find(x => x.id === st.e) || E; renderAll(); }
+  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c.filter(([a, b]) => jackXY(a) && jackXY(b)); draw(); }};
 window.MLAB = {TRAINERS, network, solve, imY, imTorque, IM, cx, mag, get S() { return S; }, get RD() { return RD; }, get cords() { return cords; }};
 })();
