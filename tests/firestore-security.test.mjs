@@ -206,7 +206,10 @@ test('Exam: attempts validate server timestamps, unique paper IDs, and safe phot
   const attempt={uid,name:'Synthetic Student',stage:'1',joined:serverTimestamp(),ans:{},exits:0,done:false};
   await assertFails(setDoc(doc(db,path),{...attempt,joined:Timestamp.fromMillis(0)}));
   await assertFails(setDoc(doc(db,path),{...attempt,ans:[]}));
-  await assertSucceeds(setDoc(doc(db,path),attempt));
+  // joining ends at the start: a new registration is refused while the exam runs, and accepted before it
+  await assertFails(setDoc(doc(db,path),attempt));
+  const state=v=>exam.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'exams/'+sid),{status:v}));
+  await state('open'); await assertSucceeds(setDoc(doc(db,path),attempt)); await state('running');
   await assertFails(updateDoc(doc(db,path),{ids:['q1','q1']}));
   await assertFails(updateDoc(doc(db,path),{ids:{q1:1}}));
   await assertFails(updateDoc(doc(db,path),{forced:'untrusted'}));

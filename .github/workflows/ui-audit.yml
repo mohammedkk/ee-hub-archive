@@ -17,3 +17,4 @@ jobs:
       - run: python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
       - run: MAXB=25 python tests/ui-audit.py
       - run: python tests/signed-in-audit.py
+      - run: python tests/exam-exit-audit.py

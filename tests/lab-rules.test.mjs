@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,limit,arrayUnion} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,limit,arrayUnion,deleteField} from 'firebase/firestore';
 let env; const mail=u=>u+'@example.test';
 const db=u=>env.authenticatedContext(u,{email:mail(u),email_verified:true,firebase:{sign_in_provider:'password'}}).firestore();
 const C='classes/c1',L=C+'/lectures/l1',R=C+'/rounds/r1';
@@ -91,6 +91,8 @@ test('Joining QR of an exam being prepared: placeholder, admission, then the rea
   await yes(deleteDoc(doc(db('tch'),E))); const {lobby,...real}={...ex,groupId:'pick-1',emails:[mail('ali')],only:1,n:5,dur:10,weight:5}; await yes(setDoc(doc(db('tch'),E),real));
   await yes(getDoc(doc(db('ali'),E))); await yes(getDocs(collection(db('tch'),E+'/in')));
   await yes(deleteDoc(doc(db('tch'),E+'/in/ali')));
+  await yes(setDoc(doc(db('tch'),E+'/priv/a'),{code:'abcdefghjkmn'})); await yes(updateDoc(doc(db('tch'),E),{status:'running',startAt:now()}));
+  await no(setDoc(doc(db('ali'),E+'/in/ali'),join('abcdefghjkmn')));   // the right code, but the exam has started
 });
 test('The class teacher adds a verified student directly, nobody else',async()=>{
   await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();await setDoc(doc(d,'approved',mail('omar')),{name:'omar'});for(const u of ['omar','guest'])await setDoc(doc(d,'profiles',u),{email:mail(u),name:u});});
@@ -147,6 +149,12 @@ test('Phone security: the paper opens only after the teacher approves the phone'
 test('Phone security: guidance only, or none, leaves the exam as it was',async()=>{
   await exam({lk:1,status:'running',startAt:Timestamp.now()}); await yes(getDoc(doc(db('ali'),E+'/key/k')));
   await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),E),{ownerEmail:mail('tch'),owner:'tch',status:'running',startAt:Timestamp.now(),dur:10,bank:'b',classId:'c1',groupId:''})); await yes(getDoc(doc(db('ali'),E+'/key/k')));
+});
+test('The teacher ends one exam with a reason: closed for the student, who cannot undo it; only the teacher can',async()=>{
+  await exam({lk:0,status:'running',startAt:Timestamp.now()}); const me=doc(db('ali'),A),t=doc(db('tch'),A),end={done:true,forced:'teacher',endWhy:['phone'],endNote:'',endBy:mail('tch'),doneAt:now()};
+  await yes(updateDoc(me,{ids:['q1'],started:now()})); await no(updateDoc(me,{...end})); await no(updateDoc(me,{endWhy:['tech']})); await no(updateDoc(doc(db('tch2'),A),end));
+  await yes(updateDoc(t,end)); await no(updateDoc(me,{ans:{q1:'a'}})); await no(updateDoc(me,{done:false})); await no(getDoc(doc(db('ali'),E+'/key/k'))); await yes(getDoc(me));
+  await yes(updateDoc(t,{done:false,forced:deleteField(),back:now()})); await yes(updateDoc(me,{ans:{q1:'a'}})); await yes(getDoc(doc(db('ali'),E+'/key/k'))); await no(updateDoc(me,{back:now()}));
 });
 test('Device log: only ever added to, by its own student',async()=>{
   await exam({lk:0,status:'running',startAt:Timestamp.now()}); const r=doc(db('ali'),A);

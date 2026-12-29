@@ -94,6 +94,12 @@ ${cols.map((c, i) => `<rect x="${xs[i]}" y="${i === 0 ? 27 : 34}" width="13" hei
 // n counts points: a question is worth one, a simulator question q.pt
 X.grade = (keyMap, ids, ans) => { let ok = 0, n = 0; const per = ids.map(id => { const q = keyMap[id]; const s = q ? X.gradeOne(q, ans[id]) : 0; ok += s; n += (q && q.pt) || 1; return s; }); return {ok: Math.round(ok * 100) / 100, n, per}; };
 // Reconstruct the official paper on the teacher's device; never grade a client-provided denominator.
+// why the teacher ended one student's exam (att.endWhy holds the keys; "other" comes with att.endNote)
+X.END_WHY = {phone: ["استعمال تطبيق آخر أو موقع أثناء الامتحان", "Used another app or site during the exam"], device: ["استعمال هاتف أو جهاز آخر أو سماعة", "Used another phone, device or earphone"],
+  talk: ["التحدث مع طالب آخر", "Talked to another student"], copy: ["النقل من طالب آخر أو تمرير الأجوبة", "Copied from or passed answers to another student"], notes: ["استعمال ورقة أو ملخص غير مسموح", "Used notes that are not allowed"],
+  person: ["دخول شخص آخر بدلاً عن الطالب", "Someone else sat in for the student"], place: ["مغادرة القاعة أو تغيير المقعد دون إذن", "Left the hall or changed seat without permission"], rules: ["عدم الالتزام بتعليمات المراقب", "Did not follow the invigilator's instructions"],
+  health: ["ظرف صحي أو طارئ", "Health or emergency reason"], tech: ["خلل تقني في جهاز الطالب", "Technical fault in the student's device"], other: ["غير ذلك", "Other"]};
+X.endWhy = (r, en) => (Array.isArray(r.endWhy) ? r.endWhy : []).filter(k => X.END_WHY[k]).map(k => k === "other" && r.endNote ? String(r.endNote) : X.END_WHY[k][en ? 1 : 0]).join(en ? ", " : "، ");
 X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   if (!bank || !Array.isArray(bank.questions) || !Number.isInteger(cfg.n) || cfg.n < 1 || cfg.n > 200) return null;
   const bankIds=bank.questions.map(q=>q.id); if(new Set(bankIds).size!==bankIds.length || bankIds.some(id=>typeof id!=="string" || !id.length || (["__proto__","constructor","prototype","prac-R","prac-X"].includes(id) || /^sim-\d+$/.test(id))))return null;

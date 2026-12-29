@@ -1378,21 +1378,28 @@ $("sc-x").onclick = () => { $("screen").hidden = true; if (T.sess) T.sess.big = 
 function drawRows(list, weight) {
   if (document.activeElement && document.activeElement.matches("[data-mk]")) { T.redraw = () => drawRows(list, weight); return; }   // a mark is being typed
   T.redraw = null; T.rows = list; const rev = T.sess.cfg && T.sess.cfg.review && T.sess.approve, ed = T.sess.edit = T.sess.edit || {}; $("s-count").textContent = list.length;
-  const st = r => r.done ? (r.forced === "exits" ? `<span class="tag bad">${bi("سُلّم بسبب الخروج", "Auto: exits")}</span>` : r.forced === "time" ? `<span class="tag done">${bi("سُلّم بانتهاء الوقت", "Auto: time")}</span>` : `<span class="tag done">${bi("سلّم", "Submitted")}</span>`)
+  const st = r => r.done ? (r.forced === "exits" ? `<span class="tag bad">${bi("سُلّم بسبب الخروج", "Auto: exits")}</span>` : r.forced === "time" ? `<span class="tag done">${bi("سُلّم بانتهاء الوقت", "Auto: time")}</span>` : r.forced === "teacher" ? `<span class="tag bad">⛔ ${bi("أنهاه المراقب", "Ended by the invigilator")}</span><br><small>${bi(esc(X.endWhy(r)), esc(X.endWhy(r, 1)))}</small>` : `<span class="tag done">${bi("سلّم", "Submitted")}</span>`)
+    : r.over ? `<span class="tag bad">${r.ids ? bi("انتهى الوقت ولم يُسلّم", "Time over, not submitted") : bi("لم يبدأ", "Did not start")}</span>`
     : r.ids ? `<span class="tag run">${bi("يمتحن", "Writing")}</span>` : `<span class="tag wait">${bi("بانتظار البدء", "Waiting")}</span>`;
   const markCell = r => r.securityHold ? `<span class="tag bad">${bi("موقوف للتدقيق", "Review required")}</span><br><small>${bi("ورقة غير مطابقة للبنك المعتمد؛ لا تُرسل درجة تلقائياً.", "Paper does not match the approved bank; no automatic mark.")}</small>${r.mark != null ? `<br>${bi("درجة محفوظة سابقاً: ", "Previously saved: ")}${esc(r.mark)}` : ""}` : !rev || r.mark == null ? `<b>${r.mark != null ? r.mark : "—"}</b>` : `<span style="display:flex;gap:6px;align-items:center"><input type="number" data-mk="${esc(r.uid)}" value="${ed[r.uid] ?? r.mark}" min="0" max="${weight}" step="0.25" aria-label="${ar() ? "الدرجة" : "Mark"}" style="width:84px;min-height:40px;padding:4px 8px"><button class="btn${r.sentMark != null ? " ghost" : " green"}" type="button" data-app="${esc(r.uid)}" style="min-height:40px;padding:4px 12px;white-space:nowrap">${r.sentMark != null ? bi("إعادة الإرسال", "Send again") : bi("اعتماد وإرسال", "Approve and send")}</button></span>${r.sentMark != null ? `<small>✅ ${bi(`وصلت الطالب: ${r.sentMark}`, `Sent: ${r.sentMark}`)}</small>` : ""}`;
   const seeBtn = r => T.banks[(T.sess.cfg || {}).bank] && r.ids && r.done ? `<br><button class="btn ghost" type="button" data-see="${esc(r.uid || r.rkey)}" style="min-height:34px;padding:3px 10px;margin-top:4px">👁️ ${bi("الأجوبة", "Answers")}</button>` : "";
   const lkv = T.sess.cfg && T.sess.cfg.lk || 0; let nt = $("s-lk"); if (!nt) { nt = document.createElement("p"); nt.id = "s-lk"; nt.className = "msg"; $("s-rows").closest(".tblw").before(nt); } nt.innerHTML = T.sess.mode === "on" ? GUARD.teacher.note(list, lkv) : ""; nt.hidden = !nt.innerHTML;
   const seats = {}; list.forEach(r => { if (r.board) seats[r.board] = (seats[r.board] || 0) + 1; });
   const seat = r => !r.board ? "" : `<br><span class="tag${seats[r.board] > 1 ? " bad" : ""}">📍 ${bi("لوحة", "Board")} ${esc(r.board)}${seats[r.board] > 1 ? " · " + bi("مكررة", "repeated") : ""}</span>`;
+  const c0 = T.sess.cfg || {}, endBtn = r => T.sess.mode !== "on" || !/^(open|running)$/.test(c0.status) || r.over ? "" : !r.done ? `<br><button class="btn red" type="button" data-endx="${esc(r.uid)}" style="min-height:36px;padding:3px 12px;margin-top:4px">⛔ ${bi("إنهاء امتحانه", "End this exam")}</button>`
+    : r.forced === "teacher" ? `<br><button class="btn ghost" type="button" data-undo="${esc(r.uid)}" style="min-height:34px;padding:3px 10px;margin-top:4px">↩️ ${bi("تراجع عن الإنهاء", "Undo")}</button>` : "";
+  const late = r => T.sess.mode === "on" && c0.startAt && c0.startAt.toMillis && r.joined && r.joined.toMillis && r.joined.toMillis() > c0.startAt.toMillis() ? `<br><span class="tag bad">🕒 ${bi("انضم بعد بدء الامتحان", "Joined after the start")}</span>` : "";
   const more = r => { const s = T.sess; if (s.mode !== "on") return ""; const cap = (s.newRules ? 30 : 5) + (s.xt ? s.xt(r.uid) : 0), x = r.extra || 0;
     return (x ? `<br><small>⏱️ +${x} ${bi("د", "min")}</small>` : "") + (s.cfg && s.cfg.status === "running" && r.ids && !r.done && x + 5 <= cap ? `<br><button class="btn ghost" type="button" data-more="${esc(r.uid)}" style="min-height:34px;padding:3px 10px;margin-top:4px">⏱️ ${bi("تمديد 5 دقائق", "+5 min")}</button>` : ""); };
-  $("s-rows").innerHTML = list.map((r, i) => `<tr data-u="${esc(r.uid || "")}"><td>${i + 1}</td><td><b>${esc(r.name)}</b>${seat(r)}${T.sess.mode === "on" ? GUARD.teacher.tags(r, list, lkv) : ""}</td><td>${esc(r.stage)}</td><td>${st(r)}${more(r)}</td><td>${r.answered}/${r.n || "—"}</td><td>${r.exits ? `<span class="tag ${r.exits > 0 ? "bad" : ""}">${esc(r.exits)}</span>` : 0}${T.sess.mode === "on" ? GUARD.teacher.logBtn(r) : ""}</td><td>${r.score != null ? esc(r.score) + "/" + esc(r.total) + ` <small>${bi("نقطة", "points")}</small>` : "—"}${r.nP != null ? `<br><small>${bi("ع", "P")} ${r.sP}/${r.nP} · ${bi("ن", "T")} ${r.sT}/${r.nT}</small>` : ""}${seeBtn(r)}</td><td>${markCell(r)}</td><td>${pracCell(r)}</td></tr>`).join("")
+  $("s-rows").innerHTML = list.map((r, i) => `<tr data-u="${esc(r.uid || "")}"><td>${i + 1}</td><td><b>${esc(r.name)}</b>${seat(r)}${late(r)}${T.sess.mode === "on" ? GUARD.teacher.tags(r, list, lkv) : ""}</td><td>${esc(r.stage)}</td><td>${st(r)}${more(r)}${endBtn(r)}</td><td>${r.answered}/${r.n || "—"}</td><td>${r.exits ? `<span class="tag ${r.exits > 0 ? "bad" : ""}">${esc(r.exits)}</span>` : 0}${T.sess.mode === "on" ? GUARD.teacher.logBtn(r) : ""}</td><td>${r.score != null ? esc(r.score) + "/" + esc(r.total) + ` <small>${bi("نقطة", "points")}</small>` : "—"}${r.nP != null ? `<br><small>${bi("ع", "P")} ${r.sP}/${r.nP} · ${bi("ن", "T")} ${r.sT}/${r.nT}</small>` : ""}${seeBtn(r)}</td><td>${markCell(r)}</td><td>${pracCell(r)}</td></tr>`).join("")
     || `<tr><td colspan="9">${bi("لم يدخل أي طالب بعد.", "No students yet.")}</td></tr>`;
   $("s-rows").querySelectorAll("[data-mk]").forEach(i => { i.oninput = () => { ed[i.dataset.mk] = i.value; }; i.onblur = () => setTimeout(() => { if (T.redraw) T.redraw(); }, 400); });
   $("s-rows").querySelectorAll("[data-app]").forEach(b => b.onclick = async () => { b.disabled = true; await T.sess.approve([b.dataset.app]); });
   $("s-rows").querySelectorAll("[data-more]").forEach(b => b.onclick = () => { b.disabled = true;
     T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.more).update({extra: firebase.firestore.FieldValue.increment(5)}).catch(e => alert(e.code || e)); });
+  $("s-rows").querySelectorAll("[data-endx]").forEach(b => b.onclick = () => endOne(list.find(r => r.uid === b.dataset.endx)));
+  $("s-rows").querySelectorAll("[data-undo]").forEach(b => b.onclick = () => { if (!confirm(ar() ? "إرجاع الطالب إلى امتحانه؟ الوقت لم يتوقف أثناء الإنهاء." : "Let the student back into the exam? The clock did not stop.")) return; b.disabled = true; const FV = firebase.firestore.FieldValue, x = FV.delete();
+    T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.undo).update({done: false, forced: x, endWhy: x, endNote: x, endBy: x, doneAt: x, back: FV.serverTimestamp()}).catch(e => { alert(e.code || e); b.disabled = false; }); });
   $("s-rows").querySelectorAll("[data-see]").forEach(b => b.onclick = () => seeAnswers(list.find(r => (r.uid || r.rkey) === b.dataset.see)));
   if (T.sess.mode === "on") GUARD.teacher.bind($("s-rows"), list, T.db.collection("exams").doc(T.sess.code));
   let all = $("s-appall"); if (all) all.remove();
@@ -1408,7 +1415,24 @@ function drawRows(list, weight) {
     if (T.sess.mode === "on") T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.pok).update({photoOk: ok === null ? firebase.firestore.FieldValue.delete() : false});
     else T.sess.regradeOff(b.dataset.pok, ok === null ? undefined : false); });
   $("s-csv").onclick = () => X.csv([[ar() ? "الاسم" : "Name", ar() ? "المرحلة" : "Stage", ar() ? "الصحيح" : "Correct", ar() ? "من" : "Of", ar() ? "الدرجة" : "Mark", ar() ? "من" : "Out of", ar() ? "العملي" : "Practical", ar() ? "من" : "Of", ar() ? "النظري" : "Theory", ar() ? "من" : "Of", ar() ? "مرات الخروج" : "Exits", ar() ? "اللوحة" : "Board", ar() ? "ملاحظة" : "Note", ar() ? "سجل الجهاز" : "Device log"],
-    ...list.map(r => [r.name, r.stage, r.score ?? "", r.total ?? "", r.mark ?? "", weight, r.sP ?? "", r.nP ?? "", r.sT ?? "", r.nT ?? "", r.exits || 0, r.board || "", r.forced === "exits" ? (ar() ? "سُلّم تلقائياً بسبب الخروج" : "auto-submitted: exits") : r.forced === "time" ? (ar() ? "انتهى الوقت" : "time up") : "", GUARD.teacher.text(r)]), ...(T.sess.away || []).map(x => [x.name, "", "", "", "", weight, "", "", "", "", "", "", ar() ? "لم يدخل" : "absent"])], `exam-${T.sess.code}.csv`);
+    ...list.map(r => [r.name, r.stage, r.score ?? "", r.total ?? "", r.mark ?? "", weight, r.sP ?? "", r.nP ?? "", r.sT ?? "", r.nT ?? "", r.exits || 0, r.board || "", r.forced === "exits" ? (ar() ? "سُلّم تلقائياً بسبب الخروج" : "auto-submitted: exits") : r.forced === "teacher" ? (ar() ? "أنهاه المراقب: " : "ended by the invigilator: ") + X.endWhy(r, !ar()) : r.forced === "time" ? (ar() ? "انتهى الوقت" : "time up") : "", GUARD.teacher.text(r)]), ...(T.sess.away || []).map(x => [x.name, "", "", "", "", weight, "", "", "", "", "", "", ar() ? "لم يدخل" : "absent"])], `exam-${T.sess.code}.csv`);
+}
+// the invigilator ends one student's exam, with one reason or more; the answers so far stay and are marked as usual
+function endOne(r) {
+  if (!r) return; const d = document.createElement("dialog"); d.className = "evd"; d.id = "endx";
+  d.innerHTML = `<h3 style="margin-top:0">⛔ ${bi("إنهاء امتحان الطالب", "End this student's exam")}: ${esc(r.name)}</h3><p>${bi("اختر سبباً أو أكثر. يُقفل الامتحان على هاتفه فوراً، ويظهر له السبب، وتُحفظ إجاباته حتى هذه اللحظة لتقرر درجته.", "Choose one reason or more. The exam closes on the student's phone at once and shows the reason; the answers so far are kept for you to decide the mark.")}</p>
+    <div style="display:grid;gap:4px">${Object.entries(X.END_WHY).map(([k, v]) => `<label style="display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer"><input type="checkbox" value="${k}" style="width:20px;height:20px;flex:none"><span>${bi(...v)}</span></label>`).join("")}</div>
+    <label data-o hidden style="display:block;margin-top:6px">${bi("اكتب السبب", "Write the reason")}<input type="text" maxlength="200" style="display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;padding:8px 12px"></label><p class="msg err" hidden></p>
+    <div class="row" style="margin-top:12px;position:sticky;bottom:-18px;background:var(--bg,#fff);padding:10px 0"><button class="btn red" type="button" data-y>⛔ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button><button class="btn ghost" type="button" data-n>${bi("إلغاء", "Cancel")}</button></div>`;
+  document.body.appendChild(d); const o = d.querySelector("[data-o]"), m = d.querySelector(".msg"), note = o.querySelector("input"), on = () => [...d.querySelectorAll("input:checked")].map(i => i.value), say = h => { m.hidden = false; m.innerHTML = h; };
+  d.querySelectorAll("[type=checkbox]").forEach(i => i.onchange = () => { o.hidden = !on().includes("other"); m.hidden = true; });
+  d.querySelector("[data-n]").onclick = () => d.close(); d.onclose = () => d.remove();
+  d.querySelector("[data-y]").onclick = async e => { const w = on(), n = note.value.trim(), b = e.currentTarget; if (!w.length) return say(bi("اختر سبباً واحداً على الأقل.", "Choose at least one reason.")); if (w.includes("other") && !n) return say(bi("اكتب السبب.", "Write the reason."));
+    b.disabled = true; const ref = T.db.collection("exams").doc(T.sess.code).collection("att").doc(r.uid);
+    try { const a = (await ref.get()).data() || {}; if (a.done) { d.close(); return alert(ar() ? "سلّم الطالب امتحانه قبل الإنهاء." : "The student had already submitted."); }
+      await ref.update({done: true, forced: "teacher", endWhy: w, endNote: w.includes("other") ? n : "", endBy: lowE(T.user.email), doneAt: firebase.firestore.FieldValue.serverTimestamp()}); d.close(); }
+    catch (x) { say(esc(x.code || String(x))); b.disabled = false; } };
+  d.showModal();
 }
 // the class at a glance: average, pass rate, who has not come, and the questions most students missed
 async function expected() {   // [{uid, name}] of everyone who should sit this exam; null for an open one
@@ -1513,7 +1537,7 @@ function openOnline(sid) {
   const ref = T.db.collection("exams").doc(sid); let ex = null, atts = [];
   // the changing code: the last four are accepted (about two minutes), so a slow student still gets in
   let toks = [], tokAt = 0; const gate = ref.collection("gate").doc("g");
-  const joinUrl = () => X.BASE + "/exam/#j=" + sid + (ex && ex.rot && toks.length ? "&k=" + toks[toks.length - 1] : "") + (ex && ex.status !== "ended" && T.sess.admit ? "&a=" + T.sess.admit : "");
+  const joinUrl = () => X.BASE + "/exam/#j=" + sid + (ex && ex.rot && toks.length ? "&k=" + toks[toks.length - 1] : "") + (ex && ex.status === "open" && T.sess.admit ? "&a=" + T.sess.admit : "");
   const rotate = () => { if (!ex || !ex.rot || !T.sess.newRules || ex.status === "ended" || Date.now() - tokAt < 30000) return; tokAt = Date.now(); gate.set({t: [...toks.slice(-3), newTok()]}).catch(() => {}); };
   const sess = T.sess;
   T.unsub.push(gate.onSnapshot(d => { const first = !sess.newRules; sess.newRules = true; toks = (d.exists && d.data().t) || []; if (!first) tokAt = Date.now(); if (ex && ex.rot && toks.length) joinQR(ex, joinUrl(), sid); if (ex) regrade(); }, () => {}));
@@ -1521,8 +1545,8 @@ function openOnline(sid) {
     if (!ex) return; const b = T.banks[ex.bank];
     const ended = ex.status === "ended" || (ex.startAt && Date.now() > ex.startAt.toMillis() + ex.dur * 60000 + 20000);
     const over = a => ended && (!a.extra || !ex.startAt || Date.now() > ex.startAt.toMillis() + (ex.dur + a.extra) * 60000 + 20000);
-    const list = atts.map(a => { const r = {...a, answered: Object.values(a.ans || {}).filter(v => v !== "" && v !== null).length, n: (a.ids || []).length || ex.n};
-      if (b && (a.done || (a.ids && over(a)))) {
+    const list = atts.map(a => { const r = {...a, over: !a.done && over(a), answered: Object.values(a.ans || {}).filter(v => v !== "" && v !== null).length, n: (a.ids || []).length || ex.n};
+      if (b && a.ids && (a.done || over(a))) {   // ended before the paper opened: nothing to mark
         const g = X.assessPaper(b, ex, sid + ":" + a.uid, a.ids, a.ans, a.photoOk);
         const historic = !ex.paperV && ex.status === "ended" && a.mark != null;
         if (!g || !g.matches) {
@@ -1570,12 +1594,12 @@ function openOnline(sid) {
     head(); };
   let admN = 0;
   const admitBox = () => { let b = $("s-adm"); if (!b) { $("s-qr").insertAdjacentHTML("afterend", `<div id="s-adm" style="margin:6px 0;text-align:start;font-size:.92em"></div>`); b = $("s-adm"); }
-    b.innerHTML = ex.status === "ended" ? "" : `<label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="s-admc"${T.sess.admit ? " checked" : ""} style="margin-top:4px">
+    b.innerHTML = ex.status === "ended" ? "" : ex.status === "running" ? `<p class="msg" style="margin:0">🔒 ${bi("أُغلق الانضمام عند بدء الامتحان. الباركود الآن يُرجع المسجلين قبل البدء فقط.", "Joining closed when the exam started. The code now only brings back students who had registered.")}</p>` : `<label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="s-admc"${T.sess.admit ? " checked" : ""} style="margin-top:4px">
       <span><b>➕ ${bi("إضافة تلقائية لمن يمسح الباركود", "Add whoever scans the QR")}</b><br><small style="opacity:.8">${T.sess.admErr ? bi("لم تُنشر قواعد الإضافة بالباركود بعد.", "The QR admission rules are not published yet.")
         : T.sess.admit ? bi(`الطالب الموثّق الذي يمسح هذا الباركود يُضاف إلى طلبة الامتحان فوراً، حتى لو لم يكن في القائمة أو الشعبة. أُضيف به: <b>${admN}</b>`, `A verified student who scans this QR joins the exam's students at once. Added so far: <b>${admN}</b>`)
         : bi("الباركود يُدخل الطلبة المحددين فقط.", "The QR admits only the chosen students.")}</small></span></label>`;
     const c = $("s-admc"); if (c) c.onchange = () => setAdmit(c.checked); };
-  T.unsub.push(ref.collection("in").onSnapshot(s => { admN = s.size; if (ex) admitBox(); }, () => {}));
+  T.unsub.push(ref.collection("in").onSnapshot(s => { admN = sess.scanned = s.size; if (ex) admitBox(); }, () => {}));
   T.sess.admit = null; let admInit = false;
   T.unsub.push(ref.onSnapshot(d => {
     ex = d.data(); if (!ex) return;
@@ -1591,10 +1615,16 @@ function openOnline(sid) {
     if (XT) sess.xt = u => X.extraMin(ex.dur, XT[u]);
     if (XT) atts.forEach(a => { const m = X.extraMin(ex.dur, XT[a.uid]); if (!m || a.done || a.extra != null || xtDone.has(a.uid)) return; xtDone.add(a.uid);
       ref.collection("att").doc(a.uid).update({extra: m}).catch(() => xtDone.delete(a.uid)); }); };
-  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); regrade(); extraTime(); }));
+  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); sess.joined = atts.length; regrade(); extraTime(); }));
+  // past the allowed exits but not handed in (the phone was closed, lost its connection, or runs an old copy of the app): the dashboard
+  // hands the paper in itself, after a few seconds left for the student's own phone to do it
+  const seen = {}, overLimit = () => { if (ex.status !== "running") return; atts.forEach(a => { if (a.done || !a.ids) return; const n = GUARD.teacher.exits(a); if (n <= ex.maxExits) { delete seen[a.uid]; return; }
+    if (!seen[a.uid]) seen[a.uid] = Date.now(); if (Date.now() - seen[a.uid] < 6000) return; seen[a.uid] = Date.now() + 20000;
+    ref.collection("att").doc(a.uid).update({done: true, forced: "exits", exits: n, doneAt: firebase.firestore.FieldValue.serverTimestamp()}).catch(() => {}); }); };
   const t = setInterval(() => {
     if (!ex || T.sess.code !== sid) return clearInterval(t);
     rotate();
+    overLimit();
     if (ex.status === "running" && ex.startAt) { const late = Math.max(0, ...atts.map(a => a.done ? 0 : a.extra || 0)) * 60, left = (ex.startAt.toMillis() + ex.dur * 60000 - Date.now()) / 1000; $("m-left").textContent = X.fmtTime(left);
       if (left + late < -20) { ref.update({status: "ended"}).catch(() => {}); } }
     else $("m-left").textContent = ex.status === "ended" ? (ar() ? "انتهى" : "Ended") : "—";
@@ -1603,10 +1633,11 @@ function openOnline(sid) {
 }
 function ctlOnline(ref, ex) {
   const c = $("s-ctl"); $("s-scan-card").hidden = true;
-  if (ex.status === "open") c.innerHTML = `<button class="btn big green" id="c-start" type="button">▶️ ${bi("ابدأ الامتحان للجميع", "Start the exam for everyone")}</button><p class="lead">${bi("اطلب من الطلاب مسح الباركود والتسجيل، ثم اضغط ابدأ.", "Ask students to scan and register, then press start.")}${GRP() ? " " + bi("أو أرسل الباركود إلى المحادثة ليدخلوا منها.", "Or send the code to the chat.") : ""}</p><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان وإغلاق الدخول", "End the exam and close entry")}</button>`;
+  if (ex.status === "open") c.innerHTML = `<button class="btn big green" id="c-start" type="button">▶️ ${bi("ابدأ الامتحان للجميع", "Start the exam for everyone")}</button><p class="lead">${bi("اطلب من الطلاب مسح الباركود والتسجيل، ثم اضغط ابدأ. يُغلق الانضمام عند البدء.", "Ask students to scan and register, then press start. Joining closes at the start.")}${GRP() ? " " + bi("أو أرسل الباركود إلى المحادثة ليدخلوا منها.", "Or send the code to the chat.") : ""}</p><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان وإغلاق الدخول", "End the exam and close entry")}</button>`;
   else if (ex.status === "running") c.innerHTML = `<button class="btn blue" id="c-more" type="button">⏱️ ${bi("+5 دقائق", "+5 min")}</button><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button>`;
   else c.innerHTML = `<p class="msg ok">${ex.review ? bi("انتهى الامتحان. دقّق الأجوبة ثم اعتمد الدرجات من الجدول لتصل الطلاب.", "The exam has ended. Check the answers, then approve the marks in the table to send them to the students.") : bi("انتهى الامتحان. الدرجات في الجدول ويمكن تصديرها.", "The exam has ended. Marks are in the table and can be exported.")}</p>`;
-  const s = $("c-start"); if (s) s.onclick = () => ref.update({status: "running", startAt: firebase.firestore.FieldValue.serverTimestamp()});
+  const s = $("c-start"); if (s) s.onclick = () => { const j = T.sess.joined || 0, w = Math.max(0, (T.sess.scanned || 0) - j);
+    if (confirm(ar() ? `سجّل للامتحان: ${j}${w ? `\nمسحوا الباركود ولم يكملوا التسجيل: ${w}` : ""}\n\nعند البدء يُغلق الانضمام، ولا يستطيع أحد غير المسجلين الدخول. هل تبدأ الآن؟` : `Registered: ${j}${w ? `\nScanned but not registered: ${w}` : ""}\n\nJoining closes at the start; nobody else can enter. Start now?`)) ref.update({status: "running", startAt: firebase.firestore.FieldValue.serverTimestamp()}); };
   const m = $("c-more"); if (m) m.onclick = () => ref.update({dur: firebase.firestore.FieldValue.increment(5)});
   const e = $("c-end"); if (e) e.onclick = () => { if (confirm(ar() ? "إنهاء الامتحان لجميع الطلاب؟" : "End the exam for all students?")) ref.update({status: "ended"}); };
 }
