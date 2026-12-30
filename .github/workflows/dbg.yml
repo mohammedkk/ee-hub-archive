@@ -1,0 +1,21 @@
+name: Tasks debug
+on:
+  push:
+    branches: [claude/tasks-debug]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        pw: ["1.47.0", "1.55.0"]
+        n: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install playwright==${{ matrix.pw }} && python -m playwright install --with-deps chromium
+      - run: python -u tests/zz-h.py
