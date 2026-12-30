@@ -111,7 +111,7 @@ async function wireStart(u, m) {
       state: "live", at: FV.serverTimestamp(), until: firebase.firestore.Timestamp.fromMillis(Date.now() + hrs * 3600e3)};
     $("lv-go").disabled = true; say("…", true);
     try { const r = await db.collection("live").add(d); MHKLive.host(r.id);
-      if (Q.get("rq")) await db.collection("liveReq").doc(Q.get("rq")).update({status: "done"}).catch(() => {}); if (meet) window.open(meet, "_blank", "noopener"); location.assign(d.page); }
+      if (Q.get("rq")) await db.collection("liveReq").doc(Q.get("rq")).update({status: "done", ansBy: low(u.email), ansAt: FV.serverTimestamp()}).catch(() => {}); if (meet) window.open(meet, "_blank", "noopener"); location.assign(d.page); }
     catch (e) { $("lv-go").disabled = false; say(why(e)); }
   };
 }
@@ -162,19 +162,35 @@ async function repsAdmin(m) {
     } catch (x) { alert(x.code || x); } };
 }
 
-// requests reaching the teacher
+// requests reaching the teacher: one press answers, from reasoned choices grouped under approve and decline
+const ANS = {
+  ok: [["ok1", "موافقة على الموعد المقترح", "Approved for the proposed time"], ["ok2", "موافقة، وسأرسل رابط الاجتماع قبل الموعد", "Approved; I will send the meeting link before the time"], ["ok3", "موافقة، على أن تُسجَّل المحاضرة للطلبة الغائبين", "Approved, provided the lecture is recorded for absent students"]],
+  no: [["no1", "الموعد المقترح لا يناسبني، اقترح موعداً آخر", "The proposed time does not suit me; propose another"], ["no2", "الموضوع مغطّى في المحاضرة الحضورية القادمة", "The topic is covered in the next lecture in class"], ["no3", "لديّ التزام رسمي في هذا الوقت", "I have an official commitment at that time"], ["no4", "يُرجى التنسيق مع مقرر القسم أولاً", "Please coordinate with the department's coordinator first"]]
+};
+const ansMenu = r => `<details class="lv-ans"><summary class="btn">✅ ${bi("موافقة", "Approve")} ▾</summary><div class="lv-menu">${ANS.ok.map(([k, a, e]) => `<button type="button" data-ans="${esc(r.id)}|ok|${k}">${bi(a, e)}</button>`).join("")}<button type="button" data-ans="${esc(r.id)}|ok|other">✍️ ${bi("موافقة مع ملاحظة أكتبها", "Approve with a note I write")}</button></div></details>
+  <details class="lv-ans"><summary class="btn ghost">❌ ${bi("اعتذار", "Decline")} ▾</summary><div class="lv-menu">${ANS.no.map(([k, a, e]) => `<button type="button" data-ans="${esc(r.id)}|no|${k}">${bi(a, e)}</button>`).join("")}<button type="button" data-ans="${esc(r.id)}|no|other">✍️ ${bi("سبب آخر أكتبه", "Another reason I write")}</button></div></details>`;
+document.addEventListener("click", e => document.querySelectorAll(".lv-ans[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".lv-ans[open]").forEach(d => { d.open = false; }); });
 function teacherReqs(u, m) {
-  (m.own ? db.collection("liveReq").limit(200) : db.collection("liveReq").where("teacher", "==", m.em).limit(100)).onSnapshot(q => {
-    const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => ms(b.at) - ms(a.at)), box = $("lv-rq");
+  (m.own ? db.collection("liveReq").limit(200) : db.collection("liveReq").where("teacher", "==", m.em).limit(100)).onSnapshot(q => { lastQ = q; draw(); }, e => { $("lv-rq").innerHTML = `<p class="msg err">${why(e)}</p>`; });
+  let lastQ = null; function draw() { const q = lastQ; if (!q) return;
+    /* one body: a request answered at any desk (the teacher's, the developer's) leaves every open list at once; the answered ones fold under a switch, with who answered */
+    const all = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => ms(b.at) - ms(a.at)), box = $("lv-rq");
+    const open = r => r.status === "pending" || (r.kind === "ask" && r.status === "approved"), nDone = all.filter(r => !open(r)).length;
+    const L = window.__lvShowDone ? all : all.filter(open);
     box.innerHTML = L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("ممثل الشعبة", "Representative")}</th><th>${bi("نوع الطلب", "Request")}</th><th>${bi("العنوان", "Title")}</th><th>${bi("الموعد المقترح", "Proposed time")}</th><th>${bi("تاريخ الطلب", "Sent")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الإجراءات", "Actions")}</th></tr></thead><tbody>
-      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${esc(r.byName)}<br><small dir="ltr">${esc(r.by)}</small></td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}</td><td>${esc(whenL(r.when))}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}</td>
-        <td class="lv-row">${r.status === "pending" ? `<button class="btn" type="button" data-ok="${esc(r.id)}">✅ ${bi("موافقة", "Approve")}</button><button class="btn ghost" type="button" data-no="${esc(r.id)}">❌ ${bi("اعتذار", "Decline")}</button>` : ""}
+      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${esc(r.byName)}<br><small dir="ltr">${esc(r.by)}</small></td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}</td><td>${esc(whenL(r.when))}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}${r.ansBy && r.status !== "pending" ? `<br><small>${bi("أجاب:", "Answered by:")} <span dir="ltr">${esc(r.ansBy === m.em ? tx("أنت", "you") : r.ansBy)}</span>${r.ansAt ? " · " + when(r.ansAt) : ""}</small>` : ""}</td>
+        <td class="lv-row">${r.status === "pending" ? ansMenu(r) : ""}
           ${r.kind === "ask" && r.status === "approved" ? `<a class="btn" href="?start=1&title=${encodeURIComponent(r.title)}&cls=${encodeURIComponent(r.cid)}&rq=${encodeURIComponent(r.id)}#start">🔴 ${bi("ابدأ المحاضرة الآن", "Start it now")}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>`
-      : `<p style="opacity:.75">${bi("لا توجد طلبات.", "No requests.")}</p>`;
-    box.onclick = async e => { const ok = e.target.closest("[data-ok]"), no = e.target.closest("[data-no]"); if (!ok && !no) return;
-      const reply = (prompt(tx("ملاحظة إلى ممثل الشعبة (اختيارية):", "A note to the representative (optional):")) || "").trim().slice(0, 300);
-      try { await db.collection("liveReq").doc((ok || no).dataset[ok ? "ok" : "no"]).update({status: ok ? "approved" : "refused", reply}); } catch (x) { alert(x.code || x); } };
-  }, e => { $("lv-rq").innerHTML = `<p class="msg err">${why(e)}</p>`; });
+      : `<p style="opacity:.75">${bi("لا توجد طلبات مفتوحة.", "No open requests.")}</p>`;
+    if (nDone) box.insertAdjacentHTML("beforeend", `<p><label><input type="checkbox" id="lv-rq-done" ${window.__lvShowDone ? "checked" : ""}> ${bi("عرض الطلبات المُجاب عنها", "Show answered requests")} (${nDone})</label></p>`);
+    const cb = $("lv-rq-done"); if (cb) cb.onchange = () => { window.__lvShowDone = cb.checked; draw(); };
+    box.onclick = async e => { const b = e.target.closest("[data-ans]"); if (!b) return;
+      const [id, v, k] = b.dataset.ans.split("|"), pre = (ANS[v] || []).find(x => x[0] === k);
+      let reply = pre ? pre[1] + " | " + pre[2] : (prompt(tx(v === "ok" ? "ملاحظتك إلى ممثل الشعبة:" : "سبب الاعتذار:", v === "ok" ? "Your note to the representative:" : "The reason:")) || "").trim();
+      if (!pre && !reply) return; reply = reply.slice(0, 300); b.disabled = true;
+      try { await db.collection("liveReq").doc(id).update({status: v === "ok" ? "approved" : "refused", reply, ansBy: m.em, ansAt: FV.serverTimestamp()}); } catch (x) { b.disabled = false; alert(x.code || x); } };
+  }
 }
 
 // the representative's side: a request form, his requests, and starting an approved lecture of his own
@@ -218,14 +234,32 @@ function repSide(u, m) {
   }, e => { $("rq-mine").innerHTML = `<p class="msg err">${why(e)}</p>`; });
 }
 
-/* who joined one session */
+/* who joined one session, who of the invited sections did not, and the questions raised; saved as an Excel sheet or printed */
 async function attendance(id) {
   const box = $("lv-att"); box.innerHTML = card("…");
   try { const s = await db.collection("live").doc(id).get(), d = s.data() || {};
-    const L = (await db.collection("live").doc(id).collection("joined").get()).docs.map(x => x.data()).sort((a, b) => ms(a.at) - ms(b.at));
-    box.innerHTML = card(`<h2 style="margin-top:0">👥 ${bi("الحاضرون في الجلسة", "Who joined")}: ${esc(d.title || "")}</h2>
-      ${L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الاسم", "Name")}</th><th>${bi("البريد الإلكتروني", "Email")}</th><th>${bi("وقت الانضمام", "Joined at")}</th></tr></thead><tbody>
-      ${L.map(r => `<tr><td>${esc(r.name)}</td><td dir="ltr">${esc(r.email)}</td><td data-t="${ms(r.at)}">${when(r.at)}</td></tr>`).join("")}</tbody></table></div>` : `<p style="opacity:.75">${bi("لم ينضم أحد بعد.", "Nobody has joined yet.")}</p>`}`);
+    const L = (await db.collection("live").doc(id).collection("joined").get()).docs.map(x => ({uid: x.id, ...x.data()})).sort((a, b) => ms(a.at) - ms(b.at));
+    // the invited sections' approved students (or the lab group's members) who never joined
+    const seen = new Set(L.map(r => r.uid)), abs = [];
+    if (Array.isArray(d.cls) && d.cls.length) await Promise.all(d.cls.slice(0, 10).map(c => db.collection("classes").doc(c).collection("members").where("status", "==", "approved").get()
+      .then(q => q.docs.forEach(x => { const v = x.data(); if (!seen.has(x.id) && (!Array.isArray(d.uids) || !d.uids.length || d.uids.includes(x.id))) { seen.add(x.id); abs.push({name: v.name || "", email: v.email || ""}); } })).catch(() => {})));
+    abs.sort((a, b) => String(a.name).localeCompare(String(b.name), "ar"));
+    const ans = a => String(a || "").split(" | ")[0];
+    const rows = L.map(r => `<tr><td>${esc(r.name)}</td><td dir="ltr">${esc(r.email)}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${r.q ? esc(r.q) : "—"}</td><td>${r.a ? esc(ans(r.a)) : (r.hand ? bi("ما زالت مرفوعة", "Still raised") : "—")}</td></tr>`).join("");
+    box.innerHTML = card(`<h2 style="margin-top:0">👥 ${bi("الحضور في الجلسة", "Attendance")}: ${esc(d.title || "")}</h2>
+      <div class="lv-row" style="margin-bottom:10px"><span class="lv-chip">✅ ${bi("حضر", "Joined")}: <b>${L.length}</b></span>${abs.length ? `<span class="lv-chip">⛔ ${bi("لم يحضر", "Absent")}: <b>${abs.length}</b></span>` : ""}
+        <span class="lv-chip">✋ ${bi("أسئلة", "Questions")}: <b>${L.filter(r => r.q).length}</b></span>
+        <button class="btn ghost" type="button" id="lv-att-x">📊 ${bi("تنزيل Excel", "Download Excel")}</button><button class="btn ghost" type="button" id="lv-att-p">🖨 ${bi("طباعة", "Print")}</button></div>
+      ${L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الاسم", "Name")}</th><th>${bi("البريد الإلكتروني", "Email")}</th><th>${bi("وقت الانضمام", "Joined at")}</th><th>${bi("السؤال", "Question")}</th><th>${bi("ردّ الأستاذ", "Host's answer")}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p style="opacity:.75">${bi("لم ينضم أحد بعد.", "Nobody has joined yet.")}</p>`}
+      ${abs.length ? `<h3>⛔ ${bi("المدعوون الذين لم يحضروا", "Invited but did not join")}</h3><div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الاسم", "Name")}</th><th>${bi("البريد الإلكتروني", "Email")}</th></tr></thead><tbody>${abs.map(r => `<tr><td>${esc(r.name)}</td><td dir="ltr">${esc(r.email)}</td></tr>`).join("")}</tbody></table></div>` : ""}`);
+    $("lv-att-x").onclick = () => {
+      const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""').replace(/^[=+\-@\t\r]/, "'$&") + '"';   // no formulas from names typed by others
+      const lines = [["#", "الاسم Name", "البريد Email", "الحالة Status", "وقت الانضمام Joined at", "السؤال Question", "ردّ الأستاذ Answer"]]
+        .concat(L.map((r, i) => [i + 1, r.name, r.email, "حضر Joined", new Date(ms(r.at)).toLocaleString("ar-IQ"), r.q || "", ans(r.a)]))
+        .concat(abs.map((r, i) => [L.length + i + 1, r.name, r.email, "لم يحضر Absent", "", "", ""]));
+      const blob = new Blob(["\ufeff" + lines.map(l => l.map(q).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"});
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "attendance-" + String(d.title || id).replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    $("lv-att-p").onclick = () => { document.body.classList.add("lv-printing"); box.classList.add("lv-print"); print(); setTimeout(() => { document.body.classList.remove("lv-printing"); box.classList.remove("lv-print"); }, 500); };
     box.scrollIntoView({behavior: "smooth", block: "start"});
   } catch (e) { box.innerHTML = card(`<p class="msg err">${why(e)}</p>`); }
 }

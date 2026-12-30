@@ -1563,9 +1563,11 @@ service cloud.firestore {
         allow read: if verified() && (uid == request.auth.uid || owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email());
         allow delete: if owner() || (verified() && get(/databases/$(database)/documents/live/$(id)).data.host == email());
         // raising a hand with a short question (the student), lowering it (the student or the host)
-        allow update: if verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt'])
+        // the host may answer while lowering it, with a short reply the student sees (a)
+        allow update: if verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt', 'a'])
           && request.resource.data.get('hand', false) is bool && request.resource.data.get('q', '') is string && request.resource.data.get('q', '').size() <= 200
-          && ((uid == request.auth.uid && get(/databases/$(database)/documents/live/$(id)).data.state == 'live')
+          && request.resource.data.get('a', '') is string && request.resource.data.get('a', '').size() <= 160
+          && ((uid == request.auth.uid && get(/databases/$(database)/documents/live/$(id)).data.state == 'live' && !('a' in request.resource.data.diff(resource.data).affectedKeys()))
             || (get(/databases/$(database)/documents/live/$(id)).data.host == email() && request.resource.data.get('hand', false) == false));
       }
     }
@@ -1585,8 +1587,10 @@ service cloud.firestore {
         && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.clsName is string && request.resource.data.clsName.size() <= 120
         && (email() in cls(request.resource.data.cid).get('reps', []) || depRep(request.resource.data)) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
       allow read: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
-      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
-        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300;
+      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done', 'ansBy', 'ansAt'])
+        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300
+        && (!('ansBy' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.ansBy == email())
+        && (!('ansAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.ansAt == request.time);
       allow delete: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
     }
 

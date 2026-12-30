@@ -2067,4 +2067,22 @@ function clabInit(root) {
   cAdapter(); cTable();
   requestAnimationFrame(loop);
 }
+// live sessions (assets/live.js): the host's trainer, experiment and step, cords, probes, power, the current trainer's knobs and the scope settings
+/* a live session's state is someone else's data: no text that could be read as HTML (< > " ' & `), no prototype keys, Sets kept, size bounded */
+const liveOk = v => typeof v !== 'string' || (v.length < 300 && !/[<>"'&`]/.test(v));
+const liveClean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === 'number' || typeof v === 'boolean') return v; if (typeof v === 'string') return liveOk(v) ? v : undefined;
+  if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => liveClean(x, d + 1)).filter(x => x !== undefined);
+  if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const c = liveClean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+const liveMerge = (dst, src, d = 0) => { if (!src || typeof src !== 'object' || d > 5) return; for (const k of Object.keys(src)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const a = dst[k], b = src[k];
+  if (a instanceof Set || a instanceof Map) continue;
+  if (a && typeof a === 'object' && !Array.isArray(a) && b && typeof b === 'object' && !Array.isArray(b)) liveMerge(a, b, d + 1); else { const c = liveClean(b, d); if (c !== undefined) dst[k] = c; } } };
+window.LIVESYNC = { get: () => ({ tr: UI.tr, ex: ($('#clExp') || {}).value || '', st: UI.step, c: UI.cords, p: UI.probes, pw: UI.pow, s: UI.tr ? S[UI.tr] : null, sc: { ch: SC.ch, tdiv: SC.tdiv, trig: SC.trig, xy: SC.xy } }),
+  set: st => { if (!st || !$('#clExp')) return;
+    if (st.tr && T[st.tr] && st.tr !== UI.tr) setTrainer(st.tr);
+    if (st.ex != null && $('#clExp').value != st.ex) $('#clExp').value = st.ex;
+    if (Number.isInteger(st.st)) UI.step = st.st;
+    if (st.c && typeof st.c === 'object') { const c = {}; for (const k in st.c) if (T[k] && Array.isArray(st.c[k])) c[k] = st.c[k].filter(x => Array.isArray(x) && T[k].pt[x[0]] && T[k].pt[x[1]]); UI.cords = c; } if (st.p) UI.probes = st.p.map(q => q && T[q.tr] && T[q.tr].pt[q.id] ? q : null); if (st.pw && typeof st.pw === 'object') UI.pow = liveClean(st.pw);
+    if (st.s && UI.tr && S[UI.tr]) liveMerge(S[UI.tr], st.s);
+    if (st.sc) { if (Array.isArray(st.sc.ch)) SC.ch = st.sc.ch.slice(0, 4).map(c => Object.assign({ auto: true }, liveClean(c))); ['tdiv', 'trig', 'xy'].forEach(k => { const v = liveClean(st.sc[k]); if (v !== undefined) SC[k] = v; }); }
+    renderPowBtns(); renderPanel(); renderCtrls(); renderSteps(); refreshInfo(); } };
 window.clabInit=clabInit;if(window.CLAB_DEBUG)window.__clab={SON,UI,SC,S,measure,probeSig,G,sonUpdate,T,EXPS,goStep,setTrainer,renderPanel};})();

@@ -41,6 +41,8 @@ function run(){const Vm=+$('Vm').value,C=CS[+$('C').value]*1e-6,RL=RS[+$('RL').v
  x.strokeStyle=cu;x.lineWidth=3.2;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(px(p[0]),mid-p[2]*sc):x.moveTo(px(p[0]),mid-p[2]*sc));x.stroke();
  x.fillStyle=ink;x.textAlign='center';for(let k=0;k<=4;k++)x.fillText(k*20+' ms',px(k*T),H-6)}
 const mode=m=>{full=m;$('mh').className='tbtn'+(m?' ghost':'');$('mf').className='tbtn'+(m?'':' ghost');run()};
+window.LIVEMODE={get:()=>({full}),set:s=>mode(!!s.full)}; // live sessions (assets/live.js)
+
 $('mh').onclick=()=>mode(false);$('mf').onclick=()=>mode(true);
 ['Vm','C','RL','dd'].forEach(k=>$(k).addEventListener('input',run));
 new MutationObserver(run).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});run();
