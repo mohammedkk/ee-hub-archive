@@ -22,7 +22,7 @@ jobs:
       - run: python tests/exam-sim-tasks.py
   # the same simulator exam on the iPhone's engine
   iphone:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
