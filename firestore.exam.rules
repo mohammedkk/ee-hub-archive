@@ -300,6 +300,32 @@ service cloud.firestore {
             && touched().hasOnly(['st', 'why', 'hBy', 'hN', 'hAt']) && request.resource.data.hBy == email() && request.resource.data.hAt == request.time);
         allow delete: if boss() && resource.data.te == '' && resource.data.st != 'done';
       }
+      // Yearly evaluation of a teacher (exam/staff-eval.js): prepared by the coordinator (not the deputy) and, once sent, read by the head of the
+      // department, who alone approves or returns it. A coordinator or a head is not evaluated here
+      // (they have the administrative staff form), and the teacher does not read it. An approved one is closed until the head returns it.
+      match /evals/{id} {
+        function vq() { return request.resource.data; }
+        function boss() { return owner() || (crd() && crdDoc().did == did); }
+        // the 13 marks as one text in the order of STAFFEVAL.AXES («18,20,…»), each within its item's top; a draft may leave some empty.
+        // One pattern instead of a check for each mark: 13 of them passed the limit of 1000 expressions a request
+        function marks() { return vq().m is string && vq().m.matches(vq().st == 'draft'
+          ? '^(20|1?[0-9])?,(20|1?[0-9])?,(20|1?[0-9])?,(20|1?[0-9])?,(20|1?[0-9])?,(60|[1-5]?[0-9])?,(2[0-5]|1?[0-9])?,(1[0-5]|[0-9])?,(30|[12]?[0-9])?,(20|1?[0-9])?,(1[0-5]|[0-9])?,(1[0-5]|[0-9])?,(20|1?[0-9])?$'
+          : '^(20|1?[0-9]),(20|1?[0-9]),(20|1?[0-9]),(20|1?[0-9]),(20|1?[0-9]),(60|[1-5]?[0-9]),(2[0-5]|1?[0-9]),(1[0-5]|[0-9]),(30|[12]?[0-9]),(20|1?[0-9]),(1[0-5]|[0-9]),(1[0-5]|[0-9]),(20|1?[0-9])$'); }
+        function sheet() { return vq().keys().hasOnly(['ay', 'te', 'n', 'm', 'ev', 'note', 'st', 'by', 'byName', 'at', 'lg']) && logged()
+          && vq().ay is string && vq().ay.matches('^20[0-9]{2}-20[0-9]{2}$') && vq().te is string && vq().te != email()
+          && (vq().te == '' || (!exists(/databases/$(database)/documents/coordinators/$(vq().te)) && !exists(/databases/$(database)/documents/heads/$(vq().te))))
+          && (vq().te == '' ? id.matches('^' + vq().ay + '_n-.+$') : (id == vq().ay + '_' + vq().te || resource != null))
+          && vq().n is string && vq().n.size() > 0 && vq().n.size() <= 80 && vq().st in ['draft', 'sent'] && marks()
+          && vq().ev is list && vq().ev.size() <= 20 && vq().note is string && vq().note.size() <= 1000 && vq().byName is string && vq().byName.size() <= 80
+          && vq().by == email() && vq().at == request.time; }
+        allow read: if resource == null ? (boss() || headOf(did)) : (boss() || (headOf(did) && resource.data.st in ['sent', 'back', 'done']));
+        allow create: if boss() && sheet();
+        allow update: if (boss() && resource.data.st != 'done' && sheet() && vq().te == resource.data.te && vq().ay == resource.data.ay)
+          || (headOf(did) && resource.data.te != email() && ((resource.data.st == 'sent' && vq().st in ['done', 'back']) || (resource.data.st == 'done' && vq().st == 'back'))
+            && vq().diff(resource.data).affectedKeys().hasOnly(['st', 'why', 'hBy', 'hN', 'hAt']) && vq().hBy == email() && vq().hAt == request.time
+            && vq().hN is string && vq().hN.size() <= 80 && vq().why is string && vq().why.size() <= 300 && (vq().st != 'back' || vq().why.size() > 0));
+        allow delete: if boss() && resource.data.st == 'draft';
+      }
       // Exam timetables with halls and invigilators, read by students and teachers once published.
       match /exams/{xid} {
         allow read: if sees(did) || (person() && resource.data.pub == true);
