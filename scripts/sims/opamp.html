@@ -24,6 +24,8 @@
 <script>
 (()=>{
 const $=i=>document.getElementById(i);let m='inv';
+window.LIVEMODE={get:()=>({m}),set:s=>{const b=document.querySelector('#mb [data-m="'+s.m+'"]');if(b)b.click()}}; // live sessions (assets/live.js)
+
 const RS=[1e3,2.2e3,3.3e3,4.7e3,6.8e3,10e3,22e3,33e3,47e3,68e3,100e3,220e3,470e3];
 const fR=v=>v>=1e3?+(v/1e3).toPrecision(3)+' kΩ':v+' Ω';
 const col=v=>{const e=document.createElement('i');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c};

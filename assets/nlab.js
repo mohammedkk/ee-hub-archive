@@ -2889,13 +2889,13 @@ function logEv(e) {
 function serialize() {
   return JSON.stringify({ v: 1, exp: UI.exp && UI.exp.id, seq: NET.seq, devs: Object.values(NET.devs).map(d => ({ id: d.id, type: d.type, name: d.name, x: d.x, y: d.y, mac: d.mac, pmac: d.pmac, ports: d.ports, model: d.model, cfg: d.cfg, nic: d.nic, svc: d.svc, saved: d.saved, rt: { leases: d.rt.leases } })), links: NET.links });
 }
-function deserialize(s) {
+function deserialize(s, keepView) {
   const o = JSON.parse(s); if (!o.devs) throw new Error('bad file');
   for (const id of Object.keys(UI.wins)) closeWin(id);
   TERMS.clear();
   NET.devs = {}; NET.links = o.links; NET.seq = o.seq;
   for (const x of o.devs) { const d = Object.assign({}, x); d.rt = { arp: {}, mac: {}, nat: [], nd: {}, leases: (x.rt && x.rt.leases) || {}, history: [], cnt: {} }; d.booted = true; NET.devs[d.id] = d; }
-  NET.ver++; render(); fitView();
+  NET.ver++; render(); if (!keepView) fitView();
 }
 
 /* ---------- experiments ---------- */
@@ -3037,4 +3037,9 @@ function runChecks() {
   if (window.XLABR) window.XLABR.snapAs(['نتيجة التحقق من الشبكة', 'Network verification']);
 }
 window.nlabInit = nlabInit;
+// live sessions (assets/live.js): the host's experiment and the whole topology with each device's settings; the follower keeps its own zoom
+window.LIVESYNC = { get: () => ({ e: UI.exp ? UI.exp.id : '', b: UI.build ? 1 : 0, n: JSON.parse(serialize()) }),
+  set: st => { if (!st || !UI.root) return;
+    if ((st.e || '') !== (UI.exp ? UI.exp.id : '') || !!st.b !== !!UI.build) { if (st.e) loadExp(st.e, !!st.b); }
+    if (st.n) { const want = JSON.stringify(st.n); if (want !== serialize()) try { deserialize(want, true); } catch (x) {} } } };
 if(window.NLAB_DEBUG)window.__nlab={NET,UI,compute,devByName,EXPS,runStep,runChecks,openWin,loadExp,TERMS,delLink,addLink,linkAt,render};})();

@@ -46,7 +46,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
  <button type="button" class="vb" id="mauto">⚡ <span lang="ar">توصيل تلقائي</span><span lang="en">Auto-wire</span></button>
  <button type="button" class="vb" id="mclear">🗑️ <span lang="ar">إزالة الأسلاك</span><span lang="en">Remove cords</span></button>
  <button type="button" class="vb" id="mdel" hidden>✕ <span lang="ar">احذف السلك المحدد</span><span lang="en">Delete selected cord</span></button>
- <button type="button" class="vb" id="msnd"></button><button type="button" class="vb" id="mzin">＋</button><button type="button" class="vb" id="mzout">－</button>
+ <button type="button" class="vb" id="msnd"></button><button type="button" class="vb" id="mundo" title="تراجع عن آخر تغيير بالأسلاك (Ctrl+Z) | Undo the last wiring change">↶ <span lang="ar">تراجع</span><span lang="en">Undo</span></button><button type="button" class="vb" id="mzin">＋</button><button type="button" class="vb" id="mzout">－</button>
 </div>
 <p class="note" id="mnote"></p>
 <div class="mstage"><svg id="mpanel" xmlns="http://www.w3.org/2000/svg"></svg></div>
@@ -75,11 +75,11 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 </style>
 <script src="/assets/schem.js?v=1914e246"></script>
 <script src="/assets/xlab-report.js?v=35f3eff6"></script>
-<script src="/assets/mlab.js?v=f3a2e78c"></script>
+<script src="/assets/mlab.js?v=0b2a73db"></script>
 
 </main>
 <footer><span lang="ar">بوابة الهندسة الكهربائية · إعداد م. محمد حمزة خضر، قسم الهندسة الكهربائية، جامعة واسط</span><span lang="en">Electrical Engineering Hub · by Mohammed Hamzah Khudhur, Department of Electrical Engineering, University of Wasit</span></footer>
-<script src="/assets/app.js?v=3355c2a8"></script>
+<script src="/assets/app.js?v=972af2fb"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');
 const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
@@ -90,6 +90,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=be1e9fdf"></script>
+<script src="/assets/account.js?v=0f67b7b6"></script>
 </body>
 </html>
