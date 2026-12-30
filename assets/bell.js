@@ -1003,7 +1003,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   }
   addEventListener("online", offBar); addEventListener("offline", offBar);
   // what a signed-in person's page keeps on the device (profile, marks, classes, approval) leaves with them on sign-out: lab computers are shared
-  const wipeKept = () => { try { Object.keys(localStorage).filter(k => /^mhk-(prof|marks|cls-html|appr|me|gwait|role|pname|groups|cal-hw|hwt)(:|$)/.test(k) || k.startsWith("exam-me") || k.startsWith("exam-adm:")).forEach(k => localStorage.removeItem(k)); Object.keys(sessionStorage).filter(k=>/^mhk-(prof|marks|cls-html|appr|me|gwait|role|pname|groups)(:|$)/.test(k)||k.startsWith("exam-me")||k.startsWith("exam-adm:")).forEach(k=>sessionStorage.removeItem(k)); } catch (e) {} };
+  const wipeKept = () => { if (window.MHKWipe) window.MHKWipe(); };   // assets/db.js
 
   /* ---------- start ---------- */
   // not signed in to the exam section on this device: the site's copy of the role (roles/{email}) is followed live, so a promotion

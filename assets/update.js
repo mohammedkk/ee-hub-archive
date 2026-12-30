@@ -2,7 +2,7 @@
    What the developer asked for on 30 Dec 2026:
    - a red «!» stays in the header from the moment a newer version is out, and a notice comes back every half hour, stronger each hour;
    - three hours after the first version the device missed was published, whether the person was connected or not, the page closes for the
-     update; so it does when more than two published versions were missed (after one half hour's notice);
+     update; so it does when more than two published versions were missed (those within one hour count as one);
    - a device that comes back to the network later than that is updated at once;
    - with the person's permission (asked once, changed in «حول التطبيق») the update installs by itself on Wi-Fi.
    Never taken from anyone: an exam in progress. Held for a while: unsaved writing (ten minutes to save), an open attendance register or live lecture.
@@ -11,10 +11,12 @@
 "use strict";
 const MIN = 60e3, HALF = 30 * MIN, LIMIT = 180 * MIN, HOLD = 360 * MIN, SAVE = 10 * MIN;
 const when = v => Number.isFinite(v.t) ? v.t : Date.parse(String(v.date || "").replace(" ", "T") + ":00+03:00");
+// versions published within one hour are counted as one: several batches in an evening must not close everybody's page each half hour
+const steps = T => { let n = 0, at = -Infinity; for (const t of T) if (t - at >= 60 * MIN) { n++; at = t; } return n; };
 // how late a device on version `run` is, at the time `now` of the server
 function plan(last, run, now) {
   if (!last || !run || !(last.n > run)) return null;
-  const L = (Array.isArray(last.log) ? last.log : []).filter(x => x && x.n > run && Number.isFinite(x.t)), t = L.length ? Math.min(...L.map(x => x.t)) : when(last), age = Math.max(0, now - (Number.isFinite(t) ? t : now)), missed = Math.max(1, L.length);
+  const L = (Array.isArray(last.log) ? last.log : []).filter(x => x && x.n > run && Number.isFinite(x.t)), t = L.length ? Math.min(...L.map(x => x.t)) : when(last), age = Math.max(0, now - (Number.isFinite(t) ? t : now)), missed = Math.max(1, steps(L.map(x => x.t).sort((a, b) => a - b)));
   return {n: last.n, missed, age, left: Math.max(0, LIMIT - age), slot: Math.floor(age / HALF), level: age < 60 * MIN ? 1 : age < 120 * MIN ? 2 : 3, must: age >= LIMIT || (missed > 2 && age >= HALF)};
 }
 if (typeof module !== "undefined" && module.exports) { module.exports = {plan}; return; }
