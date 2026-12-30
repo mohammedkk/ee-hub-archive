@@ -376,6 +376,14 @@ service cloud.firestore {
     // confirmed email can post; the author or the site owner can delete.
     // Questions and answers on the lab pages. A question may name an experiment (exp); an answer names its question (parent) and
     // that question's author (to). The author of the question, a verified teacher or the developer may mark an answer helpful (ok).
+    // The comment pace: one comment every 20 seconds per account. The comment and this record go in one batch, and the
+    // comment needs the record's time to be this very write, so no one account can flood a lab's comments.
+    match /pace/{uid} {
+      allow read: if active() && request.auth.uid == uid;
+      allow create, update: if verified() && notBlocked() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+        && (resource == null || request.time > resource.data.at + duration.value(20, 's'));
+    }
     match /comments/{id} {
       function d() { return request.resource.data; }
       function asked() { return get(/databases/$(database)/documents/comments/$(d().parent)).data; }
@@ -383,6 +391,7 @@ service cloud.firestore {
       allow create: if verified() && notBlocked()
         && d().keys().hasOnly(['lab', 'uid', 'name', 'text', 'admin', 'created', 'exp', 'parent', 'to', 'tch'])
         && d().uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/pace/$(request.auth.uid)).data.at == request.time
         && d().lab is string && d().lab.size() <= 20
         && d().name is string && d().name.size() <= 60
         && d().text is string && d().text.size() > 0 && d().text.size() <= 2000

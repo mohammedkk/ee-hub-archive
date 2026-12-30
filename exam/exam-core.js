@@ -435,6 +435,20 @@ X.roleCard = async (db, em, r) => { em = String(em || "").trim().toLowerCase(); 
 // a real name: at least `min` parts with letters in them (an initial such as «B.» counts) and six letters in all; marks such as «٭٭» or «...» are not a name
 X.nameParts = n => String(n || "").trim().split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
 X.realName = (n, min = 3) => X.nameParts(n) >= min && (String(n || "").match(/\p{L}/gu) || []).length >= 6;
+// A student's request to the coordinator (depts/{did}/cases): sent in one batch with the daily count (casePace/{em}, at most 10 a
+// day, checked by the rules). The day is the server's, so a clock a little off tries the next and the previous day too.
+X.CASE_MAX = 10;
+X.sendCase = async (D, em, o) => {
+  const P = D.collection("casePace").doc(em), ref = D.collection("cases").doc(), day = Math.floor(Date.now() / 864e5), den = e => e && e.code === "permission-denied";
+  let p = null; try { const s = await P.get(); p = s.exists ? s.data() : null; } catch (e) {}
+  for (const d of [day, day + 1, day - 1]) {
+    const c = p && p.d === d ? p.c + 1 : 1;
+    if (c > X.CASE_MAX) throw {code: "case-limit"};
+    try { const b = D.firestore.batch(); b.set(ref, o); b.set(P, {d, c, last: ref.id}); await b.commit(); return ref; } catch (e) { if (!den(e)) throw e; }
+  }
+  await ref.set(o); return ref;   // the rules before the daily count take the request alone
+};
+X.caseErr = e => e && e.code === "case-limit" ? X.bi(`بلغتَ الحدّ اليومي للطلبات (${X.CASE_MAX} طلبات). أرسل طلبك غداً، أو راجع المقرِّر.`, `You have reached today's limit of ${X.CASE_MAX} requests. Send it tomorrow, or see the coordinator.`) : null;
 X.acadYear = (d = new Date()) => { d = d && d.toDate ? d.toDate() : new Date(d); const y = d.getFullYear(), s = d.getMonth() >= 8 ? y : y - 1; return `${s}-${s + 1}`; };
 window.EXAM = X;
 

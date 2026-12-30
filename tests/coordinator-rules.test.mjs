@@ -8,6 +8,9 @@ let env; const mail=u=>u+'@example.test',own='mhmdhmazahkut@gmail.com';
 const as=e=>env.authenticatedContext(e.split('@')[0],{email:e,email_verified:true,firebase:{sign_in_provider:'password'}}).firestore(),db=u=>as(mail(u));
 const U={univ:'جامعة واسط',college:'كلية الهندسة',dept:'قسم الهندسة الكهربائية'},D='depts/w~ee',ROLL={stage:'الأولى',section:'أ',shift:'صباحي',ay:'2026-2027'},RA=D+'/rolls/الأولى_أ_صباحي',RB=D+'/rolls/الأولى_ب_صباحي',RE=D+'/rolls/الأولى_أ_مسائي';
 const s=(n,e='')=>({n,e,no:'',s:'on',w:0}),st=(u,o)=>({...o,by:mail(u),at:now()}),h=n=>Timestamp.fromMillis(Date.now()+n*36e5);
+// a student's request goes in one batch with the daily count (casePace, at most 10 a day); each test starts the count afresh
+const DAY=()=>Math.floor(Date.now()/864e5),cpace=(u,x={d:0,c:0,last:''})=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'casePace',mail(u)),x));
+const sc=async(u,id,o,c=1,fresh=c===1)=>{if(fresh)await cpace(u);const d=db(u),b=writeBatch(d);b.set(doc(d,D,'cases',id),o);b.set(doc(d,D,'casePace',mail(u)),{d:DAY(),c,last:id});return b.commit()};
 let N=0;const lg=(b,d,u,k='k')=>{const id='l'+(++N);b.set(doc(d,D,'log',id),{k,t:'x',by:mail(u),byName:u,at:now()});return id};   // the line of the register each change must carry
 const put=(u,path,o,opt)=>{const d=db(u),b=writeBatch(d);b.set(doc(d,path),{...o,lg:lg(b,d,u)},opt||{});return b.commit()},upd=(u,path,o)=>{const d=db(u),b=writeBatch(d);b.update(doc(d,path),{...o,lg:lg(b,d,u)});return b.commit()};
 before(async()=>{env=await initializeTestEnvironment({projectId:'demo-crd-rules',firestore:{rules:readFileSync('firestore.exam.rules','utf8')}})});
@@ -43,8 +46,8 @@ test('a person sees only their own record; seats need level 2 and results level 
   await no(getDocs(collection(db('tch'),D,'results')));await yes(getDocs(collection(db('c1'),D,'results')));await yes(getDocs(collection(db('c3'),D,'results')))});
 const C=(u,k,o={})=>({uid:u,em:mail(u),n:u,stage:'',section:'',shift:'',kind:k,text:'x',status:'new',at:now(),...o});
 test('requests: sent by the student as themself, granted within the level, reason hidden from teachers',async()=>{
-  const c=(u,id)=>doc(db(u),D,'cases',id);await yes(setDoc(c('ali','1'),C('ali','sick',{from:h(0),to:h(48)})));await yes(setDoc(c('ali','2'),C('ali','sick',{from:h(0),to:h(240)})));await yes(setDoc(c('ali','3'),C('ali','hour',{from:h(0),to:h(3)})));
-  await no(setDoc(c('ali','4'),C('sara','prob')));await no(setDoc(c('ali','5'),C('ali','prob',{status:'ok'})));await yes(getDocs(query(collection(db('ali'),D,'cases'),where('em','==',mail('ali')))));await no(getDocs(query(collection(db('sara'),D,'cases'),where('em','==',mail('ali')))));await no(getDoc(c('tch','1')));await yes(getDocs(query(collection(db('c1'),D,'cases'),orderBy('at','desc'),limit(150))));
+  const c=(u,id)=>doc(db(u),D,'cases',id);await yes(sc('ali','1',C('ali','sick',{from:h(0),to:h(48)})));await yes(sc('ali','2',C('ali','sick',{from:h(0),to:h(240)})));await yes(sc('ali','3',C('ali','hour',{from:h(0),to:h(3)})));
+  await no(sc('ali','4',C('sara','prob')));await no(sc('ali','5',C('ali','prob',{status:'ok'})));await yes(getDocs(query(collection(db('ali'),D,'cases'),where('em','==',mail('ali')))));await no(getDocs(query(collection(db('sara'),D,'cases'),where('em','==',mail('ali')))));await no(getDoc(c('tch','1')));await yes(getDocs(query(collection(db('c1'),D,'cases'),orderBy('at','desc'),limit(150))));
   const ok=(u,id)=>upd(u,D+'/cases/'+id,{status:'ok',reply:'',by:mail(u),doneAt:now()});await no(ok('ali','1'));await yes(ok('c1','1'));await yes(ok('c1','3'));await yes(ok('c1','2'));
   const f=h(0),t=h(48),d=db('c2'),b=writeBatch(d);b.set(doc(d,D,'cases','9'),{...C('ali','sick',{from:f,to:t}),uid:'',status:'ok',reply:'',by:mail('c2'),doneAt:now(),lg:lg(b,d,'c2')});b.set(doc(d,D,'excused','9'),st('c2',{n:'ali',em:'',stage:'',section:'',shift:'',from:f,to:t}));await yes(b.commit());
   await yes(getDocs(query(collection(db('tch'),D,'excused'),where('to','>=',h(-24)))));await no(getDocs(collection(db('ali'),D,'excused')));await no(setDoc(doc(db('far'),D,'excused','1'),st('far',{n:'ali',from:f,to:t})))});
@@ -86,7 +89,17 @@ test('final marks and absences: the class\'s own teacher; closed marks stay clos
   const cl={subject:'s',teacher:'t',te:mail('tch'),stage:'',section:'',shift:'',rows:{a:{n:'ali',m:70}},at:now()},M=(u,o={})=>setDoc(doc(db(u),D,'marks','k'),{...cl,ay:'y',st:'sent',te:mail(u),...o}),A=u=>setDoc(doc(db(u),D,'abs','k'),{...cl,n:3,te:mail(u)});
   await yes(M('tch'));await yes(M('tch'));await no(M('c4'));await no(M('hod'));await no(getDoc(doc(db('ali'),D,'marks','k')));await yes(getDoc(doc(db('c1'),D,'marks','k')));await yes(getDocs(collection(db('c3'),D,'marks')));await no(updateDoc(doc(db('c3'),D,'marks','k'),{rows:{}}));await yes(updateDoc(doc(db('c3'),D,'marks','k'),{st:'lock'}));await no(M('tch'));
   await yes(A('tch'));await no(A('c4'));await no(A('ali'));await yes(getDocs(collection(db('c1'),D,'abs')));await yes(getDocs(collection(db('hod'),D,'abs')));await no(getDoc(doc(db('ali'),D,'abs','k')))});
-test('objections: to one\'s own released result, in time, decided from level 3',async()=>{const set=n=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'people',mail('ali')),{name:'ali',res:{y:{r:'z',until:h(n)}}})),ask=(u,id,o={})=>setDoc(doc(db(u),D,'cases',id),C(u,'appeal',{ay:'y',c:'رياضيات',...o}));
+test('a student sends at most 10 requests a day, each with its count',async()=>{
+  const d=db('ali'),plain=()=>setDoc(doc(d,D,'cases','z0'),C('ali','prob'));
+  await no(plain());                                                                  // without the daily count
+  for(let i=1;i<=10;i++)await yes(sc('ali','z'+i,C('ali','prob'),i));
+  await no(sc('ali','z11',C('ali','prob'),11));                                      // the eleventh today
+  await no(sc('ali','z12',C('ali','prob'),1,false));                                       // nor by starting the count again
+  await cpace('ali',{d:DAY()-1,c:10,last:'z10'});await yes(sc('ali','z13',C('ali','prob'),1));   // a new day
+  await no(setDoc(doc(db('sara'),D,'casePace',mail('ali')),{d:DAY(),c:1,last:'x'}));
+  await yes(getDoc(doc(d,D,'casePace',mail('ali'))));await no(getDoc(doc(db('sara'),D,'casePace',mail('ali'))));
+});
+test('objections: to one\'s own released result, in time, decided from level 3',async()=>{const set=n=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'people',mail('ali')),{name:'ali',res:{y:{r:'z',until:h(n)}}})),ask=(u,id,o={})=>sc(u,id,C(u,'appeal',{ay:'y',c:'رياضيات',...o}));
   await no(ask('sara','a0'));await set(-1);await no(ask('ali','a1'));await set(24);await yes(ask('ali','a1'));await no(ask('ali','a2',{ay:'other'}));const ok=u=>upd(u,D+'/cases/a1',{status:'ok',reply:'',by:mail(u),doneAt:now()});await yes(ok('c1'))});
 
 // the official list sent to the teachers, and the invitations it opens
