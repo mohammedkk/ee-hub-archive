@@ -6,3 +6,9 @@ test("each role has its own sections, and an account that may not use the page g
 test("every work page has the one frame, after the sign-in and before its own script", () => { for (const f of ["teacher", "coordinator", "section", "committee", "dept", "invigilator", "my-section", "attendance", "tasks", "booking", "safety", "devices", "live", "role-request"]) { const h = R(`exam/${f}.html`); assert.match(h, /exam\/desk\.css\?v=(?!0")\w+/, f); assert.ok(h.indexOf("/exam/exam-fb.js") < h.indexOf("/exam/desk.js"), f); } });
 test("every section of the long pages has a name", () => { const d = R("exam/desk.js"), n = [...(R("exam/committee.js").matchAll(/, "(com-(?:list|new|miss))"\)/g))].map(m => m[1]); assert.deepEqual(n.sort(), ["com-list", "com-miss", "com-new"]); for (const k of [...n, "ann", "tt", "pay", "exams", "inv", "leave", "res", "ask", "notes"]) assert.match(d.split("const NAME")[1].split("};")[0], new RegExp(`"?${k}"?: \\[`), k); });
 test("announcements are read at most every 30 minutes", () => assert.match(js, /Date\.now\(\) - c\.t < 30 \* 60e3/));
+
+test("the section dashboard opens on its overview, and a link opens any of its sections", () => {
+  const s = require("node:fs").readFileSync(require("node:path").join(__dirname, "../exam/section.js"), "utf8"), keys = [...s.match(/<div class="tabs" role="group">\$\{\[(.*?)\]\.map/)[1].matchAll(/\["(\w+)",/g)].map(m => m[1]);
+  const allowed = s.match(/tab: \(\/\^\(([\w|]+)\)\$\//)[1].split("|");
+  require("node:assert").deepEqual(keys, allowed); require("node:assert").equal(keys[0], "ov");
+});

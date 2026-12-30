@@ -130,11 +130,11 @@ function mountSupport(){
 html:not([data-lang=en]) #site-support-shortcut [lang=en],html[data-lang=en] #site-support-shortcut [lang=ar]{display:none!important}
 body:has(#offbar:not([hidden])) #site-support-shortcut,body:has(#mhk-update-bar:not([hidden])) #site-support-shortcut{bottom:88px}
 @media(max-width:760px){html,body{overflow-x:clip}#site-support-shortcut{bottom:max(12px,env(safe-area-inset-bottom));inset-inline-end:9px;padding:7px 11px;min-height:42px;font-size:13px}body:has(textarea:focus,input:focus,select:focus) #site-support-shortcut{visibility:hidden}}
-@media(max-width:760px){#site-support-shortcut.compact{padding:7px;gap:0}#site-support-shortcut.compact>[lang]{display:none!important}}
+@media(max-width:1080px){#site-support-shortcut.compact{padding:7px;gap:0}#site-support-shortcut.compact>[lang]{display:none!important}}
 @media print{#site-support-shortcut{display:none!important}}`;document.head.appendChild(style)}
   if(!a){a=document.createElement("a");a.id="site-support-shortcut";a.href="/hub/#assistant?mode=support";a.innerHTML='<span class="support-icon" aria-hidden="true">?</span>'+bi("الدعم التقني","Support");document.body.appendChild(a)}
-  /* on a phone the simulators need the whole width: the support button shrinks to its "?" there */
-  if(/^\/(vlab|sim)\//.test(location.pathname)){a.classList.add("compact");a.title="الدعم التقني | Technical support";a.setAttribute("aria-label",a.title)}
+  /* on a phone and a tablet the simulators and the work pages need the whole width: the support button shrinks to its "?" there */
+  if(/^\/(vlab|sim|exam)\/|^\/account/.test(location.pathname)){a.classList.add("compact");a.title="الدعم التقني | Technical support";a.setAttribute("aria-label",a.title)}
 }
 // Home has its own static rich menu. Add only the support entry and the promotional card at runtime.
 function mountHomeSupport(){
@@ -539,7 +539,7 @@ if (typeof document !== "undefined" && typeof location !== "undefined") {
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#guide"]'); if (a) { e.preventDefault(); closeAll && closeAll(); guide(); } });
 }
 // numbers and filters on every table of the dashboards and account pages (assets/tables.js); not on exam papers or simulators
-if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|my-section|attendance|dept|invigilator|devices|booking|me|roster|live)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=40917a16"; s.defer = true; document.head.append(s); }
+if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|my-section|attendance|dept|invigilator|devices|booking|me|roster|live)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=e4b2981f"; s.defer = true; document.head.append(s); }
 window.SiteNav = {SIMS, CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
 // new features under trial carry data-beta: the top level (students 5, teachers 4) sees them first
 if (typeof document !== "undefined") addEventListener("DOMContentLoaded", () => { const ml = myLevel(); if (!LEVELS[ml.role] || ml.n < LEVELS[ml.role].length) document.querySelectorAll("[data-beta]").forEach(e => { e.hidden = true; }); });
