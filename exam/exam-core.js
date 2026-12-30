@@ -420,7 +420,7 @@ X.verifiedRole = async (db, em) => { const has = c => db.collection(c).doc(em).g
   const [t, a] = await Promise.all([has("teachers"), has("approved")]); return t ? "tch" : a ? "stu" : ""; };
 X.roleCard = async (db, em, r) => { em = String(em || "").trim().toLowerCase(); if (!em || !/^(stu|tch|sub)$/.test(r)) return;
   try { await db.collection("roleOf").doc(await X.sha(em)).set({r, at: firebase.firestore.FieldValue.serverTimestamp()}); } catch (e) { console.warn("roleCard", e.code || e); }
-  siteRoleCopy(em, r); };
+  siteRoleCopy(em, r); try { dispatchEvent(new Event("mhk-settle")); } catch (e) {} };
 // the academic year a date falls in; it starts on 1 September (Dec 2026 and Mar 2027 are both "2026-2027")
 X.acadYear = (d = new Date()) => { d = d && d.toDate ? d.toDate() : new Date(d); const y = d.getFullYear(), s = d.getMonth() >= 8 ? y : y - 1; return `${s}-${s + 1}`; };
 window.EXAM = X;

@@ -177,9 +177,13 @@ service cloud.firestore {
       match /repReqs/{id} {
         function rq() { return request.resource.data; }
         allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        // «طلب يخص الشعبة كلها»: its students (by the department's own record of their section) and the teachers of its list read it too
+        function sec() { let p = get(/databases/$(database)/documents/depts/$(did)/people/$(email())).data; return p.stage + '_' + p.section + '_' + p.shift; }
+        allow read: if verified() && resource.data.kind == 'sec' && resource.data.rid == sec();
+        allow read: if teacher() && resource.data.kind == 'sec' && email() in get(/databases/$(database)/documents/depts/$(did)/sent/$(resource.data.rid)).data.to;
         allow create: if verified() && rq().keys().hasOnly(['rid', 'em', 'byName', 'kind', 'items', 'text', 'st', 'at']) && rq().em == email() && rq().st == 'new' && rq().at == request.time
           && rq().rid is string && get(/databases/$(database)/documents/depts/$(did)/reps/$(rq().rid)).data.em == email() && rq().byName == get(/databases/$(database)/documents/depts/$(did)/reps/$(rq().rid)).data.n
-          && rq().kind in ['miss', 'add', 'move', 'fix', 'other'] && rq().items is list && rq().items.size() <= 30 && rq().text is string && rq().text.size() <= 500;
+          && rq().kind in ['miss', 'add', 'move', 'fix', 'other', 'sec'] && rq().items is list && rq().items.size() <= 30 && rq().text is string && rq().text.size() <= 500;
         allow update: if crdAt(did, 1) && logged() && resource.data.st == 'new' && rq().diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'by', 'doneAt', 'lg'])
           && rq().st in ['ok', 'no'] && rq().by == email() && rq().doneAt == request.time && rq().reply is string && rq().reply.size() <= 500;
         allow delete: if owner() || (verified() && resource.data.em == email() && resource.data.st == 'new');
@@ -334,7 +338,9 @@ service cloud.firestore {
       match /ann/{id} {
         allow read: if person() || crdAt(did, 1);
         allow create: if crdAt(did, 1)
-          && request.resource.data.keys().hasOnly(['title', 'text', 'to', 'stage', 'section', 'shift', 'url', 'by', 'byName', 'at'])
+          && request.resource.data.keys().hasOnly(['title', 'text', 'to', 'stage', 'section', 'shift', 'url', 'by', 'byName', 'at', 'src'])
+          // whose word it is: the coordinator writes for the head of the department, the deanship and the university too
+          && request.resource.data.get('src', 'crd') in ['crd', 'dept', 'dean', 'univ']
           && request.resource.data.to in ['all', 'stu', 'tch']
           && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
@@ -590,6 +596,14 @@ service cloud.firestore {
         && request.resource.data.to in ['tch', 'crd', 'own'] && request.resource.data.st in ['open', 'done'] && request.resource.data.ask in ['', 'verify', 'unblock']
         && request.resource.data.done is list && request.resource.data.done.size() <= 12 && short('note', 400) && short('ans', 400) && short('upName', 80)
         && request.resource.data.upBy == email() && request.resource.data.upAt == request.time;
+      // whoever removes the cause closes it, wherever it waits (exam/settle.js): the person, their teacher or their coordinator. A verification or
+      // an unblocking closes only when it is a fact
+      function subj() { return resource.data.get('who', '') != '' ? resource.data.who : resource.data.em; }
+      function settled() { return resource.data.ask == 'unblock' ? !exists(/databases/$(database)/documents/blocked/$(subj()))
+        : (resource.data.k == 'verify' || resource.data.ask == 'verify') ? exists(/databases/$(database)/documents/approved/$(subj())) : true; }
+      allow update: if verified() && (hand() || (own() && resource.data.k == 'verify')) && resource.data.st == 'open' && request.resource.data.st == 'done'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'ans', 'upBy', 'upName', 'upAt']) && short('ans', 400) && short('upName', 80)
+        && request.resource.data.upBy == email() && request.resource.data.upAt == request.time && settled();
       // a closed problem may be sent again by the same person
       allow delete: if owner() || (verified() && own() && resource.data.st == 'done');
     }
@@ -689,6 +703,16 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['roster', 'labGroups', 'boards', 'at'])
           && request.resource.data.roster is list && request.resource.data.roster.size() <= 300
           && request.resource.data.labGroups is map && request.resource.data.boards is int;
+        allow delete: if owner() || (teacher() && cl().ownerEmail == email());
+      }
+      // The section's notice board (exam/board.js): its teacher writes, its accepted students read
+      match /board/{id} {
+        allow read: if owner() || (teacher() && cl().ownerEmail == email()) || (verified() && classMember(cid, request.auth.uid));
+        allow create: if (owner() || (teacher() && cl().ownerEmail == email())) && request.resource.data.keys().hasOnly(['title', 'text', 'pin', 'by', 'byName', 'at'])
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000 && request.resource.data.pin is bool
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.by == email() && request.resource.data.at == request.time;
+        allow update: if (owner() || (teacher() && cl().ownerEmail == email())) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pin']) && request.resource.data.pin is bool;
         allow delete: if owner() || (teacher() && cl().ownerEmail == email());
       }
       match /reports/{uid} {
@@ -1446,7 +1470,9 @@ service cloud.firestore {
     // live/{id}/s/now: the host's current page and simulator state; live/{id}/joined/{uid}: who joined (the host reads it).
     match /live/{id} {
       function lv(d) {
-        return d.keys().hasOnly(['code', 'title', 'host', 'hostName', 'kind', 'cls', 'clsNames', 'did', 'meet', 'page', 'state', 'at', 'until', 'ended', 'req'])
+        return d.keys().hasOnly(['code', 'title', 'host', 'hostName', 'kind', 'cls', 'clsNames', 'did', 'meet', 'page', 'state', 'at', 'until', 'ended', 'req', 'uids', 'grp'])
+          // one lab group of a section: the members invited (uids) and the group's name
+          && d.get('uids', []) is list && d.get('uids', []).size() <= 100 && d.get('grp', '') is string && d.get('grp', '').size() <= 80 && (d.get('uids', []).size() == 0 || d.kind == 'cls')
           && d.host == email() && d.code is string && d.code.matches('[0-9]{6}') && d.title is string && d.title.size() > 0 && d.title.size() <= 120
           && d.hostName is string && d.hostName.size() <= 80 && d.page is string && d.page.size() <= 200 && d.page.matches('/.*')
           && d.meet is string && d.meet.size() <= 300
