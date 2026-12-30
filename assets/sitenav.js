@@ -48,7 +48,8 @@ const MENU = [
     ["/writing/#title", "🎯 كيف تختار عنوان بحثك", "🎯 Choosing a research title"],
     ["/writing/#paper", "📝 كيف تكتب بحثك", "📝 Writing a paper"],
     ["/writing/#report", "🧪 كيف تكتب تقرير التجربة", "🧪 Writing a lab report"],
-    ["/#laws", "⚡ قوانين الكهرباء", "⚡ Electrical laws"]]},
+    ["/#laws", "⚡ قوانين الكهرباء", "⚡ Electrical laws"],
+    ["/english/", "🗣️ مدرّب الإملاء الإنجليزي", "🗣️ English dictation trainer"]]},
   {ar: "التدريسي", en: "Instructor", href: "/hub/#classroom"},
   {ar: "الأخبار", en: "News", items: [
     ["/hub/#news", "أخبار الكهرباء والطاقة", "Electrical & power news"],
