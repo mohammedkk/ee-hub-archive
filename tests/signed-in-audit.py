@@ -88,6 +88,9 @@ def full():
      'halls/h1':{'name':'x','place':'x','by':'u1','byName':'x','r':10,'at':T(-1)}}
     s=bad(s); x=s['exam']
     # fields that pick who sees what: kept real so the live-session pages draw their tables
+    for k,v in x.items():
+        if '/bookReqs/' in k and not k.endswith('b1'): v.update({'d':d2,'f':'08:30','e':'10:30'})   # b1 keeps an unreadable date
+        if '/booked/' in k: v['L'][0].update({'d':d2,'f':'08:30','e':'10:30'})
     x['live/lv1']['cls']=['c1']; x['classes/c1']['reps']=['s1@x.iq']
     for q in ('liveReq/q1','liveReq/q2'): x[q]['teacher']='crd@x.iq'; x[q]['cid']='c1'
     return s
