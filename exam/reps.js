@@ -13,6 +13,7 @@ window.REPS = (() => {
     add: {i: "➕", ar: "إضافة طلبة إلى الشعبة", en: "Add students to the section", h: ["اكتب الأسماء الثلاثية، كل اسم في سطر.", "Write the full names, one on each line."]},
     move: {i: "🔁", ar: "نقل طلبة إلى شعبة أخرى", en: "Move students to another section", h: ["حدّد الأسماء، ثم اختر الشعبة والدراسة المطلوبة.", "Tick the names, then choose the section and study."], pick: 1},
     fix: {i: "✏️", ar: "تصحيح اسم طالب", en: "Correct a student's name", h: ["حدّد اسماً واحداً، ثم اكتب الاسم الصحيح كما في هويته الجامعية.", "Tick one name, then write it as on the student's ID."], pick: 1},
+    sec: {i: "🏫", ar: "طلب أو مشكلة تخص الشعبة كلها", en: "A request or problem of the whole section", h: ["اكتب الطلب أو المشكلة بوضوح. يقرؤه طلبة الشعبة وأساتذتها في «صفحة الشعبة الدراسية» مع رد المقرر، فلا تذكر أسماء طلبة أو أموراً شخصية.", "Write it clearly. The section's students and teachers read it on the section page with the coordinator's reply: name no student and nothing personal."]},
     other: {i: "📨", ar: "طلب إداري آخر", en: "Another administrative request", h: ["اكتب الطلب بوضوح.", "Write the request clearly."]}};
   const ST = {new: ["⏳ بانتظار موافقة المقرر", "⏳ Waiting for the coordinator"], ok: ["✅ وافق المقرر", "✅ Approved"], no: ["✖️ لم يوافق المقرر", "✖️ Not approved"]};
   // what the representative sees of an official list
@@ -20,7 +21,7 @@ window.REPS = (() => {
   P.lines = t => { const seen = new Set(); return String(t || "").split(/\n|،|;/).map(s => s.replace(/^[\s\d٠-٩.\-)ـ]+/, "").replace(/\s+/g, " ").trim().slice(0, 80)).filter(n => { const k = C().norm(n); if (n.split(" ").length < 2 || seen.has(k)) return false; seen.add(k); return true; }); };
   // the request the form describes, or {bad: [ar, en]}
   P.build = (kind, o) => { const K = P.KINDS[kind], S = o.sel || [], bad = (a, e) => ({bad: [a, e]}); if (!K) return bad("اختر نوع الطلب.", "Choose the kind.");
-    if (kind === "other") return String(o.text || "").trim().length < 5 ? bad("اكتب تفاصيل الطلب.", "Write the details.") : {items: []};
+    if (kind === "other" || kind === "sec") return String(o.text || "").trim().length < 5 ? bad("اكتب تفاصيل الطلب.", "Write the details.") : {items: []};
     if (kind === "add") { const L = P.lines(o.names), have = new Set((o.L || []).map(x => C().norm(x.n))), N = L.filter(n => !have.has(C().norm(n))); return !L.length ? bad("اكتب اسماً ثنائياً أو ثلاثياً على الأقل، كل اسم في سطر.", "Write at least one full name.") : !N.length ? bad("هذه الأسماء موجودة في قائمة الشعبة.", "These names are on the list already.") : N.length > P.MAX ? bad(`أقصى عدد في الطلب الواحد ${P.MAX} اسماً.`, `At most ${P.MAX} names.`) : {items: N.map(n => ({i: "", n}))}; }
     if (!S.length) return bad("حدّد الأسماء من القائمة أولاً.", "Tick the names on the list first."); if (S.length > P.MAX) return bad(`أقصى عدد في الطلب الواحد ${P.MAX} اسماً.`, `At most ${P.MAX} names.`);
     if (kind === "move") return !o.to || o.to === o.rid ? bad("اختر شعبة غير شعبتك الحالية.", "Choose a section other than your own.") : {items: S.map(x => ({i: x.i, n: x.n, to: o.to}))};

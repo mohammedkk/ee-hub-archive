@@ -82,9 +82,19 @@
     ss.set(KM, o); return o;
   }
   const dept = m => !!m && (m.own || m.tch || m.crd || m.stu), open = m => { const q = DB.collection("live").where("state", "==", "live"); return dept(m) ? q : q.where("kind", "==", "all"); };   // as the rules allow
+  // a session for one lab group names its members (uids); without them the whole section is invited
+  const invited = (d, uid) => !(d.uids || []).length || d.uids.includes(uid);
   const mayHost = m => m && (m.own || m.tch || m.crd);
   const meantFor = (d, m) => d.state === "live" && ms(d.until) > Date.now() && d.host !== m.em
-    && (d.kind === "all" || (d.kind === "dept" && d.did && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c))) || m.own);
+    && (d.kind === "all" || (d.kind === "dept" && d.did && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c)) && invited(d, EU.uid)) || m.own);
+
+  /* ---------- the simulators, called up during a session: the followers' pages go there with the host's ---------- */
+  const simList = () => { const L = window.SiteNav && SiteNav.SIMS; return L && L.length ? L.map(x => [x[1], x[2], x[3]]) : [["/vlab/", "🧪 جميع المختبرات الافتراضية", "🧪 All virtual labs"], ["/vlab/fund/", "📏 مختبر القياسات الافتراضي", "Measurements lab"], ["/vlab/del003/", "🔢 محاكي لوحة DEL 003", "DEL 003 board"], ["/vlab/machines/", "⚙️ مختبر المكائن الافتراضي", "Machines lab"]]; };
+  function simPick() { const old = document.querySelector(".mhl-sims"); if (old) return old.remove(); const L = simList(), box = document.createElement("div"); box.className = "mhl-inv mhl-sims"; box.setAttribute("role", "dialog");
+    box.innerHTML = `<h4>🧪 ${bi("استدعاء محاكٍ أو مختبر افتراضي", "Call up a simulator")}</h4><div style="opacity:.85">${bi("تنتقل إليه أنت والطلبة المتابعون معاً، وتستمر الجلسة.", "You and the students who follow go there together; the session goes on.")}</div><input type="search" aria-label="${ar() ? "بحث في المحاكيات" : "Search"}" placeholder="${ar() ? "ابحث باسم المحاكي" : "Search"}" style="width:100%;box-sizing:border-box;min-height:40px;margin:8px 0;font:inherit;padding:4px 10px;border-radius:9px;border:1px solid #8886"><div class="ls" style="max-height:44vh;overflow:auto;display:grid;gap:6px"></div><div class="row"><button type="button" class="no" data-x>${bi("إغلاق", "Close")}</button></div>`;
+    const q = box.querySelector("input"), ls = box.querySelector(".ls"), put = () => { const k = q.value.trim().toLowerCase(); ls.innerHTML = L.filter(x => !k || (x[1] + " " + x[2]).toLowerCase().includes(k)).map(x => `<button type="button" data-u="${esc(x[0])}" style="text-align:start;background:#8882;color:inherit">${bi(esc(x[1]), esc(x[2]))}</button>`).join("") || `<span>${bi("لا يوجد محاكٍ بهذا الاسم.", "None by that name.")}</span>`; };
+    q.oninput = put; put(); stack().appendChild(box); q.focus();
+    box.onclick = e => { if (e.target.closest("[data-x]")) return box.remove(); const b = e.target.closest("[data-u]"); if (!b) return; box.remove(); if (b.dataset.u !== location.pathname) location.assign(b.dataset.u); }; }
 
   /* ---------- the host ---------- */
   let hostOff = [];
@@ -103,6 +113,7 @@
       <span>${bi("الرمز", "Code")}</span><span class="code">${esc(d.code)}</span>
       <button type="button" data-a="qr">📱 ${bi("الباركود", "QR")}</button>
       <a href="/exam/live.html#s=${esc(h.id)}">👥 ${n} ${bi("حاضر", "joined")}</a>
+      <button type="button" class="go" data-a="sims">🧪 ${bi("المحاكيات", "Simulators")}</button>
       <button type="button" data-a="hands"${hands.length ? ' class="go"' : ""}>✋ ${hands.length}</button>
       <button type="button" data-a="more" title="${ar() ? "تمديد الجلسة 30 دقيقة" : "Extend by 30 minutes"}">⏱ +30</button>
       ${d.meet ? `<a class="meet" href="${esc(d.meet)}" target="_blank" rel="noopener">🎧 ${bi("الصوت والشاشة", "Voice & screen")}</a>` : ""}
@@ -110,6 +121,7 @@
     paint();
     bar.onclick = async e => { const a = e.target.closest("[data-a]"); if (!a) return;
       if (a.dataset.a === "qr") showQR(d);
+      if (a.dataset.a === "sims") simPick();
       if (a.dataset.a === "hands") { if (panel) { panel.remove(); panel = null; } else handsPanel(); }
       if (a.dataset.a === "more") { try { await ref.update({until: firebase.firestore.Timestamp.fromMillis(ms(d.until) + 30 * 60e3)}); } catch (x) { alert(x.code || x); } }
       if (a.dataset.a === "end" && confirm(ar() ? "إنهاء الجلسة المباشرة لكل الحاضرين؟" : "End the live session for everyone?")) await end(h.id); };
@@ -276,7 +288,7 @@
     requests(m);
   }
   window.MHKLive = {
-    join: (id, d) => join(id, d), byCode, didOf, end, leave, me: () => me(), open, mayHost,
+    join: (id, d) => join(id, d), byCode, invited, didOf, end, leave, me: () => me(), open, mayHost,
     host: id => { ss.set(KJ, null); ss.set(KH, {id}); return startHost({id}); },
     get db() { return DB; }, get user() { return EU; }, ready: () => ready().then(r => { if (r) { DB = r.a.firestore(); EU = r.u; } return r; })
   };

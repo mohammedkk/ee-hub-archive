@@ -59,7 +59,7 @@ async function draw(u, m) {
 /* what is live now and meant for me */
 function nowList(m) {
   MHKLive.open(m).limit(20).onSnapshot(q => {
-    const L = q.docs.map(d => ({id: d.id, ...d.data()})).filter(d => ms(d.until) > Date.now() && (d.host === m.em || m.own || d.kind === "all" || (d.kind === "dept" && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c)))));
+    const L = q.docs.map(d => ({id: d.id, ...d.data()})).filter(d => ms(d.until) > Date.now() && (d.host === m.em || m.own || d.kind === "all" || (d.kind === "dept" && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c)) && MHKLive.invited(d, EXA.auth().currentUser.uid))));
     $("lv-now").innerHTML = L.length ? L.map(d => `<div class="card" style="margin:6px 0;padding:10px"><b class="lv-live">🔴 ${esc(d.title)}</b><br><small>${esc(d.hostName || d.host)} · ${bi(...KIND[d.kind] || ["", ""])} · ${when(d.at)}</small>
       <div class="lv-row" style="margin-top:6px">${d.host === m.em ? `<button class="btn ghost" type="button" data-host="${esc(d.id)}">${bi("متابعة البث كمضيف", "Resume as host")}</button>` : `<button class="btn" type="button" data-join="${esc(d.id)}">${bi("انضم", "Join")}</button>`}</div></div>`).join("")
       : `<p style="opacity:.75">${bi("لا توجد جلسة مباشرة لك الآن.", "No live session for you right now.")}</p>`;
@@ -79,7 +79,7 @@ function startForm(m) {
       ${LAB_PAGES.map(p => `<option value="${esc(p[0])}">${esc(tx(p[1], p[2]))}</option>`).join("")}<option value="/">${esc(tx("الصفحة الرئيسية للبوابة", "The portal's home page"))}</option></select></label>
     <fieldset style="border:0;padding:0;margin:8px 0"><legend><b>${bi("المدعوّون", "Invited")}</b></legend>
       ${kinds.map((k, i) => `<label class="lv-rad"><input type="radio" name="lv-k" value="${k}"${i ? "" : " checked"}> ${bi(...KIND[k])}${k === "dept" && m.crd && m.crd.name ? ` (${esc(m.crd.name)})` : ""}</label>`).join("")}
-      <div id="lv-cls" class="lv-cls"></div></fieldset>
+      <div id="lv-cls" class="lv-cls"></div><div id="lv-grp" class="lv-cls"></div></fieldset>
     <label>${bi("رابط الصوت ومشاركة الشاشة (Google Meet أو Zoom أو Teams)", "Voice and screen-sharing link (Google Meet, Zoom or Teams)")}<input type="text" inputmode="url" id="lv-mt" dir="ltr" maxlength="300" placeholder="https://meet.google.com/abc-defg-hij"></label>
     <div class="lv-row" style="margin:4px 0 8px"><a class="btn ghost" href="https://meet.google.com/new" target="_blank" rel="noopener">➕ ${bi("إنشاء اجتماع Google Meet جديد", "Create a new Google Meet")}</a>
       <small>${bi("انسخ رابط الاجتماع من النافذة الجديدة والصقه أعلاه.", "Copy the meeting link from the new window and paste it above.")}</small></div>
@@ -92,7 +92,12 @@ async function wireStart(u, m) {
   const showCls = () => { const k = (document.querySelector("[name=lv-k]:checked") || {}).value;
     $("lv-cls").innerHTML = k !== "cls" ? "" : cls.length ? cls.map(c => `<label><input type="checkbox" value="${esc(c.id)}"${!Q.get("cls") || Q.get("cls") === c.id ? " checked" : ""}> ${esc(c.name || c.id)}${c.subjectName ? " · " + esc(c.subjectName) : ""}</label>`).join("")
       : `<p class="msg err" style="margin:0">${bi("لا توجد شُعب دراسية لديك بعد. أنشئ الشعبة أولاً من لوحة الأستاذ.", "You have no sections yet. Create one from the teacher's dashboard first.")}</p>`; };
-  document.querySelectorAll("[name=lv-k]").forEach(r => r.onchange = showCls); showCls();
+  // one section chosen: its lab groups, to invite one of them alone (saved by the section dashboard, classes/{id}/meta/roster)
+  let GR = null, gN = 0; const showGrp = async () => { const ids = [...document.querySelectorAll("#lv-cls input:checked")].map(x => x.value), n = ++gN; GR = null; $("lv-grp").innerHTML = ""; if (ids.length !== 1) return;
+    const r = await db.collection("classes").doc(ids[0]).collection("meta").doc("roster").get().then(d => d.data() || {}).catch(() => ({})); if (n !== gN) return; const by = {}; Object.entries(r.labGroups || {}).forEach(([id, g]) => { if (g) (by[g] = by[g] || []).push(id); }); const K = Object.keys(by).sort((a, b) => a - b); if (!K.length) return; GR = by;
+    $("lv-grp").innerHTML = `<label>${bi("مجموعة المختبر", "Lab group")} <select id="lv-g"><option value="">${tx("الشعبة كلها", "The whole section")}</option>${K.map(g => `<option value="${esc(g)}"${Q.get("grp") === g ? " selected" : ""}>${tx("المجموعة", "Group")} ${esc(g)} (${by[g].length})</option>`).join("")}</select></label>`; };
+  $("lv-cls").addEventListener("change", showGrp);
+  document.querySelectorAll("[name=lv-k]").forEach(r => r.onchange = () => { showCls(); showGrp(); }); showCls(); showGrp();
   $("lv-go").onclick = async () => {
     const msg = $("lv-gm"), say = (h, ok) => { msg.hidden = false; msg.className = "msg" + (ok ? "" : " err"); msg.innerHTML = h; };
     const title = $("lv-tt").value.trim(), meet = $("lv-mt").value.trim(), kind = (document.querySelector("[name=lv-k]:checked") || {}).value;
@@ -104,7 +109,7 @@ async function wireStart(u, m) {
     if (kind === "dept" && !did) return say(bi("لم يُعرف قسمك. أكمل ملفك (الجامعة والقسم) أولاً.", "Your department is unknown. Complete your profile first."));
     const code = String(Math.floor(100000 + Math.random() * 900000)), hrs = +$("lv-du").value || 2;
     const d = {code, title: title.slice(0, 120), host: m.em, hostName: (u.displayName || m.em.split("@")[0]).slice(0, 80), kind, cls: kind === "cls" ? ids.slice(0, 20) : [],
-      clsNames: kind === "cls" ? cls.filter(c => ids.includes(c.id)).map(c => String(c.name || c.id).slice(0, 80)).slice(0, 20) : [], did, meet, page: $("lv-pg").value || "/vlab/",
+      clsNames: kind === "cls" ? cls.filter(c => ids.includes(c.id)).map(c => String(c.name || c.id).slice(0, 80)).slice(0, 20) : [], did, ...(kind === "cls" && GR && $("lv-g") && $("lv-g").value ? {uids: GR[$("lv-g").value].slice(0, 100), grp: `مجموعة المختبر ${$("lv-g").value}`} : {}), meet, page: $("lv-pg").value || "/vlab/",
       state: "live", at: FV.serverTimestamp(), until: firebase.firestore.Timestamp.fromMillis(Date.now() + hrs * 3600e3)};
     $("lv-go").disabled = true; say("…", true);
     try { const r = await db.collection("live").add(d); MHKLive.host(r.id);
