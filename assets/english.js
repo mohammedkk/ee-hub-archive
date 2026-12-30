@@ -38,10 +38,16 @@ const speak = (text, rate) => { if (!window.speechSynthesis) return false; speec
   const u = new SpeechSynthesisUtterance(text); u.lang = ST.acc === "GB" ? "en-GB" : "en-US"; if (VOICE) u.voice = VOICE; u.rate = (rate || 0.92) * (SPEED[ST.sp] || 1); speechSynthesis.speak(u); return true; };
 
 /* ---------- lesson list ---------- */
+/* the two parts of the page: dictation lessons, and the typing-speed test (assets/english-type.js) */
+const tabs = on => `<div class="en-tabs" role="tablist">${[["d", "🗣️", "الإملاء بالاستماع", "Dictation"], ["t", "⌨️", "اختبار سرعة الكتابة", "Typing speed test"]].map(([k, i, a, e]) =>
+  `<button type="button" role="tab" class="en-tab${on === k ? " on" : ""}" aria-selected="${on === k}" data-tab="${k}">${i} ${bi(a, e)}</button>`).join("")}</div>`;
+const bindTabs = () => root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ST.tab = b.dataset.tab; save(ST); window.speechSynthesis && speechSynthesis.cancel(); home(); });
+const CTX = {root, bi, esc, ar, speak, save, tabs, bindTabs, TOUCH, st: () => ST, home: () => home()};
 function home() {
+  if (ST.tab === "t" && window.ENType) { window.ENType.open(CTX); return; }
   const done = id => (ST.l[id] || {}).done || 0;
   const tn = Math.min(todayN(), GOAL), seg = (k, v, a, e) => `<button type="button" class="en-seg${(ST[k] || (k === "acc" ? "US" : "n")) === v ? " on" : ""}" data-k="${k}" data-v="${v}">${bi(a, e)}</button>`;
-  root.innerHTML = `<div class="en-stats"><span><b>⭐ ${ST.pts}</b> ${bi("نقطة", "points")}</span>
+  root.innerHTML = tabs("d") + `<div class="en-stats"><span><b>⭐ ${ST.pts}</b> ${bi("نقطة", "points")}</span>
       <span title="${ar() ? "أيام متتالية حققت فيها هدف اليوم" : "Days in a row you met the daily goal"}">🔥 ${bi("أيام متتالية", "Day streak")}: <b>${streak()}</b></span>
       <span class="en-goal"><b>🎯 ${tn} / ${GOAL}</b> ${bi("هدف اليوم", "today's goal")}<span class="en-bar"><i style="width:${tn / GOAL * 100}%"></i></span></span></div>
     <div class="en-set"><span>${bi("اللهجة", "Accent")}:</span>${seg("acc", "US", "أمريكية", "American")}${seg("acc", "GB", "بريطانية", "British")}
@@ -53,6 +59,7 @@ function home() {
     <div class="en-foot">${ST.rev.length ? `<button type="button" class="tbtn" id="en-rev">🔁 ${bi(`مراجعة أخطائي (${ST.rev.length})`, `Review my mistakes (${ST.rev.length})`)}</button>` : ""}
       ${ST.pts || Object.keys(ST.l).length ? `<button type="button" class="tbtn ghost" id="en-reset">↺ ${bi("تصفير التقدّم", "Reset progress")}</button>` : ""}</div>
     ${window.speechSynthesis ? "" : `<p class="en-warn">⚠️ ${bi("متصفحك لا يدعم النطق الصوتي؛ افتح الصفحة في Chrome أو Safari.", "Your browser cannot speak; open the page in Chrome or Safari.")}</p>`}`;
+  bindTabs();
   root.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const X = L.find(x => x.id === b.dataset.l), d = done(X.id); lesson(X, d >= X.s.length ? 0 : d); });
   root.querySelectorAll(".en-seg").forEach(b => b.onclick = () => { ST[b.dataset.k] = b.dataset.v; save(ST); pickVoice(); speak("Hello, let's practise English."); home(); });
   const rv = document.getElementById("en-rev"); if (rv) rv.onclick = () => { const X = revLesson(); if (X.s.length) lesson(X, 0); else { ST.rev = []; save(ST); home(); } };
@@ -142,5 +149,6 @@ function lesson(X, k) {
   $("en-skip").onclick = () => k + 1 < X.s.length ? lesson(X, k + 1) : home();
   mark(); score(); setTimeout(() => { speak(en); inp.focus(); }, 250);
 }
+if (/[?&#]t(yping)?\b/.test(location.search + location.hash)) ST.tab = "t";
 home();
 })();

@@ -50,7 +50,7 @@ const MENU = [
     ["/writing/#paper", "📝 كيف تكتب بحثك", "📝 Writing a paper"],
     ["/writing/#report", "🧪 كيف تكتب تقرير التجربة", "🧪 Writing a lab report"],
     ["/#laws", "⚡ قوانين الكهرباء", "⚡ Electrical laws"],
-    ["/english/", "🗣️ مدرّب الإملاء الإنجليزي", "🗣️ English dictation trainer"]]},
+    ["/english/", "🗣️ مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة", "🗣️ English trainer: dictation and typing speed"]]},
   {ar: "التدريسي", en: "Instructor", href: "/hub/#classroom"},
   {ar: "الأخبار", en: "News", items: [
     ["/hub/#news", "أخبار الكهرباء والطاقة", "Electrical & power news"],
