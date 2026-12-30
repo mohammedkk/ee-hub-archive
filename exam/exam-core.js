@@ -79,6 +79,8 @@ X.nearOther = (q, v) => { if (q.ty !== "num" || !q.why) return ""; const x = Num
 X.digits = s => String(s ?? "").replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0).replace(/\u066B/g, ".");
 // typed text answers (bits, segment letters): spaces and separators ignored, case ignored; q.any = order does not matter
 X.normTxt = (s, any) => { let t = X.digits(s).replace(/[\s,\u060C;\-_.]/g, "").toUpperCase(); if (any) t = [...t].sort().join(""); return t; };
+// a typed answer that the marking can read as a number ("1.8", "١٫٨", "1,8"); "1.8 V" is not one and would earn nothing
+X.numOk = v => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(X.digits(v).trim().replace(",", "."));
 X.gradeOne = (q, v) => {
   // done on the simulator (exam/sim.js): up to q.pt points, one for each of circuit, settings and readings
   if (q.ty === "sim" && q.v2) { const o = X.simAns(v), c = o && Array.isArray(o.cords) ? o.cords.length : 0, r = o && Array.isArray(o.rows) ? o.rows.length : 0;
