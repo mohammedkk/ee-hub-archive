@@ -196,6 +196,17 @@ async def main():
         s = sim("fund", [1]); s["exam"]["exams/E1/att/s1"] = {"uid": "s1", "name": "طالب أول تجربة", "stage": "الأولى", "exits": 0, "done": False, "started": {"m": int(time.time() * 1000)}, "ids": ["sim-1", "q0", "q1", "q2", "q3"], "ans": {"simd-1": json.dumps({"k": [0, 0, 0], "cords": [["a", "b"], ["c", "d"]], "rows": [{}]})}}
         p = await page(br, TCH, s, "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_selector("#s-rows tr[data-u=s1]"); await p.wait_for_timeout(800); r = await p.inner_text("#s-rows tr[data-u=s1]")
         ok("teacher: sees the open task's cords and readings live", "يعمل على المحاكي الآن" in r and "الأسلاك: 2" in r and "القراءات: 1" in r and "0/5" in r, r); ok("no script error", not p.errs, p.errs); await p.context.close()
+        # 11. a busy computer: an answer whose check does not open in time is tried again and marked; one that never opens is said so, and the button checks it later
+        p = await page(br, TCH, sim("fund", [1]), "/exam/teacher.html", w=1000, h=800); await p.wait_for_timeout(1200); st = {"stall": 0, "n": 0}
+        async def slow(r):
+            st["n"] += 1
+            if st["n"] <= st["stall"]: return   # never answered
+            await r.continue_()
+        await p.route("**/exam/sim.html*", slow)
+        RUN = """v=>new Promise(res=>{const X=EXAM,cfg={prac:{sim:{v:2,lab:'fund',k:1,m:8,x:[1]}}},q=X.simTasks(cfg.prac.sim,'z')[0];X.simWaits=[1500,2500,9000];window.__go=()=>{const r=X.simRecheck(cfg,'z',{'sim-1':JSON.stringify({e:q.e,k:[1,1,1],cords:[],rows:[],v})},window.__cb);if(!r.wait)window.__out(JSON.parse(r.ans['sim-1']))};window.__out=res;window.__cb=()=>window.__go();window.__go()})"""
+        st.update(stall=2, n=0); o = await p.evaluate(RUN, 1); ok("busy computer: a late check is tried again, and the false claim is corrected", o["chk"] == "fix" and sum(o["k"]) == 0 and st["n"] == 3, (o, st))
+        st.update(stall=99, n=0); o = await p.evaluate(RUN, 2); n = st["n"]; h = await p.evaluate("o=>EXAM.simChkTag(o,1)", o); ok("unreachable simulator: stops after three and offers another check", o["chk"] == "err" and n == 3 and "data-simre" in h, (o, n))
+        st.update(stall=0, n=0); o = await p.evaluate("()=>new Promise(r=>{window.__out=r;EXAM.simRetry()})"); ok("check again: the answer is marked", o["chk"] == "fix" and await p.evaluate("()=>EXAM.simRetry()") == 0, o); ok("no script error", not p.errs, p.errs); await p.context.close()
         # 6. before the exam: the teacher sees every task that can come and tries one as a student gets it
         p = await page(br, TCH, sd, "/exam/teacher.html", w=1240, h=860); await p.wait_for_timeout(1500)
         await p.evaluate("()=>{const c=document.getElementById('sx-on');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('sx-list').click()}"); await p.wait_for_timeout(700); n = await p.evaluate("()=>document.querySelectorAll('.simt-list [data-try]').length"); ok("teacher: the whole list of tasks", n > 10, n)
