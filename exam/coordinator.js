@@ -430,6 +430,8 @@ async function move(r, sid, to, why) {
 }
 
 /* ---------- users' problems (exam/problems.js) ---------- */
+// what the records say now about the one who asked; the sections' members are the teacher's and the developer's to read
+const pbCheck = by => t => { const e = PROBLEMS.whom(t); if (!e) return null; const a = by[e], k = rolls().flatMap(r => active(r).map(x => ({r, x}))).find(q => low(q.x.e) === e); return {...(a || k ? {ver: !!(k && k.x.v) || !!(a && CRDACC.ok(a, k && k.x))} : {}), list: !!k, ...(a && k ? {same: PROBLEMS.fits(a, k.r) && !!a.stage && !!a.shift} : {})}; };
 // what the lists and accounts already show, each with its cause, the steps, and a button that does it
 VIEW.prob = async el => { el.innerHTML = card(`<h2>🧰 ${bi("مشاكل المستخدمين", "Users' problems")}</h2><p class="muted">${bi("كل مشكلة ومعها سببها المرجّح وخطوات حلها. أنجز ما يقع ضمن صلاحيتك، ثم أغلقها برد، أو حوّلها إلى المطور مع ما أنجزته ليوافق فقط.", "Each problem with its likely cause and steps. Do your part, then close it with a reply, or pass it to the developer with what you did, for approval only.")}</p><div id="pb-crd"><p>${bi("جارٍ التحميل…", "Loading…")}</p></div>`); const box = $("pb-crd");
   const T = await accounts(), M = bestFor(T), by = Object.fromEntries(T.map(a => [low(a.email), a])), found = [], to = (tab, f) => () => { S.tab = tab; if (f) f(); draw(); }, rl = (r, cat) => to("rolls", () => { S.rv = ""; S.roll = r ? r.id : "*"; S.cat = cat || ""; S.ver = ""; }), all = rolls().flatMap(r => active(r).map(x => ({r, x, a: x.e && by[low(x.e)]}))); if (!S.clm) S.clm = (await CRDACC.load(db, S.did).catch(() => ({wait: {}}))).wait; if (!box.isConnected) return; const Q = S.clm || {}, hasM = new Set(M.map(m => m.sid));
@@ -441,7 +443,7 @@ VIEW.prob = async el => { el.innerHTML = card(`<h2>🧰 ${bi("مشاكل الم�
   if (wait) found.push({ar: `حسابات سريعة لم يفعّلها أصحابها: ${wait}`, en: `Quick accounts not activated: ${wait}`, steps: ["اطبع بطاقات التفعيل أو انسخ رسالة كل طالب.", "سلّم كل طالب بطاقته وحده."], acts: [["🪪 فتح البطاقات", "🪪 Open the cards", rl(null, "clm")]]});
   if (none) found.push({ar: `أسماء في القوائم بلا أي حساب: ${none}`, en: `Names with no account: ${none}`, steps: ["افتح القائمة على «لم يُعثر على حساب».", "اضغط «حساب سريع» لهم، ثم سلّمهم البطاقات."], acts: [["فتح القائمة", "Open the list", rl(null, "no")]]});
   if (nop) found.push({ar: `مرتبطون لم يدخلوا حساباتهم بعد: ${nop}`, en: `Linked, never signed in: ${nop}`, why: ["لا تصلهم الإشعارات حتى يدخلوا مرة واحدة.", "No notices reach them until they sign in once."], steps: ["ذكّرهم بالدخول إلى صفحتهم مرة واحدة."], acts: [["فتح القائمة", "Open the list", rl(null, "on")]]});
-  await PROBLEMS.draw(box, {db, em: S.em, name: S.me ? S.me.name : tx("المطور", "Developer"), me: "crd", did: S.did, found, refresh: async h => { await accounts(true); S.clm = null; await VIEW.prob(el); if (h) say(h); }}); };
+  await PROBLEMS.draw(box, {db, em: S.em, name: S.me ? S.me.name : tx("المطور", "Developer"), me: "crd", did: S.did, found, check: pbCheck(by), refresh: async h => { await accounts(true); S.clm = null; await VIEW.prob(el); if (h) say(h); }}); };
 
 /* ---------- weekly timetable ---------- */
 const slots = sh => (S.dept.slots || C.dept0.slots)[sh] || [];
