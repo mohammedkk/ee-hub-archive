@@ -356,7 +356,8 @@
   const deptPost = p => { try { return JSON.parse(localStorage.getItem("mhk-post:" + low(p.email)) || "{}").k || ""; } catch (e) { return ""; } };
   function drawCard(el, p, mine) {
     // my own card carries my name and photo: the account card above keeps only email, badges and sign-out
-    if (mine) { const h = document.querySelector(".ahead"); if (h) h.classList.add("ahead-slim"); if ($("a-edit")) $("a-edit").hidden = true; document.body.classList.toggle("pf-tch", p.role === "tch"); }
+    if (mine) { const o = document.querySelector("#sh #pf-str"); if (o) o.remove();   // the copy the student dashboard moved to its own section
+      const h = document.querySelector(".ahead"); if (h) h.classList.add("ahead-slim"); if ($("a-edit")) $("a-edit").hidden = true; document.body.classList.toggle("pf-tch", p.role === "tch"); }
     el.innerHTML = `<div class="card"><div class="pf-head">${avatar(p, 92)}<div style="flex:1;min-width:200px">
       <h2 style="margin:0">${lvName(p)} ${badge(p.crd ? "crd" : p.role, p.email)}</h2>
       <div class="pf-h">@${esc(p.handle || "—")}</div>
@@ -510,7 +511,7 @@
       const list = $("ch-list"); if (!list) return;
       if (items.length) list.innerHTML = items.join("");
       list.querySelectorAll(".ch-it").forEach(it => it.onclick = () => openChatWith(it.dataset.u));
-      TOT = tot; logBtn(tot);
+      TOT = tot; logBtn(tot); if (window.MHKHM) MHKHM("chat", tot);
       $("ch-tot").innerHTML = tot ? `<span class="ch-n">${tot}</span>` : "";
       try { document.title = (tot ? `(${tot}) ` : "") + document.title.replace(/^\(\d+\) /, ""); } catch (e) {}
     }, e => console.warn("chats", e.code || e));

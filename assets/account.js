@@ -996,6 +996,7 @@ function accountPage() {
       const withX = LABS.filter(l => l.n > 0);
       const tot = withX.reduce((a, l) => a + l.n, 0), got = withX.reduce((a, l) => a + Math.min(P[l.id] || 0, l.n), 0);
       $("a-sum").innerHTML = bi(`أنجزت ${got} من ${tot} تجربة في كل المختبرات`, `${got} of ${tot} experiments done across all labs`);
+      if (window.MHKHM) MHKHM("labs", {got, tot});
       const sb = $("a-sumbar"); if (sb) sb.style.width = (tot ? Math.round(100 * got / tot) : 0) + "%";
       // labs you have started come first; the rest fold away behind one button
       withX.sort((a, b) => (Math.min(P[b.id] || 0, b.n) / b.n) - (Math.min(P[a.id] || 0, a.n) / a.n));
@@ -1396,6 +1397,7 @@ async function levelCard(u, host) {
   dispatchEvent(new CustomEvent("mhk-level"));
   const box = document.createElement("section"); box.id = "my-level"; box.className = "card"; box.style.marginTop = "14px";
   const next = L[lv.n], left = lv.next ? lv.next - min : 0, from = SN.LEVEL_MIN[lv.n - 1], pct = lv.next ? Math.round((min - from) / (lv.next - from) * 100) : 100;
+  if (window.MHKHM) { const T = SN.usageText(Math.max(1, left)), w = k => { const d = document.createElement("div"); d.innerHTML = T; return ((d.querySelector(`[lang=${k}]`) || d).textContent || "").trim(); }; MHKHM("lvl", {n: lv.n, pct, left: next ? w("ar") : "", leftEn: next ? w("en") : ""}); }
   const row = (x, i) => `<li style="margin:3px 0">${i < lv.n ? "✅" : "🔒"} ${bi(x[0], x[1])}${i < lv.n ? "" : ` <small style="opacity:.7">(${bi("المستوى", "level")} ${i + 1})</small>`}</li>`;
   box.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك وصلاحياتك", "Your level and what it opens")}</h2>
     <p style="margin:0 0 8px">${SN.levelBadge("stu", min)} <b>${SN.nameHTML(u.displayName || em, "stu", lv.n, esc(u.displayName || em))}</b></p>

@@ -1,0 +1,6 @@
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+const js = R("exam/student-home.js"), me = R("exam/me.js"), page = R("account.html");
+test("the dashboard is loaded before the page's own parts, and kept offline", () => { assert.ok(page.indexOf("/exam/student-home.js") < page.indexOf("/exam/me.js")); assert.ok(page.indexOf("MHKHQ=[]") < page.indexOf("/exam/student-home.js")); assert.match(R("sw.js"), /exam\/student-home\.js/); assert.match(R("sw.js"), /exam\/student-home\.css/); });
+test("every part of the old page has a section", () => { for (const id of ["me-qrjoin", "mhk-wait", "sc-ex", "sc-cls", "sc-sheet", "sc-msgs", "sc-id", "me-team", "me-chat", "me-prof", "me-sub", "mk-state", "prog", "mylib", "my-labtime", "my-level", "pf-str", "ahead", "a-phone", "a-quick", "dep-notes"]) assert.ok(js.split("const find")[0].includes(`"${id}"`), id); });
+test("only a verified student gets it: every other way out of the sign-in puts the plain page back", () => { assert.equal((me.match(/plain\(\);/g) || []).length, 6); assert.match(me, /MHKHome\.on\(u, p\)/); });
+test("announcements are read at most every 30 minutes", () => assert.match(js, /Date\.now\(\) - c\.t < 30 \* 60e3/));

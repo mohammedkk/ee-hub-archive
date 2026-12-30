@@ -616,7 +616,7 @@ def account_page(teach):
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
 <div id="dep-notes"></div>
 </div></div>
-<script>window.LABS={json.dumps(labs, ensure_ascii=False)};</script>
+<script>window.LABS={json.dumps(labs, ensure_ascii=False)};window.MHKHQ=[];window.MHKHM=(k,v)=>MHKHQ.push([k,v]);</script>
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
@@ -626,6 +626,7 @@ def account_page(teach):
 <script defer src="/exam/problems.js?v={ver('exam/problems.js')}"></script>
 <script defer src="/exam/rollmatch.js?v={ver('exam/rollmatch.js')}"></script>
 <script defer src="/exam/markstate.js?v={ver('exam/markstate.js')}"></script>
+<script defer src="/exam/student-home.js?v={ver('exam/student-home.js')}"></script>
 <script defer src="/exam/me.js?v={ver('exam/me.js')}"></script>
 <script defer src="/exam/profile-lists.js?v={ver('exam/profile-lists.js')}"></script>
 <script defer src="/assets/combo.js?v={ver('assets/combo.js')}"></script>
@@ -636,6 +637,7 @@ def account_page(teach):
     # one personal page: the old "My profile" (exam/me.html) now lives here, each section shown by the account's role
     head = f'''<meta name="robots" content="noindex">
 <link rel="stylesheet" href="/exam/exam.css?v={ver('exam/exam.css')}">
+<link rel="stylesheet" href="/exam/student-home.css?v={ver('exam/student-home.css')}">
 <style>#ex-acct{{display:none}}.ahead.ahead-slim #a-av,.ahead.ahead-slim .anm{{display:none}}.ahead.ahead-slim{{padding:12px 18px}}#me-wrap.ex{{max-width:none;margin:0;padding:0}}#acct-root .card{{background:var(--bg);margin:14px 0 0}}#me-wrap>div:not(:empty),#me-prof:not(:empty),#me-chat:not(:empty),#me-team:not(:empty){{margin-top:14px}}</style>
 '''
     return page("account.html", "صفحتي | My page – بوابة الهندسة الكهربائية", "Your page: profile, role, messages, classes, marks, lab progress and notes.", body, None,
