@@ -526,7 +526,8 @@ const TS = () => firebase.firestore.FieldValue.serverTimestamp();
 const ERR = {
   "auth/invalid-email": ["البريد الإلكتروني غير صحيح.", "That email address is not valid."],
   "auth/missing-password": ["اكتب كلمة السر.", "Type your password."],
-  "auth/weak-password": ["كلمة السر قصيرة: 6 أحرف على الأقل.", "Password must be at least 6 characters."],
+  "auth/weak-password": ["كلمة السر ضعيفة: 8 أحرف على الأقل، فيها حرف ورقم.", "Weak password: 8 characters or more, with a letter and a digit."],
+  "auth/password-does-not-meet-requirements": ["كلمة السر ضعيفة: 8 أحرف على الأقل، فيها حرف ورقم.", "Weak password: 8 characters or more, with a letter and a digit."],
   "auth/email-already-in-use": ["هذا البريد مسجّل مسبقاً. استخدم «تسجيل الدخول».", "This email already has an account. Use Sign in."],
   "auth/invalid-credential": ["البريد أو كلمة السر غير صحيحة.", "Wrong email or password."],
   "auth/wrong-password": ["كلمة السر غير صحيحة.", "Wrong password."],
@@ -789,7 +790,14 @@ function loginPage() {
   // kept only for the person who chose it here; anyone else starts with a sign-in that ends with the browser
   const selectPersistence = async em => { const last = LSG("mhk-last"), P = firebase.auth.Auth.Persistence; await auth.setPersistence(trustedDevice() && last && last.e && (!em || last.e.toLowerCase() === em.toLowerCase()) ? P.LOCAL : P.SESSION); };
   const say = (h, ok) => { const m = $("lmsg"); m.innerHTML = h || ""; m.style.color = ok ? "var(--pet)" : "var(--cu)"; };
-  const setMode = m => { mode = m; $("lt-in").className = "tbtn" + (m === "in" ? "" : " ghost"); $("lt-up").className = "tbtn" + (m === "up" ? "" : " ghost");
+  // a new account's password: 8 characters or more with a letter and a digit (a sign-in keeps whatever the account already has).
+  // In the sign-up form the browser is asked for a new password (it offers a strong one) and a line shows what is still missing
+  const pwNeed = pw => [pw.length >= 8 ? "" : bi("8 أحرف على الأقل", "8 characters or more"), /\p{L}/u.test(pw) ? "" : bi("حرفاً", "a letter"), /\d/.test(pw) ? "" : bi("رقماً", "a digit")].filter(Boolean);
+  const pwShow = () => { const m = $("lpwm"); if (!m) return; const pw = $("lpw").value, need = pwNeed(pw); m.hidden = mode !== "up" || !pw;
+    m.className = "pwm " + (need.length ? "no" : "ok"); m.innerHTML = need.length ? bi("ينقصها: ", "Still needs: ") + need.join(" · ") : bi("✓ كلمة سر مقبولة", "✓ Password accepted"); };
+  $("lpw").addEventListener("input", pwShow);
+  const setMode = m => { mode = m; const pwl = $("lpwl"); if (pwl) pwl.innerHTML = m === "up" ? bi("كلمة السر (8 أحرف على الأقل، فيها حرف ورقم)", "Password (8 characters or more, with a letter and a digit)") : bi("كلمة السر", "Password");
+    $("lpw").autocomplete = m === "up" ? "new-password" : "current-password"; $("lpw").minLength = m === "up" ? 8 : 6; pwShow(); $("lt-in").className = "tbtn" + (m === "in" ? "" : " ghost"); $("lt-up").className = "tbtn" + (m === "up" ? "" : " ghost");
     $("lnmw").hidden = m !== "up"; if ($("lphw")) $("lphw").hidden = m !== "up"; document.querySelectorAll(".lup").forEach(x => x.hidden = m !== "up"); $("lfg").hidden = m !== "in"; $("lpw").autocomplete = m === "up" ? "new-password" : "current-password";
     $("lsub").innerHTML = m === "up" ? bi("إنشاء الحساب", "Create account") : bi("دخول", "Sign in");
     if ($("lh1")) $("lh1").innerHTML = m === "up" ? bi("إنشاء حساب جديد", "Create a new account") : bi("تسجيل الدخول", "Sign in"); say(""); };
@@ -802,6 +810,7 @@ function loginPage() {
     try {
       await selectPersistence(em); busy = true;
       if (mode === "up") {
+        if (pwNeed(pw).length) { busy = false; pwShow(); return say(bi("كلمة السر ضعيفة: ", "Weak password: ") + pwNeed(pw).join(" · ")); }
         const c = await auth.createUserWithEmailAndPassword(em, pw); const nm = $("lnm").value.trim();
         if (nm) await c.user.updateProfile({displayName: nm});
         await c.user.sendEmailVerification({url: location.origin + "/account.html"});
