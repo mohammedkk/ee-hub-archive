@@ -57,11 +57,13 @@ const badge = v => v.st ? `<span class="dc-b dc-${v.st}">${P.K[v.st][2]} ${bi(P.
 const detail = v => { const x = v.x; if (!x) return ""; const L1 = x.k === "move" ? (v.st === "in" ? bi(`بدل ${P.dd(x.d)}`, `Instead of ${P.dd(x.d)}`) : bi(`إلى ${C.DAYS.concat("الجمعة")[P.wd(x.to.d)]} ${P.dd(x.to.d)}، ${x.to.f}${x.to.h ? "، قاعة " + esc(x.to.h) : ""}`, `To ${P.dd(x.to.d)}, ${x.to.f}${x.to.h ? ", hall " + esc(x.to.h) : ""}`)) : v.st === "hall" && v.oh ? bi(`بدل قاعة ${esc(v.oh)}`, `Instead of hall ${esc(v.oh)}`) : v.st === "sub" && v.ot ? bi(`بدل ${esc(v.ot)}`, `Instead of ${esc(v.ot)}`) : "";
   return [L1, x.w && esc(x.w)].filter(Boolean).map(s => `<br><small>${s}</small>`).join(""); };
 const CSS = `.dc-b{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line);font-size:.88em;white-space:nowrap}.dc-off,.dc-move{background:#fdecea;border-color:#c0392b;color:#8e1b10;font-weight:700}.dc-in,.dc-hall,.dc-sub{background:#fff4d6;border-color:#b7791f;color:#6b4300;font-weight:700}
-tr.dc-x td:not(.dc-s):not(.dc-a){text-decoration:line-through;opacity:.65}.dc-f{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;position:relative;padding-top:50px}.dc-f .x{position:absolute;top:8px;left:8px}.dc-sg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.dc-w bdi{white-space:nowrap}
+.wk-l.off i{text-decoration:line-through;opacity:.65}.wk-l i{font-style:normal}tr.dc-x td:not(.dc-s):not(.dc-a){text-decoration:line-through;opacity:.65}.dc-f{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;position:relative;padding-top:50px}.dc-f .x{position:absolute;top:8px;left:8px}.dc-sg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.dc-w bdi{white-space:nowrap}
 @media(max-width:640px){.crd .tbl.dc-w,.tbl.dc-w{display:block;min-width:0;border:0}.dc-w thead{display:none}.dc-w tbody{display:block}.crd .dc-w tr:not(.mk-off),.dc-w tr:not(.mk-off){display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border:1px solid var(--line);border-radius:12px;margin:0 0 8px;padding:10px 12px}.crd main .dc-w td,.crd .tbl.dc-w td,.tbl.dc-w td{border:0!important;padding:0!important;background:none!important;font-size:15px}.dc-w td.dc-h:not(:empty)::before{content:'🏛️ قاعة '}html[data-lang=en] .dc-w td.dc-h::before{content:'🏛️ Hall '}
 .dc-w td:first-child{opacity:.7;font-weight:700}.dc-w td.dc-s,.dc-w td.dc-a{flex:1 1 100%}}`;
 let styled = 0; const style = () => { if (styled++) return; const s = document.createElement("style"); s.textContent = CSS; document.head.append(s); };
 const time = v => `<bdi dir="ltr">${esc(v.f)} – ${esc(v.e)}</bdi>`;
+
+P.tag = v => { style(); return `<br>${badge(v)}${detail(v)}`; };
 
 /* ---------- each person's next days, by date (exam/dept.js) ---------- */
 // o = {tts, chg, dept, mine(v) for a teacher, tch}
