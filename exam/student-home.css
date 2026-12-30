@@ -79,7 +79,8 @@ body.sh-on #me-wrap.ex>div:empty{display:none}
 /* parts that other files draw, inside this page */
 body.sh-on .cls-links,#sh .pf-head .row>a.btn{display:none}
 #sh #pf-str,#sh .sh-slot>*{margin:0!important}
-.pf-tch #sh [data-s=me-body]{display:none!important}#sh #mhk-wait>div{max-height:none!important}#sh .ex li{display:list-item;padding:4px 0;border:0}
+.pf-tch #sh [data-s=me-body]{display:none!important}#sh #mhk-wait>div{max-height:none!important}#sh .ex :is(ul,ol):not([class])>li{display:list-item;padding:4px 0;border:0}.sh-al,.sh-fb{display:none}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}.sh-top{view-transition-name:mhk-top}}
 #sh #me-chat{display:block;scroll-margin-top:80px}#sh #me-chat .ch-back{display:none}
 
 @media(min-width:701px) and (max-width:1080px){
@@ -103,6 +104,11 @@ body.sh-on .cls-links,#sh .pf-head .row>a.btn{display:none}
  .sh-av{width:56px;height:56px;font-size:23px}
  .sh-fig{grid-auto-flow:row;grid-template-columns:1fr 1fr}.sh-fig button{padding:11px 14px}.sh-fig button:nth-child(3){border-inline-start:0}.sh-fig button:nth-child(n+3){border-top:1px solid var(--line)}
  .sh-2{grid-template-columns:minmax(0,1fr)}
+ /* long lists of links and the settings seldom opened are folded on a phone */
+ .sh-al{display:block;min-height:44px;margin-top:4px}.sh-sv.few:not(.all) a:nth-child(n+7),.sh-sv.all+.sh-al{display:none}
+ .sh-fb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:54px;padding:0 16px;font:inherit;font-size:16px;font-weight:700;color:inherit;text-align:start;background:var(--bg);border:1px solid var(--line);border-radius:16px;cursor:pointer}[data-theme=dark] .sh-fb{background:#0f2129;border-color:#21404d}
+ .sh-fb::after{content:"";width:9px;height:9px;border:solid var(--cu);border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px;flex:none}.sh-fb[aria-expanded=true]::after{transform:rotate(225deg);margin-top:5px}
+ .sh-fb[aria-expanded=false]~*{display:none!important}.sh-fb[aria-expanded=true]{border-radius:16px 16px 0 0}#sh .sh-fb[aria-expanded=true]~.card{border-top:0;border-radius:0 0 16px 16px}#sh .sh-fb~.card>h2:first-child{display:none}.sh-fo:not(:has(>:not(.sh-fb,[hidden])))>.sh-fb{display:none}
  #sh .card,#sh .card.ex{padding:16px}.sh-sv{grid-template-columns:1fr 1fr;gap:0 16px}.sh-sv a{font-size:14.5px;line-height:1.45}.sh-now{margin-top:14px;padding-top:14px}
  #sh #me-chat .ch-wrap.conv .ch-list,#sh #me-chat .ch-wrap:not(.conv) .ch-pane{display:none}#sh #me-chat .ch-back{display:inline-block}
 }
