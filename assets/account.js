@@ -1386,18 +1386,21 @@ if (PATH === "/account.html" && firebase.auth) firebase.auth().onAuthStateChange
 
 /* ---------- My page: the student's level, what it opens, and what the next ones add; level 5 prints a certificate
    and may join the distinguished board (stars/{uid}, which the rules allow only with 50 hours on the score card) ---------- */
+// the dial of «صفحتي» (exam/student-home.js): the level, how far through it, and what is left, in both languages
+function lvTell(SN, n, pct, left) { if (!window.MHKHM) return; const d = document.createElement("div"); if (left) d.innerHTML = SN.usageText(Math.max(1, left)); const w = k => ((d.querySelector(`[lang=${k}]`) || d).textContent || "").trim(); MHKHM("lvl", {n, pct, left: w("ar"), leftEn: w("en")}); }
 async function levelCard(u, host) {
   const SN = window.SiteNav; if (!SN || !SN.PERKS) return;
   const role = await roleOf(u).catch(() => "sub");
-  if (role === "tch") { const sc = await labScore(u.uid, (u.email || "").toLowerCase()).catch(() => null), pts = sc ? sc.points : 0; if (SN.level("tch", pts).n < SN.topLevel("tch")) return;   // the distinguished teacher's certificate
-    const b = document.createElement("section"); b.className = "card"; b.style.marginTop = "14px"; b.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك", "Your level")}</h2><p>${SN.levelBadge("tch", pts)}</p><button class="btn" type="button">🏆 ${bi("شهادة التميّز (PDF)", "Certificate of distinction (PDF)")}</button>`; b.querySelector("button").onclick = () => certificate(u.displayName || u.email, pts, true); host.appendChild(b); return; }
+  if (role === "tch") { const sc = await labScore(u.uid, (u.email || "").toLowerCase()).catch(() => null), pts = sc ? sc.points : 0; { const v = SN.level("tch", pts), E = [0].concat(SN.levelMins("tch").slice(1)), n0 = E[v.n - 1] || 0; lvTell(SN, v.n, v.next ? Math.round((pts - n0) / (v.next - n0) * 100) : 100, v.next ? v.next - pts : 0); }
+    if (SN.level("tch", pts).n < SN.topLevel("tch")) return;   // the distinguished teacher's certificate
+    const b = document.createElement("section"); b.id = "my-level"; b.className = "card"; b.style.marginTop = "14px"; b.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك", "Your level")}</h2><p>${SN.levelBadge("tch", pts)}</p><button class="btn" type="button">🏆 ${bi("شهادة التميّز (PDF)", "Certificate of distinction (PDF)")}</button>`; b.querySelector("button").onclick = () => certificate(u.displayName || u.email, pts, true); host.appendChild(b); return; }
   if (role !== "stu") return;
   const em = (u.email || "").toLowerCase(), sc = await labScore(u.uid, em).catch(() => null), min = sc ? sc.points : 0, lv = SN.level("stu", min), L = SN.LEVELS.stu;
   try { localStorage.setItem("mhk-lvl", JSON.stringify({role: "stu", n: lv.n})); } catch (e) {}
   dispatchEvent(new CustomEvent("mhk-level"));
   const box = document.createElement("section"); box.id = "my-level"; box.className = "card"; box.style.marginTop = "14px";
   const next = L[lv.n], left = lv.next ? lv.next - min : 0, from = SN.LEVEL_MIN[lv.n - 1], pct = lv.next ? Math.round((min - from) / (lv.next - from) * 100) : 100;
-  if (window.MHKHM) { const T = SN.usageText(Math.max(1, left)), w = k => { const d = document.createElement("div"); d.innerHTML = T; return ((d.querySelector(`[lang=${k}]`) || d).textContent || "").trim(); }; MHKHM("lvl", {n: lv.n, pct, left: next ? w("ar") : "", leftEn: next ? w("en") : ""}); }
+  lvTell(SN, lv.n, pct, next ? left : 0);
   const row = (x, i) => `<li style="margin:3px 0">${i < lv.n ? "✅" : "🔒"} ${bi(x[0], x[1])}${i < lv.n ? "" : ` <small style="opacity:.7">(${bi("المستوى", "level")} ${i + 1})</small>`}</li>`;
   box.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك وصلاحياتك", "Your level and what it opens")}</h2>
     <p style="margin:0 0 8px">${SN.levelBadge("stu", min)} <b>${SN.nameHTML(u.displayName || em, "stu", lv.n, esc(u.displayName || em))}</b></p>

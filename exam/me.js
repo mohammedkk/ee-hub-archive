@@ -127,24 +127,26 @@
   const keep = (k, h) => { try { localStorage.setItem(k, h); } catch (e) {} }, kept = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   EXA.auth().onAuthStateChanged(async u => {
     JOIN = {u: null, em: "", state: ""};
-    const plain = () => { if (window.MHKHome) MHKHome.off(); };   // the student dashboard (exam/student-home.js) is for a verified student only
+    const plain = () => { if (window.MHKHome) MHKHome.off(); };   // the sections of exam/student-home.js are for an account that may use the page
     if ($("dep-notes")) $("dep-notes").innerHTML = ""; if (!u) { plain(); joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
     $("me-auth").innerHTML = ""; $("me-qrjoin").innerHTML = "";
     const em = low(u.email), ver = u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com");
     if (!ver) { plain(); $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); if (window.DEPTNOTES) DEPTNOTES.gate($("dep-notes")); return; }
     const bl = await db.collection("blocked").doc(em).get().catch(() => null);
     if (bl && bl.exists) { plain(); $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "blocked"})}</p>`); return; }
-    if (X.isAdmin(u)) { plain();   // the owner: every place he manages from, with the count of requests waiting
+    if (X.isAdmin(u)) {   // the owner: every place he manages from, with the count of requests waiting
       const A = "/exam/teacher.html?admin#tab=", L = [
         [A + "req", "📥", "الطلبات الجديدة", "New requests", "req"], [A + "alerts", "🚨", "التنبيهات", "Alerts", "al"], [A + "qr", "📷", "باركود تسجيل الطلاب", "Student sign-up QR", ""],
         [A + "stu", "🎓", "الطلاب وصلاحياتهم", "Students and permissions", ""], [A + "staff", "👨‍🏫", "الأساتذة وصلاحياتهم", "Teachers and permissions", ""], [A + "crs", "🏫", "كل المقررات والشُّعب", "All courses and sections", ""], [A + "insp", "🔎", "فحص حساب مستخدم", "Inspect an account", ""],
         [A + "crd", "🗂️", "المقررون وصلاحياتهم", "Coordinators and permissions", ""], ["/exam/coordinator.html", "🏛️", "لوحات الأقسام", "Department dashboards", ""], [A + "users", "👥", "المستخدمون ومطابقة الصفات", "Users and role comparison", ""], [A + "sys", "📨", "رسائل نظام المعلومات وسجلها", "Information system messages", ""], [A + "sims", "🎮", "المحاكيات والاشتراك والأكواد", "Simulators, subscriptions, codes", ""],
         ["/exam/teacher.html", "👨‍🏫", "لوحة الأستاذ", "Teacher dashboard", ""], ["/team/#all", "🗂️", "كل المجاميع", "All groups", ""], ["/admin.html", "📊", "لوحة الموقع", "Site dashboard", ""], [A + "head", "🏛️", "رؤساء الأقسام وصلاحياتهم", "Heads and permissions", ""]];
-      $("me-body").innerHTML = card(`<h2 style="margin-top:0">🛡️ ${bi("المطور", "Developer")}</h2><p>${bi("لديك كل الصلاحيات: توثيق الطلاب والأساتذة، والبنوك، والامتحانات. اختر ما تريد إدارته:", "You have every permission. Choose what to manage:")}</p>
+      const part = (id, h) => `<div class="card" id="${id}">${h}</div>`; document.querySelectorAll("#own-desk,#own-view").forEach(e => e.remove());
+      $("me-body").innerHTML = part("own-desk", `<h2 style="margin-top:0">🛡️ ${bi("المطور", "Developer")}</h2><p>${bi("لديك كل الصلاحيات: توثيق الطلاب والأساتذة، والبنوك، والامتحانات. اختر ما تريد إدارته:", "You have every permission. Choose what to manage:")}</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${L.map(([h, ic, a, e, k]) => `<a class="btn${k ? "" : " ghost"}" href="${h}" style="justify-content:flex-start;text-align:start">${ic} ${bi(a, e)}${k ? ` <b id="me-${k}" style="margin-inline-start:auto;background:#fff;color:#b3261e;border-radius:999px;padding:0 9px">…</b>` : ""}</a>`).join("")}</div>`)
-        + (window.MHKVIEWAS ? card(`<h2 style="margin-top:0" id="view">👁️ ${bi("معاينة الصفحات كما يراها غيرك", "Preview pages as others see them")}</h2>${MHKVIEWAS.card()}`) : "");
+        + (window.MHKVIEWAS ? part("own-view", `<h2 style="margin-top:0" id="view">👁️ ${bi("معاينة الصفحات كما يراها غيرك", "Preview pages as others see them")}</h2>${MHKVIEWAS.card()}`) : "");
       Promise.all(["studentRequests", "teacherRequests"].map(c => db.collection(c).where("status", "==", "pending").get().then(q => q.size)))
-        .then(([a, b]) => { const n = a + b, el = $("me-req"); if (el) { el.textContent = n; if (!n) el.style.color = "#1f7a5a"; } }).catch(() => { const el = $("me-req"); if (el) el.remove(); });
+        .then(([a, b]) => { const n = a + b, el = $("me-req"); if (window.MHKHM) MHKHM("req", n); if (el) { el.textContent = n; if (!n) el.style.color = "#1f7a5a"; } }).catch(() => { const el = $("me-req"); if (el) el.remove(); });
+      if (window.MHKHome) MHKHome.on(u, {}, "own");
       return; }
     subLine().then(h => { $("me-sub").innerHTML = h; });
     if (window.MARKSTATE) { let b = $("mk-state"); if (!b) { b = document.createElement("div"); b.className = "card"; b.id = "mk-state"; $("me-body").before(b); } b.hidden = true; MARKSTATE.card(u, b); }
@@ -161,12 +163,12 @@
     }
     JOIN = {u, em, tch: !!(t && t.exists), state: (t && t.exists) || (a && a.exists) ? "has" : "free"};
     joinFlow();
-    if (t && t.exists) { plain(); return teacherView(t.data()); }
+    if (t && t.exists) return teacherView(t.data(), u);
     if (a && a.exists) return studentView(u, a.data());
-    plain(); return chooseView(u, em);
+    return chooseView(u, em);
   });
 
-  function teacherView(p) {
+  function teacherView(p, u) {
     // the profile card above (exam/profile.js) already shows the name, the badge, the details and the dashboard button; this one
     // stays only when that card could not be drawn (no connection)
     window.MHKSubj = p.examSubj || ""; const sj = $("pf-subj"); if (sj && p.examSubj) sj.innerHTML = `${bi("المادة:", "Subject:")} <b>${esc(p.examSubj)}</b>`;
@@ -174,6 +176,7 @@
       <p>${esc([p.inst, p.college, p.dept].filter(Boolean).join(" · "))}</p><p>${esc([p.gen, p.spec].filter(Boolean).join(" · "))}</p>
       ${p.examSubj ? `<p>${bi("المادة:", "Subject:")} <b>${esc(p.examSubj)}</b></p>` : ""}
       <a class="btn" href="/exam/teacher.html">${bi("لوحة الأستاذ", "Teacher dashboard")}</a>`) + `</div>`;
+    if (window.MHKHome) MHKHome.on(u, p, "tch");
   }
 
   function studentView(u, p) {
@@ -189,7 +192,7 @@
       + part("sc-sheet", `<span id="me-paper"></span><h2 style="margin-top:0">📊 ${bi("كشف درجاتي", "My mark sheet")}</h2><p class="lead" style="margin-top:0">${bi("كل امتحان وكويز موثّق هنا، ما أُجري في التطبيق وما أُجري على الورق: المقرر والنوع والتاريخ والدرجة. لا يراه إلا أنت وأستاذ المقرر والمطوّر.", "Every exam and quiz on record, held in the app or on paper: subject, type, date and mark. Seen by you, the course teacher and the developer only.")}</p>
         <div id="me-sheet" style="overflow-x:auto">…</div>`)
       + part("sc-msgs", `<h2 style="margin-top:0">📬 ${bi("رسائل الدرجات من أساتذتك", "Mark messages from your teachers")}</h2><button class="btn ghost" type="button" id="me-export" disabled>${bi("تصدير درجاتي", "Export my marks")}</button><div id="me-sum"></div><div id="me-msgs">${bi("جارٍ التحميل…", "Loading…")}</div>`);
-    if (window.MHKHome) MHKHome.on(u, p);
+    if (window.MHKHome) MHKHome.on(u, p, "stu");
     // every course the student is in: by its join code, its QR, or added by the teacher; follows the changes by itself
     // My part of the section dashboard: my lab board and its members, my classmates (names only, from the roster the
     // teacher keeps on the section), my attendance and my graded reports. Nothing about a classmate but the name.
@@ -287,6 +290,7 @@
   }
 
   async function chooseView(u, em) {
+    if (window.MHKHome) MHKHome.on(u, {}, "sub");
     const r = await db.collection("studentRequests").doc(em).get().catch(() => null), old = r && r.exists ? r.data() : null;
     if (old && old.status === "pending") {
       $("me-body").innerHTML = card(`<p class="msg ok" style="margin-top:0">⏳ ${bi("طلب توثيق حسابك طالباً قيد المراجعة. سيصبح لك ملف كامل حين يوافق المطور.", "Your student request is under review.")}</p>${reqForm(old)}`);

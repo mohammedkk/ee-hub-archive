@@ -356,7 +356,7 @@
   const deptPost = p => { try { return JSON.parse(localStorage.getItem("mhk-post:" + low(p.email)) || "{}").k || ""; } catch (e) { return ""; } };
   function drawCard(el, p, mine) {
     // my own card carries my name and photo: the account card above keeps only email, badges and sign-out
-    if (mine) { const o = document.querySelector("#sh #pf-str"); if (o) o.remove();   // the copy the student dashboard moved to its own section
+    if (mine) { const o = document.querySelector("#sh #pf-str"), o2 = document.querySelector("#sh #pf-sch"); if (o) o.remove(); if (o2) o2.remove();   // the parts moved to sections of their own
       const h = document.querySelector(".ahead"); if (h) h.classList.add("ahead-slim"); if ($("a-edit")) $("a-edit").hidden = true; document.body.classList.toggle("pf-tch", p.role === "tch"); }
     el.innerHTML = `<div class="card"><div class="pf-head">${avatar(p, 92)}<div style="flex:1;min-width:200px">
       <h2 style="margin:0">${lvName(p)} ${badge(p.crd ? "crd" : p.role, p.email)}</h2>

@@ -402,6 +402,13 @@ X.photoQuality = canvas => {
 };
 
 X.ADMINS = window.MHKV ? [] : ["mhmdhmazahkut@gmail.com"];
+// the pages of the person's posts, for the row under every page's title (exam/desk.js, exam/student-home.js): [address, Arabic, English].
+// Worked out from what the bell keeps on the device; it only draws links, and each page checks the person again.
+X.postOf = u => { const em = String((u && u.email) || "").toLowerCase(), g = k => { try { return JSON.parse(localStorage.getItem(k + em) || "null"); } catch (e) { return null; } }, V = window.MHKV, a = g("mhk-appr:") || {}, k = V ? ({stu: "stu", sub: "sub"}[V] || "tch") : X.isAdmin(u) ? "own" : a.t ? "tch" : a.a ? "stu" : (localStorage.getItem("mhk-role:" + em) || "").replace(/"/g, ""), p = (g("mhk-post:") || {}).k;
+  return {k, crd: k === "tch" && (V ? V === "crd" : !!+localStorage.getItem("mhk-crd:" + em)), head: k === "tch" && (V ? V === "head" : p === "head"), dep: k === "tch" && !V && p === "dep", exc: k === "tch" && !V && !!(g("mhk-exc:") || {}).at, rep: k === "stu" && !V && !!localStorage.getItem("mhk-isrep:" + em)}; };
+X.posts = u => { const r = X.postOf(u), o = r.k === "own", t = r.k === "tch"; return [["/account.html", "صفحتي", "My page"], o && ["/exam/teacher.html?admin", "لوحة المطور", "Developer dashboard"], (t || o) && ["/exam/teacher.html", "لوحة الأستاذ", "Teacher dashboard"],
+  (r.crd || r.dep || r.head || o) && ["/exam/coordinator.html", r.head ? "لوحة رئيس القسم" : r.dep ? "لوحة وكيل المقرر" : "لوحة مقرر القسم", r.head ? "Head's dashboard" : r.dep ? "Deputy's dashboard" : "Coordinator dashboard"], (r.exc || o) && ["/exam/committee.html", "اللجنة الامتحانية", "Exam committee"],
+  r.k === "stu" && ["/exam/my-section.html", "صفحة الشعبة", "Section page"], r.rep && ["/exam/dept.html#rep", "تمثيل الشعبة", "Representative"], (t || r.k === "stu") && ["/exam/dept.html", "خدمات القسم", "Department services"]].filter(Boolean); };
 X.isAdmin = u => !!u && X.ADMINS.includes((u.email || "").toLowerCase()) && (u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com"));
 X.BASE = location.origin;
 // public role card: exam project roleOf/{sha256(email)} = {r: "stu" | "tch" | "sub"} — lets every page know the role of

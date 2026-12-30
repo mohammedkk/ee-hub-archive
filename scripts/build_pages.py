@@ -188,6 +188,7 @@ def sync_sitenav():
         t = p.read_text(encoding="utf-8")
         t2 = re.sub(r'src="/exam/([\w-]+\.js)(?:\?v=\w+)?"', lambda m: 'src="/exam/' + m.group(1) + "?v=" + ver("exam/" + m.group(1)) + '"', t)
         t2 = re.sub(r'href="/exam/exam\.css(?:\?v=\w+)?"', 'href="/exam/exam.css?v=' + ver("exam/exam.css") + '"', t2)
+        t2 = re.sub(r'href="/exam/desk\.css(?:\?v=\w+)?"', 'href="/exam/desk.css?v=' + ver("exam/desk.css") + '"', t2)
         t2 = re.sub(r'href="/exam/crd\.css(?:\?v=\w+)?"', 'href="/exam/crd.css?v=' + ver("exam/crd.css") + '"', t2)
         t2 = re.sub(r"/assets/alerts\.js\?v=\w+", "/assets/alerts.js?v=" + ver("assets/alerts.js"), t2)
         t2 = re.sub(r"/assets/bell\.js\?v=\w+", "/assets/bell.js?v=" + ver("assets/bell.js"), t2)
