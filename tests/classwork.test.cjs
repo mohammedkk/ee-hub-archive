@@ -11,3 +11,4 @@ test("only a safe link and a real picture reach the teacher's screen", () => {
   assert.equal(W.link("javascript:alert(1)"), null); assert.equal(W.link("http://a.b"), null); assert.equal(W.link(""), ""); assert.equal(W.link(" https://drive.google.com/a "), "https://drive.google.com/a");
   assert.equal(W.pic('data:image/jpeg;base64,AA" onerror="x'), ""); assert.equal(W.pic("data:image/svg+xml;base64,AA"), ""); assert.equal(W.pic("data:image/jpeg;base64,AAA="), "data:image/jpeg;base64,AAA=");
 });
+test("a due date falls on its own day in Iraq", () => { assert.deepEqual(W.dueRow("و", Date.parse("2027-01-04T21:30:00Z")), {date: "2027-01-05", s: "00:30", c: "و"}); });

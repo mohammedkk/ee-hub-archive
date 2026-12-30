@@ -73,3 +73,16 @@ test('Raising a hand: the student himself while live; the host only lowers it',a
   await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false}));
   await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'other'}));
 });
+test('An outside or unconfirmed account: no section session, no meeting link, no acting for a host',async()=>{
+  const un=u=>env.authenticatedContext(u+'x',{email:mail(u),email_verified:false,firebase:{sign_in_provider:'password'}}).firestore();
+  await no(getDoc(doc(db('guest'),'live/L0'))); await no(getDocs(query(collection(db('guest'),'live'),where('state','==','live'))));
+  await yes(setDoc(doc(db('own'),'live/A'),base('own',{kind:'all',cls:[],clsNames:[],code:'777777'})));
+  await yes(getDocs(query(collection(db('guest'),'live'),where('state','==','live'),where('kind','==','all'))));
+  await no(setDoc(doc(db('guest'),'live/L0/joined/guest'),{name:'g',email:mail('guest'),at:now()})); await yes(setDoc(doc(db('guest'),'live/A/joined/guest'),{name:'g',email:mail('guest'),at:now()}));
+  await no(getDoc(doc(un('tch'),'live/L0'))); await no(updateDoc(doc(un('tch'),'live/L0'),{state:'ended'})); await no(deleteDoc(doc(un('tch'),'live/L0'))); await no(setDoc(doc(un('tch'),'live/L0/s/now'),{p:'/',y:0,t:now()}));
+  await no(setDoc(doc(un('ali'),'liveReq/z'),rq('ali'))); await yes(setDoc(doc(db('ali'),'liveReq/z'),rq('ali'))); await no(updateDoc(doc(un('tch'),'liveReq/z'),{status:'approved'}));
+});
+test('A teacher opens a session for his own sections only',async()=>{
+  await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();for(let i=2;i<8;i++)await setDoc(doc(d,'classes/c'+i),{name:'B',ownerEmail:mail(i===3?'tch2':'tch')});});
+  await yes(setDoc(doc(db('tch'),'live/a'),base('tch',{cls:['c1','c2','c4','c5','c6','c7']}))); await no(setDoc(doc(db('tch'),'live/b'),base('tch',{cls:['c1','c3']}))); await no(setDoc(doc(db('tch'),'live/c'),base('tch',{cls:['c3']})));
+});
