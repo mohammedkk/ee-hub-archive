@@ -85,6 +85,14 @@ C.invHall = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1
 C.invOf = (r, em, name) => (r.inv || []).filter(v => (v.e && v.e === em) || (!v.e && C.isTch({t: v.n}, em, name)));
 // lectures of following hours joined: [{d, s, n hours, c, t, te, h, k, tm: [from, to]}]
 C.blocks = (cells, slots) => { const out = [], ST = C.slotTimes(slots); [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = ST[c.s] || null; if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
+// the 15-lecture rows (assets/schedule.js) with the changes made on one date: a changed row keeps its own time in o, and st says what happened
+C.changes = (rows, L, c, hallOf, today) => { const n = s => String(s || "").trim().replace(/\s+/g, " "), room = h => { const q = h && hallOf(h); return h ? {hid: q ? q.id : "", room: q ? q.name : h} : {}; }, bare = r => { const {o, st, nt, ...x} = r; return o ? {...x, ...o} : x; }, old = new Date(Date.parse(today + "T12:00:00Z") - 120 * 864e5).toISOString().slice(0, 10);
+  return rows.map(r => { if (!r.src) return r; const b = bare(r), x = (L || []).find(y => y.d === b.d && y.f === b.s && n(y.c) === n(c)); if (!x) return r.o && b.d < old ? r : b;   // an old change is no longer on record: the row stays as it was given
+    const o = {d: b.d, s: b.s, e: b.e, hid: b.hid, room: b.room}, t = x.to || {}; return {...b, o, st: x.k, ...(x.k === "move" ? {d: t.d, s: t.f, e: t.e, ...room(t.h)} : x.k === "hall" ? room(t.h) : x.k === "sub" ? {nt: x.nt || ""} : {})}; }); };
+// the same for a class read by a student or its teacher before the timetable itself was opened again: {c1, c2} as shown now, nothing saved
+const TTXC = {}; C.follow = async (db, sched) => { const out = {...(sched || {})}, today = new Date(Date.now() + 108e5).toISOString().slice(0, 10);
+  for (const k of ["c1", "c2"]) { const R = (out[k] || {}).rows || [], src = (R.find(r => r.src && ((r.o || r).d >= today || r.d >= today)) || {}).src; if (!src) continue; const [did, rid, c] = src.split("|"), L = await (TTXC[did + rid] = TTXC[did + rid] || db.collection("depts").doc(did).collection("ttx").doc(rid).get().then(d => (d.data() || {}).L || [], () => null)); if (L) out[k] = {...out[k], rows: C.changes(R, L, c, () => null, today)}; }
+  return out; };
 // clashes in the weekly timetables: the same teacher, hall or section at the same time of the same study
 C.clashes = (cells, all) => { const out = [];
   cells.forEach((c, i) => { all.concat(cells.map((x, j) => ({...x, _j: j}))).forEach(o => { if (o._j === i || (o._j !== undefined && o._j < i)) return;

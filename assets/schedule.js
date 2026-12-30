@@ -30,13 +30,10 @@
   const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   const fill = rows => Array.from({length: N}, (_, i) => ({t: "", d: "", s: "", e: "", hid: "", room: "", ...(rows || [])[i]}));
   const has = r => !!(r.t || r.d || r.room);
-  /* The coordinator's changes on one date (exam/daychg.js, depts/{did}/ttx) put into the rows that came from the weekly timetable. A changed row keeps
+  /* The coordinator's changes on one date (exam/daychg.js, depts/{did}/ttx) put into the rows that came from the weekly timetable (CRD.changes, exam/crd-core.js). A changed row keeps
      its own time in o {d, s, e, hid, room}, so taking the change back returns it; st says what happened: off | move | hall | sub (nt: who gives it). */
   const bare = r => { const {o, st, nt, ...x} = r; return o ? {...x, ...o} : x; };
   const CH = {off: ["🚫 أُلغيت هذه المحاضرة", "🚫 This lecture is cancelled"], move: ["⏭️ أُجّلت إلى هذا الموعد", "⏭️ Postponed to this time"], hall: ["🏛️ تغيّرت القاعة", "🏛️ The hall changed"], sub: ["👤 يلقيها أستاذ بديل", "👤 Given by a substitute"]};
-  function changes(rows, L, c, hallOf, today) { const n = s => String(s || "").trim().replace(/\s+/g, " "), room = h => { const q = h && hallOf(h); return h ? {hid: q ? q.id : "", room: q ? q.name : h} : {}; };
-    return rows.map(r => { if (!r.src) return r; const b = bare(r), x = (L || []).find(y => y.d === b.d && y.f === b.s && n(y.c) === n(c)); if (!x) return r.o && b.d < addDays(today, -120) ? r : b;   // an old change is no longer on record: the row stays as it was given
-      const o = {d: b.d, s: b.s, e: b.e, hid: b.hid, room: b.room}, t = x.to || {}; return {...b, o, st: x.k, ...(x.k === "move" ? {d: t.d, s: t.f, e: t.e, ...room(t.h)} : x.k === "hall" ? room(t.h) : x.k === "sub" ? {nt: x.nt || ""} : {})}; }); }
   const chg = r => r.st && CH[r.st] ? `<br><small class="sd-miss"><b>${bi(...CH[r.st])}</b>${r.st === "sub" && r.nt ? ": " + esc(r.nt) : r.o && r.o.d && r.st === "move" ? ` ${bi("بدل", "instead of")} ${esc(dayT(r.o.d))}` : r.st === "hall" && r.o && r.o.room ? ` ${bi("بدل", "instead of")} ${esc(r.o.room)}` : ""}</small>` : "";
   const dist = (a, b) => { const R = Math.PI / 180, x = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(x)); };
   const located = h => h && typeof h.lat === "number" && typeof h.lng === "number";
@@ -100,7 +97,7 @@
   }
 
   // o: {db, FV, gid, uid, name, title, teacher, dev, edit}; returns {off, dirty}
-  window.MHKSched = {page, ics, changes, mount(el, o) {
+  window.MHKSched = {page, ics, mount(el, o) {
     const G = o.db.collection("groups").doc(o.gid).collection("sched"), HL = o.db.collection("halls"), PB = o.db.collection("schedPub").doc(o.gid), un = [];
     let sem = "", data = {}, got = {}, halls = [], editing = false, draft = null, dirty = false, bad = null, dead = false, pub = null, need = false;
     const $ = s => el.querySelector(s), nrm = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase(), hall = r => halls.find(h => h.id === r.hid) || (!r.hid && r.room ? halls.find(h => nrm(h.name) === nrm(r.room)) : undefined), hname = r => (hall(r) || {}).name || r.room || "";
@@ -208,7 +205,7 @@
       const B = CRD.blocks(T.cells, slotsOf(dd, T.shift)).filter(b => b.c === c && b.tm), n = B.find(b => b.d === +d && b.tm[0] === s) || (B.length === 1 ? B[0] : B.find(b => b.d === +d)); if (!n) return; const sig = srcOf({...n, did, rid});
       const hOf = x => halls.find(q => nrm(q.name) === nrm(x)), h = hOf(n.h); let m = 0;
       const week = sig === src ? rows : rows.map(r => { if (r.src !== src) return r; if (at(r, "e") < Date.now() || r.s !== s || new Date(r.d + "T12:00:00Z").getUTCDay() !== wd(d)) return {...r, src: sig}; m++; return {...r, d: addDays(r.d, n.d - d), s: n.tm[0], e: n.tm[1], ...(n.h ? {hid: h ? h.id : "", room: h ? h.name : n.h} : {}), src: sig}; });
-      const out = TX ? changes(week, TX, c, hOf, today()) : week.map((r, i) => (rows0[i].o && sig === src ? rows0[i] : r)); if (JSON.stringify(out) === JSON.stringify(rows0)) return; m = m || out.some((r, i) => (r.st || "") !== (rows0[i].st || "") || r.d !== rows0[i].d);
+      const out = TX ? CRD.changes(week, TX, c, hOf, today()) : week.map((r, i) => (rows0[i].o && sig === src ? rows0[i] : r)); if (JSON.stringify(out) === JSON.stringify(rows0)) return; m = m || out.some((r, i) => (r.st || "") !== (rows0[i].st || "") || r.d !== rows0[i].d);
       data[k] = {...D0, rows: out}; if (!editing) { draw(); if (m) $(".sd-m").innerHTML = msg(bi("تحدّث الجدول تلقائياً حسب آخر جدول نشره مقرر القسم.", "Updated from the coordinator's latest timetable."), true); if (o.edit) await keep(k, out).catch(() => {}); }
     }
     // which of the teacher's lectures this group is for: by the words of the group's name; one lecture alone needs no choice

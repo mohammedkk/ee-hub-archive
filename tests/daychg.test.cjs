@@ -1,7 +1,7 @@
 // Changes to the weekly timetable on one date (exam/daychg.js), and what they do to the evening pay form. Names are invented.
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs"), path = require("path"), vm = require("vm");
 const w = {EXAM: {bi: a => a, esc: x => x}}, box = {window: w, document: {documentElement: {dataset: {}}, getElementById: () => null}, Date, String, Number, Object, Set, Map, Math, JSON, Array, console, setTimeout};
-vm.createContext(box); for (const f of ["exam/crd-core.js", "assets/calendar.js", "exam/daychg.js", "exam/evepay.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), box);
+vm.createContext(box); for (const f of ["exam/crd-core.js", "assets/calendar.js", "exam/daychg.js", "exam/ttreq.js", "exam/evepay.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), box);
 const P = w.DAYCHG, plain = x => JSON.parse(JSON.stringify(x));
 const T = (sh, cells, sec = "أ") => ({id: `الثانية_${sec}_${sh}`, stage: "الثانية", section: sec, shift: sh, pub: true, cells});
 // Thursday 14 Jan 2027 is day 5; Sunday 17 Jan is day 1
@@ -24,7 +24,7 @@ test("the pay form: a cancelled lecture is unticked, a postponed one is claimed 
 test("a whole day off also cancels a changed lecture and a postponed one due that day", () => { const D = P.day("2027-01-17", [am], {[am.id]: {L: [P.entry("move", v, {d: "2027-01-17", f: "10:30", e: "12:30", h: "2"})]}}, dept), R = P.allOff(D, "عطلة طارئة"); let L = []; R.forEach(r => { L = P.put(L, r.x, "2027-01-10"); });
   assert.equal(L.length, 2); assert.equal(day("2027-01-17", {[am.id]: {L}}).filter(x => P.live(x)).length, 0); assert.equal(day("2027-01-14", {[am.id]: {L}})[0].st, "off"); });
 test("the 15-lecture timetable follows a change and returns when it is taken back", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "assets/schedule.js"), "utf8"), a = src.indexOf("  const bare ="), b = src.indexOf("  const CH = {"), c = src.indexOf("  function changes("), d = src.indexOf("  const chg = r"), ch = new Function("addDays", src.slice(a, b) + src.slice(c, d) + "return changes;")((s, n) => P.add(s, n));
+  const ch = (...a) => plain(w.CRD.changes(...a));
   const R = [{t: "1", d: "2027-01-14", s: "08:30", e: "10:30", hid: "h1", room: "1", src: "x"}, {t: "2", d: "2027-01-21", s: "08:30", e: "10:30", hid: "h1", room: "1", src: "x"}, {t: "mine", d: "2027-01-14", s: "08:30", e: "10:30", hid: "", room: "9"}], go = (r, L) => ch(r, plain(L), "الدوائر", h => (h === "2" ? {id: "h2", name: "2"} : null), "2027-01-10");
   const m = go(R, [P.entry("move", v, {d: "2027-01-17", f: "10:30", e: "12:30", h: "2"})]); assert.deepEqual([m[0].d, m[0].s, m[0].hid, m[0].st, m[0].t], ["2027-01-17", "10:30", "h2", "move", "1"]); assert.deepEqual(m.slice(1), R.slice(1));
   assert.deepEqual(go(m, [P.entry("move", v, {d: "2027-01-17", f: "10:30", e: "12:30", h: "2"})]), m); const f = go(m, [P.entry("off", v)]); assert.deepEqual([f[0].d, f[0].st, f[0].room], ["2027-01-14", "off", "1"]); assert.deepEqual(go(f, []), R);
@@ -32,3 +32,8 @@ test("the 15-lecture timetable follows a change and returns when it is taken bac
 test("gaps of the published timetable: free halls only, and suggestions with a reason", () => {
   const b = T("صباحي", [{d: 5, s: 0, c: "الدوائر", t: "", te: "", h: ""}, {d: 2, s: 0, c: "الرياضيات", t: "x y", te: "", h: "2"}], "ب"), G = P.gaps([am, b], dept); assert.equal(G.length, 1); const g = G[0]; assert.deepEqual(plain(g.free).map(h => h.n), ["2"]); assert.equal(g.hall.n, "2"); assert.equal(g.tch, null);   // the same teacher has the other section at this hour
   assert.deepEqual(b.cells.map(c => g.on(c)), [true, false]); const c = T("صباحي", [{d: 3, s: 1, c: "الدوائر", t: "", te: "", h: ""}], "ج"), k = P.gaps([am, c], dept)[0]; assert.equal(k.tch.te, "s@x.iq"); assert.equal(k.hall.n, "1"); });
+test("a teacher's request is checked again when it is answered", () => {
+  const Q = w.TTREQ, to = {d: "2099-01-18", f: "12:30", e: "14:30", h: "2"}, far = "2099-01-15", v2 = P.day(far, [am], {}, dept)[0], r = {rid: am.id, x: P.entry("move", v2, {...to, w: "y"})}; assert.ok(v2 && Q.check(r, cx).ok); assert.equal(P.wd(far), 5);
+  const busy = Q.check({...r, x: {...r.x, to: {d: "2099-01-18", f: "08:30", e: "10:30", h: "1"}}}, {...cx, tts: [am, T("صباحي", [{d: P.wd("2099-01-18"), s: 0, c: "z", t: "a b", te: "", h: "1"}], "ب")]}); assert.ok(!busy.ok && busy.why.length); assert.ok(busy.S.length);
+  assert.ok(Q.check(r, {...cx, chg: chg(P.entry("off", v2))}).gone); assert.ok(Q.check({...r, x: {...r.x, to: undefined}}, cx).ok); });
+test("hall use and teaching hours", () => { const H = plain(w.TTREQ.halls([am], dept)), L = plain(w.TTREQ.load([am], dept, [{em: "s@x.iq", name: "سالم كاظم", title: "د."}])); assert.deepEqual([H[0].n, H[0].lec, H[0].h, H[1].lec], ["1", 2, 4, 0]); assert.ok(H[0].pct > 0 && H[0].free.length === 3); assert.deepEqual([L.length, L[0].all, L[0].th, L[0].days], [2, 2, 2, 1]); });

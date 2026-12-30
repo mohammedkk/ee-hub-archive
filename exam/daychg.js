@@ -63,6 +63,7 @@ const CSS = `.dc-b{display:inline-block;padding:2px 10px;border-radius:999px;bor
 let styled = 0; const style = () => { if (styled++) return; const s = document.createElement("style"); s.textContent = CSS; document.head.append(s); };
 const time = v => `<bdi dir="ltr">${esc(v.f)} – ${esc(v.e)}</bdi>`;
 
+P.css = style; P.hallKey = hallKey;
 P.tag = v => { style(); return `<br>${badge(v)}${detail(v)}`; };
 
 /* ---------- each person's next days, by date (exam/dept.js) ---------- */
@@ -72,7 +73,8 @@ P.week = (el, o) => { style(); const t0 = P.today(), all = s => P.day(s, o.tts, 
   for (let i = 7; i < 60; i++) all(P.add(t0, i)).filter(v => v.st).forEach(v => { R.push(v); n++; });
   if (!R.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<h2>📅 ${bi("محاضراتي حسب التاريخ", "My lectures by date")}</h2><p class="muted">${bi("الأيام السبعة القادمة، وأي تغيير بعدها. التأجيل والإلغاء وتبديل القاعة تظهر هنا فور تسجيلها.", "The next seven days, and any later change.")}</p>
-    <div class="tw"><table class="tbl dc-w"><thead><tr><th>#</th><th>${bi("التاريخ", "Date")}</th><th>${bi("الوقت", "Time")}</th><th>${bi("المقرر الدراسي", "Course")}</th><th>${bi("القاعة", "Hall")}</th><th>${o.tch ? bi("الشعبة", "Section") : bi("الأستاذ", "Teacher")}</th><th>${bi("الحالة", "Status")}</th></tr></thead><tbody>${R.map((v, i) => `<tr${P.live(v) && !v.hol ? "" : ' class="dc-x"'}><td>${i + 1}</td><td>${P.dname(v.d)} <bdi dir="ltr">${P.dd(v.d)}</bdi>${v.d === t0 ? ` <b>${bi("اليوم", "Today")}</b>` : ""}</td><td>${time(v)}</td><td><b>${esc(v.c)}</b></td><td class="dc-h">${esc(v.h) || "—"}</td><td>${esc(o.tch ? C.rname(v, en()) : v.t) || "—"}</td><td class="dc-s">${v.hol && !v.st ? `<span class="dc-b dc-off">🏖️ ${bi(esc(v.hol.ar), esc(v.hol.en))}</span>` : badge(v)}${detail(v)}</td></tr>`).join("")}</tbody></table></div>`; };
+    <div class="tw"><table class="tbl dc-w"><thead><tr><th>#</th><th>${bi("التاريخ", "Date")}</th><th>${bi("الوقت", "Time")}</th><th>${bi("المقرر الدراسي", "Course")}</th><th>${bi("القاعة", "Hall")}</th><th>${o.tch ? bi("الشعبة", "Section") : bi("الأستاذ", "Teacher")}</th><th>${bi("الحالة", "Status")}</th>${o.ask ? `<th>${bi("إجراء", "Action")}</th>` : ""}</tr></thead><tbody>${R.map((v, i) => `<tr${P.live(v) && !v.hol ? "" : ' class="dc-x"'}><td>${i + 1}</td><td>${P.dname(v.d)} <bdi dir="ltr">${P.dd(v.d)}</bdi>${v.d === t0 ? ` <b>${bi("اليوم", "Today")}</b>` : ""}</td><td>${time(v)}</td><td><b>${esc(v.c)}</b></td><td class="dc-h">${esc(v.h) || "—"}</td><td>${esc(o.tch ? C.rname(v, en()) : v.t) || "—"}</td><td class="dc-s">${v.hol && !v.st ? `<span class="dc-b dc-off">🏖️ ${bi(esc(v.hol.ar), esc(v.hol.en))}</span>` : badge(v)}${detail(v)}</td>${o.ask ? `<td class="dc-a">${!v.st && !v.hol ? (o.ask.has(v) ? `<span class="dc-b dc-in">⏳ ${bi("طلبك قيد المراجعة", "Request waiting")}</span>` : `<button class="btn ghost sm" type="button" data-ask="${i}">✋ ${bi("طلب تغيير", "Ask to change")}</button>`) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>${o.ask ? `<div data-askf></div>${o.ask.html}` : ""}`;
+  if (o.ask) el.querySelectorAll("[data-ask]").forEach(b => b.onclick = () => o.ask.open(el.querySelector("[data-askf]"), R[+b.dataset.ask])); };
 
 /* ---------- what is missing in the published weekly timetables: a lecture with no hall or no teacher, each answered in its own line ---------- */
 // every published lecture of the week as one block, with the cells it is made of
