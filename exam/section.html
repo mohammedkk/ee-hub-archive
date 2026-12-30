@@ -22,6 +22,7 @@
 .sec select,.sec input[type=number]{padding:4px 6px;min-height:32px}
 .sec .grp{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.sec .grp .card{margin:0}
 .sec .sec-w{border-inline-start:4px solid #d9692e;padding:8px 12px;border-radius:9px;background:rgba(217,105,46,.08)}
+.sec .sg-st{margin:10px 0 0;padding:10px 14px;border-radius:10px;font-weight:700;border-inline-start:4px solid}.sec .sg-st.sg-ok{border-color:#1f7a5a;background:rgba(31,122,90,.16)}.sec .sg-st.sg-warn{border-color:#c58a00;background:rgba(197,138,0,.16)}.sec .sg-st.sg-bad{border-color:#d32f2f;background:rgba(211,47,47,.18)}
 .sec .mk-i{width:72px!important;padding:6px 4px;min-height:40px;text-align:center}.sec .mk-t th{white-space:nowrap;text-align:center}.sec .mk-t th:nth-child(2),.sec .mk-t td:nth-child(2){text-align:start;position:sticky;inset-inline-start:0;background:var(--pet2);z-index:1}.sec .mk-t td{text-align:center}.sec .mk-kind{display:inline-block;border-radius:999px;padding:0 9px;background:#0b4f6c;color:#fff}.sec input[type=date]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px}.sec .mk-ed{border:0;background:none;cursor:pointer;min-width:32px;min-height:32px}
 .tg-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tg-step{border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.tg-in{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}.tg-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tg-tabs button{flex:1 1 100px;font:inherit;font-weight:700;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:inherit;cursor:pointer}.tg-tabs button[aria-selected=true]{background:var(--cu);border-color:var(--cu);color:var(--on-cu,#fff)}.tg [hidden]{display:none!important}
 .sec .muted{opacity:.75;font-size:13.5px}
@@ -60,7 +61,7 @@
 <script src="/assets/scan.js"></script>
 <script src="/assets/schedule.js"></script>
 <script src="/hub/ai.js"></script>
-<script src="/exam/section.js?v=68b9b17e"></script>
+<script src="/exam/section.js?v=d9e1d38f"></script>
 <script src="/assets/prelab-q.js?v=23987be3"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById("lng");const set=()=>{b.textContent=r.lang==="ar"?"English":"العربية"};set();b.onclick=()=>{r.lang=r.dataset.lang=r.lang==="ar"?"en":"ar";r.dir=r.lang==="ar"?"rtl":"ltr";try{localStorage.setItem("mhk-lang",r.lang)}catch(e){}set();window.dispatchEvent(new Event("classroom-language"))}})()</script>
 </body>
