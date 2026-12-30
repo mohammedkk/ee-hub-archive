@@ -129,7 +129,7 @@
       const o = {p: here(), y: Math.round(Math.min(1, scrollY / max) * 100) / 100};
       try { const c = window.XLAB && XLAB.cur; if (c && c.E) o.x = {e: c.E.id, s: JSON.stringify(c.S)}; } catch (e) {}
       try { if (!o.x && window.LIVESYNC) o.g = JSON.stringify(LIVESYNC.get()); } catch (e) {}   // the other labs (assets/flab.js, dlab.js)
-      try { if (!o.x && !o.g) { const f = formGet(); if (f) o.f = f; } } catch (e) {}
+      try { if (!o.x && !o.g) { const f = formGet(); if (f) o.f = f; if (window.LIVEMODE) o.m = JSON.stringify(LIVEMODE.get()); } } catch (e) {}   // LIVEMODE: a simple simulator's mode buttons
       return o; };
     const loop = setInterval(() => {
       const o = state(), k = JSON.stringify(o);
@@ -188,6 +188,7 @@
         if (Math.abs(scrollY / max - st.y) > 0.02) scrollTo({top: st.y * max, behavior: "smooth"}); }
       if (st.g) { if (!window.LIVESYNC) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
         try { const now = JSON.stringify(LIVESYNC.get()); if (now !== st.g) LIVESYNC.set(JSON.parse(st.g)); } catch (e) {} }
+      if (st.m && window.LIVEMODE) try { if (JSON.stringify(LIVEMODE.get()) !== st.m) LIVEMODE.set(JSON.parse(st.m)); } catch (e) {}
       if (st.f) try { formSet(st.f); } catch (e) {}
       if (st.x) { const c = window.XLAB && XLAB.cur;
         if (!c) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }

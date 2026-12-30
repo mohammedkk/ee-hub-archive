@@ -90,6 +90,8 @@ data:{ar:'البيانات',en:'Data',u:[['bit','بت','bit',1],['B','بايت',
 kva:{ar:'kVA ↔ أمبير',en:'kVA ↔ amps',kva:true,note:['أحادي: I = S/V. ثلاثي: I = S/(√3·V_L).','Single phase: I = S/V. Three phase: I = S/(√3·V_L).']}
 };
 let cat='pow';
+window.LIVEMODE={get:()=>({cat}),set:s=>{const b=document.querySelector('#ucats [data-c="'+s.cat+'"]');if(b)b.click()}}; // live sessions (assets/live.js)
+
 const lbl=u=>lang()==='ar'?`${u[1]} (${u[0]})`:`${u[2]} (${u[0]})`;
 function cats(){$('ucats').innerHTML=Object.entries(C).map(([k,c])=>`<button type="button" class="tbtn${k===cat?'':' ghost'}" data-c="${k}" style="min-height:34px">${bi(c.ar,c.en)}</button>`).join('')}
 function setup(){const c=C[cat];$('uf').parentElement.hidden=!!(c.awg||c.db||c.freq||c.temp||c.kva);$('extra').innerHTML='';
@@ -142,6 +144,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=253cc484"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=b1dfb3b2"></script>
+<script src="/assets/account.js?v=592b52f2"></script>
 </body>
 </html>

@@ -46,6 +46,8 @@ function calc(){const r=roles(),v=cur();let d=0;r.forEach((x,i)=>{if(x[2]==='d')
  const g=document.getElementById('bands');const xs=five?[115,145,175,205,280]:[120,155,190,280];
  g.innerHTML=xs.map((x,i)=>`<rect x="${x-9}" y="${i===xs.length-1?20:20}" width="18" height="70" fill="${C[v[i]][2]}" stroke="#0003"/>`).join('')}
 const tg=f=>{five=f;document.getElementById('b4').className='tbtn'+(f?' ghost':'');document.getElementById('b5').className='tbtn'+(f?'':' ghost');build()};
+window.LIVEMODE={get:()=>({five,st:st.slice(),st5:st5.slice()}),set:s=>{if(s.st)st=s.st.slice();if(s.st5)st5=s.st5.slice();tg(!!s.five)}}; // live sessions (assets/live.js)
+
 document.getElementById('b4').onclick=()=>tg(false);document.getElementById('b5').onclick=()=>tg(true);
 new MutationObserver(()=>document.querySelectorAll('#sel option').forEach(o=>o.textContent=lang()==='ar'?o.dataset.ar:o.dataset.en)).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});
 function rev(){const t=document.getElementById('rv').value.trim().replace(/Ω|ohm/ig,'');const m=t.match(/^([0-9]*\.?[0-9]+)\s*([kKmMgGrR]?)$/);const o=document.getElementById('rvo');
