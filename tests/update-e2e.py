@@ -24,7 +24,7 @@ async def fresh(br, path="/privacy/", w=390, h=844, ls=None, standalone=False):
     V.update(n=10, sw=10, log=[{"n": 10, "t": int(time.time() * 1000) - 86400000}]); c = await br.new_context(viewport={"width": w, "height": h}, locale="ar")
     await c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), lambda r: r.abort())
     if ls: await c.add_init_script("for(const [k,v] of Object.entries(%s))if(localStorage.getItem(k)===null)localStorage.setItem(k,v)" % json.dumps(ls))
-    p = await c.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); await p.goto(U + path); await p.evaluate("navigator.serviceWorker.ready.then(()=>1)"); await p.wait_for_timeout(1500); await p.reload(); await p.wait_for_timeout(2500); await p.evaluate("window.__mk=1"); return c, p
+    p = await c.new_page(); p.errs = []; await p.add_init_script("setInterval(()=>document.querySelectorAll('.mhk-ov').forEach(e=>e.remove()),50)"); p.on("pageerror", lambda e: p.errs.append(str(e))); await p.goto(U + path); await p.evaluate("navigator.serviceWorker.ready.then(()=>1)"); await p.wait_for_timeout(1500); await p.reload(); await p.wait_for_timeout(2500); await p.evaluate("window.__mk=1"); return c, p
 # the clock of the page moves on, so the page is no longer «just opened»
 LATER = "ms=>{const D=Date.now,n=performance.now;window.__sh=(window.__sh||0)+ms;if(!window.__d){window.__d=D;Date.now=()=>window.__d.call(Date)+window.__sh}}"
 CHECK = "document.dispatchEvent(new Event('visibilitychange'))"
