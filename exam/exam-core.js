@@ -389,6 +389,9 @@ X.roleCard = async (db, em, r) => { em = String(em || "").trim().toLowerCase(); 
   try { await db.collection("roleOf").doc(await X.sha(em)).set({r, at: firebase.firestore.FieldValue.serverTimestamp()}); } catch (e) { console.warn("roleCard", e.code || e); }
   siteRoleCopy(em, r); };
 // the academic year a date falls in; it starts on 1 September (Dec 2026 and Mar 2027 are both "2026-2027")
+// a real name: at least `min` parts with letters in them (an initial such as «B.» counts) and six letters in all; marks such as «٭٭» or «...» are not a name
+X.nameParts = n => String(n || "").trim().split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
+X.realName = (n, min = 3) => X.nameParts(n) >= min && (String(n || "").match(/\p{L}/gu) || []).length >= 6;
 X.acadYear = (d = new Date()) => { d = d && d.toDate ? d.toDate() : new Date(d); const y = d.getFullYear(), s = d.getMonth() >= 8 ? y : y - 1; return `${s}-${s + 1}`; };
 window.EXAM = X;
 

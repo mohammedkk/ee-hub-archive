@@ -350,13 +350,13 @@
   // a verified student whose details match is in at once; an account not verified yet waits for the teacher.
   function classJoin(u, nameOf, inp, btn, m, ver, ownOf) {   // ver: verified already, the name and details come from the profile; ownOf: details chosen on the card
     const say = (h, ok) => { m.hidden = false; m.className = "msg " + (ok ? "ok" : "err"); m.innerHTML = h; };
-    const editBtn = ` <button class="btn ghost" type="button" data-pfe style="min-height:34px;padding:4px 14px;margin-top:8px">✏️ ${bi("مراجعة معلومات ملفي", "Check my details")}</button>`;
+    const editBtn = ` <button class="btn ghost" type="button" data-pfe style="min-height:34px;padding:4px 14px;margin-top:8px">✏️ ${bi("مراجعة المعلومات الشخصية", "Review my personal details")}</button>`;
     const wait = () => { m.hidden = false; m.className = "msg"; m.innerHTML = `<b>⏳ ${bi("انتظر لحظات، نتأكد من مطابقة معلومات ملفك مع الشعبة…", "One moment: checking your details against the section…")}</b>`; return new Promise(o => setTimeout(o, 2500)); };
     const no = h => { say(h); const b = m.querySelector("[data-pfe]"); if (b) b.onclick = () => { const x = $("pf-edit"); if (x) { x.click(); setTimeout(() => $("pf-dlg") && $("pf-dlg").scrollIntoView({block: "start", behavior: "smooth"}), 200); } else { location.hash = "edit"; location.reload(); } }; };
     const go = async () => {
       const code = inp.value.trim().toUpperCase(), name = String(nameOf() || "").trim().replace(/\s+/g, " ").slice(0, 80);
       if (code.length < 4) return say(bi("اكتب رمز الانضمام أو امسح باركود الشعبة.", "Type the join code or scan the section's QR."));
-      if (!ver && name.split(" ").length < 3) return say(bi("اكتب اسمك الثلاثي على الأقل.", "Your full name (three names) is needed."));
+      if (!ver && !X.realName(name)) return say(bi("اكتب اسمك الثلاثي على الأقل.", "Your full name (three names) is needed."));
       btn.disabled = true; const shown = wait();
       try { for (let i = 0; i < 40 && !window.MHKJoin; i++) await new Promise(r => setTimeout(r, 250));   // the bell script (the code's card, the matching) may still be loading
         const hit = await window.MHKCodes.find(db, code);
@@ -414,8 +414,8 @@
       f.querySelectorAll("[data-k]").forEach(i => o[i.dataset.k] = i.value.trim().slice(0, 120));
       o.to = "";   // the developer; the coordinator of the department sees it as well (firestore.exam.rules)
       const m = $("sr-m"); m.hidden = false;
-      const vr = await X.verifiedRole(db, em); if (vr) { $("me-body").innerHTML = card(X.verifiedMsg(vr) + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
-      if (window.MHKVerify && await MHKVerify.self("stu", db, em, o)) { $("me-body").innerHTML = card(X.verifiedMsg("stu") + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
+      const vr = await X.verifiedRole(db, em); if (vr) { $("me-body").innerHTML = card(X.verifiedMsg(vr) + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض صفحتي", "Show my page")}</a>`); return; }
+      if (window.MHKVerify && await MHKVerify.self("stu", db, em, o)) { $("me-body").innerHTML = card(X.verifiedMsg("stu") + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض صفحتي", "Show my page")}</a>`); return; }
       try { await db.collection("studentRequests").doc(em).set(o); window.MHKA && MHKA.send("req", [o.name, o.univ, o.college, o.dept, o.stage, "→ المطور"].filter(Boolean).join(" · "), {name: o.name, force: 1}); m.className = "msg ok"; m.innerHTML = bi("✅ أُرسل طلبك. يبقى معلّقاً حتى الموافقة.", "✅ Sent. It stays pending until approved."); }
       catch (x) { m.className = "msg err"; m.innerHTML = esc(x.code || String(x)); } };
   }
