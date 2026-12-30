@@ -173,6 +173,11 @@ test('A named invigilator watches the exam while it runs and ends one attempt; n
   await X({status:'ended'}); await no(getDocs(collection(db('tch2'),E+'/att'))); await no(updateDoc(t,end()));
   await X({status:'running',startAt:Timestamp.fromMillis(Date.now()-21*60000)}); await no(getDocs(collection(db('tch2'),E+'/att')));   // the time is over, the teacher forgot to end it
 });
+test('One device holds the paper: written once, another may only ask, the teacher moves it',async()=>{
+  await exam({lk:0,status:'running',startAt:Timestamp.now()}); const me=doc(db('ali'),A);
+  await no(updateDoc(me,{dv:'<b>'})); await yes(updateDoc(me,{dv:'aaaa1111'})); await no(updateDoc(me,{dv:'bbbb2222'})); await no(updateDoc(me,{dv:deleteField()})); await no(updateDoc(me,{dvq:'bbbb2222',exits:0,ans:{q1:'a'},dv:'bbbb2222'}));
+  await yes(updateDoc(me,{dvq:'bbbb2222'})); await yes(updateDoc(me,{ans:{q1:'a'}})); await yes(updateDoc(doc(db('tch'),A),{dv:'bbbb2222',dvq:deleteField(),back:now()})); await no(updateDoc(me,{dv:'aaaa1111'}));
+});
 test('Device log: only ever added to, by its own student',async()=>{
   await exam({lk:0,status:'running',startAt:Timestamp.now()}); const r=doc(db('ali'),A);
   await yes(updateDoc(r,{ev:arrayUnion('1|start|abc')})); await yes(updateDoc(r,{ev:arrayUnion('2|out|')})); await yes(updateDoc(r,{exits:1,ans:{q1:'a'}}));

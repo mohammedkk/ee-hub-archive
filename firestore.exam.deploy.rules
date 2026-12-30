@@ -1133,6 +1133,11 @@ service cloud.firestore {
         allow update: if classOk() && request.auth.uid == uid && resource.data.done == false && ex().status in ['open', 'running']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph'])
           && request.resource.data.ph is string && request.resource.data.ph.matches('^(ios|android|pc):[a-z0-9]{1,16}$');
+        // the one device that holds the paper (dv): written once; another device may only ask (dvq), and the teacher moves the exam to it
+        allow update: if classOk() && request.auth.uid == uid && resource.data.done == false && ex().status == 'running'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dv', 'dvq'])
+          && (!('dv' in resource.data) || request.resource.data.get('dv', '') == resource.data.dv)
+          && request.resource.data.get('dv', 'a').matches('^[a-z0-9]{1,16}$') && request.resource.data.get('dvq', 'a').matches('^[a-z0-9]{1,16}$');
         allow delete: if mine();
       }
 
