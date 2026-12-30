@@ -725,8 +725,15 @@ const TRAINERS = [NV7006, NV7012, MG5212, MG5214];
 /* ====================== UI ====================== */
 let T = TRAINERS[0], E = T.exps[0], S = T.init(), cords = [], pick = null, selCord = -1, rows = [], last = 0, RD = null, viewK = 1;
 const store = {get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
-const save = () => store.set('mhk-mlab2-' + T.id, {cords, e: E.id, rows});
-function load(tr) { SND.prev = {}; T = tr; S = T.init(); const d = store.get('mhk-mlab2-' + T.id, {}); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b)); E = T.exps.find(x => x.id === d.e) || T.exps[0]; rows = d.rows || []; pick = null; selCord = -1; RD = null; renderAll(); if (window.XLABR) window.XLABR.onExp(); }
+const save0 = () => store.set('mhk-mlab2-' + T.id, {cords, e: E.id, rows});
+/* undo for wiring: each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+const UNDO = (() => { let h = [], last = null, skip = false;
+  const btn = () => document.getElementById('mundo');
+  return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
+    reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
+    undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); draw(); } }; })();
+const save = () => { UNDO.track(); return save0(); };
+function load(tr) { SND.prev = {}; T = tr; S = T.init(); const d = store.get('mhk-mlab2-' + T.id, {}); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b)); E = T.exps.find(x => x.id === d.e) || T.exps[0]; rows = d.rows || []; pick = null; selCord = -1; RD = null; UNDO.reset(); renderAll(); if (window.XLABR) window.XLABR.onExp(); }
 const jackXY = id => T.jacks.find(j => j.id === id);
 const jacksAll = () => T.jacks;
 const nodeJacks = n => T.jacks.filter(j => (j.n || j.id) === n);
@@ -850,6 +857,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const sb = () => { $('msnd').innerHTML = SND.on ? '🔊 ' + bi('الصوت', 'Sound') : '🔇 ' + bi('الصوت', 'Sound'); }; sb();
   $('msnd').onclick = () => { SND.on = SND.on ? 0 : 1; store.set('mhk-mlab-snd', SND.on); if (SND.on) sndInit(); sb(); };
   $('ml').addEventListener('pointerdown', sndInit, true);
+  if ($('mundo')) { $('mundo').onclick = () => UNDO.undo(); $('mundo').disabled = true; }
+  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('mzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); $('mpanel').style.width = (100 * viewK) + '%'; };
   $('mzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); $('mpanel').style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});

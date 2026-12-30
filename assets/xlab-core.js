@@ -307,7 +307,7 @@ function run(lab) {
   function gPrev() { if (!gi) return; const z = gsnap.pop(); S = z.S; rows = z.rows; gi--; HL = []; changed(); table(); guide(); }
 
   function selectExp(id, keep) {
-    E = lab.exps.find(e => e.id === id) || lab.exps[0]; gi = 0; gsnap = []; allOk = false;
+    E = lab.exps.find(e => e.id === id) || lab.exps[0]; gi = 0; gsnap = []; allOk = false; uHist = []; uLast = null;
     if (!keep) X.reset();
     history.replaceState(null, '', location.pathname + '?e=' + E.id);
     if (window.XLABR) try { window.XLABR.onExp(); } catch (e) {}
@@ -321,7 +321,11 @@ function run(lab) {
     try { X.reset(); S.cords = (E.w || []).map(w => w.slice()); if (E.set) Object.assign(S, clone(E.set)); if (lab.solve) R = lab.solve(S, R, 0, X) || R; draw(); return await cb(); }
     finally { S = keepS; if (R && rc) { Object.keys(R).forEach(k => delete R[k]); Object.assign(R, rc); } changed(); draw(); }
   }
-  function changed() { if (lab.solve) R = lab.solve(S, R, 0, X) || R; dirty = true; chips(); checklist(); save(); }
+  /* undo for wiring: every change to the cords is kept (up to 60 steps) so a wrong or deleted cord comes back with ↶ or Ctrl+Z */
+  let uHist = [], uLast = null, uSkip = false;
+  const uTrack = () => { const c = JSON.stringify(S.cords || []); if (uLast !== null && c !== uLast && !uSkip) { uHist.push(uLast); if (uHist.length > 60) uHist.shift(); } uLast = c; uSkip = false; const b = $('xundo'); if (b) b.disabled = !uHist.length; };
+  function undo() { if (!uHist.length) return; S.cords = JSON.parse(uHist.pop()); uSkip = true; pend = null; changed(); SND.play && SND.play('click'); }
+  function changed() { if (lab.solve) R = lab.solve(S, R, 0, X) || R; dirty = true; uTrack(); chips(); checklist(); save(); }
 
   /* -------- pointer handling -------- */
   let drag = null;
@@ -397,6 +401,8 @@ function run(lab) {
     stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy;
   };
   $('xzin').onclick = () => setZoom(zoom + 0.3);
+  if ($('xundo')) { $('xundo').onclick = undo; $('xundo').disabled = true; }
+  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z' || ev.code === 'KeyZ') && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target.tagName || '')) && !ev.target.isContentEditable) { ev.preventDefault(); undo(); } });
   $('xzout').onclick = () => setZoom(zoom - 0.3);
   stg.addEventListener('wheel', ev => { if (!ev.ctrlKey && !ev.metaKey) return; ev.preventDefault(); setZoom(zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY); }, {passive: false});
   const tp = new Map(); let pinch = null, pan = null;

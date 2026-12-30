@@ -330,7 +330,14 @@ EXPS.forEach(e => {
 /* ---------------- UI ---------------- */
 let S, E, cords = [], pick = null, selCord = -1, rows = [], R = null, last = 0, clkAcc = 0, viewK = 1, J = [];
 const init = () => ({power: 0, sw: Array(12).fill(0), ck: CLKS.map(() => 0), t: 0, p1: 0, p2: 0, tb: {tb14: '7410', tb16: '74153'}, out: {}});
-const save = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-dlab2', {cords, e: E.id, rows, tb: S.tb});
+const save0 = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-dlab2', {cords, e: E.id, rows, tb: S.tb});
+/* undo for wiring: each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+const UNDO = (() => { let h = [], last = null, skip = false;
+  const btn = () => document.getElementById('dundo');
+  return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
+    reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
+    undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); draw(); } }; })();
+const save = () => { UNDO.track(); return save0(); };
 const jackXY = id => J.find(j => j.id === id);
 const BNAME = {jk1: 'J-K 1', jk2: 'J-K 2', not1: 'NOT 1', not2: 'NOT 2', d: 'D-FF', add: '7483', cmp: '7485', dec: '7442', enc: '74147', tb14: 'TEST-14', tb16: 'TEST-16', and: 'AND', or: 'OR', nand: 'NAND', nor: 'NOR', xor: 'XOR'};
 const lab = id => { const j = jackXY(id); if (!j) return id;
@@ -536,7 +543,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!$('dpanel')) return;
   if (/[?&]exam=1/.test(location.search) && window.parent === window) { $('dl').innerHTML = `<p class="note" style="font-size:18px">${tx('هذه مهمة امتحان: تُؤدّى من شاشة الامتحان فقط.', 'This is an exam task: it is done from the exam screen only.')}</p>`; return; }
   S = init(); const d = XM ? XM.state : store.get('mhk-dlab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.tb) S.tb = d.tb;
-  J = jacksFor(S); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b));
+  J = jacksFor(S); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b)); UNDO.reset();
   const qe = !XM && new URLSearchParams(location.search).get('e'); if (qe && EXPS.find(x => x.id === qe)) E = EXPS.find(x => x.id === qe);
   // exam mode (الامتحان الأونلاين المدمج بالمحاكي): opened inside the exam page with ?exam=1&task=…
   { const XQ = new URLSearchParams(location.search); let XT = null; try { XT = XQ.get('exam') && window.parent !== window ? JSON.parse(decodeURIComponent(escape(atob(XQ.get('task') || '')))) : null; } catch (e) {} if (XT) examMode(XT); }
@@ -569,6 +576,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const sb = () => { $('dsnd').innerHTML = (SND.on ? '🔊 ' : '🔇 ') + bi('الصوت', 'Sound'); }; sb();
   $('dsnd').onclick = () => { SND.on = SND.on ? 0 : 1; store.set('mhk-dlab-snd', SND.on); if (SND.on) { sndInit(); if (S.power) humStart(); snd('sw'); } else humStop(); sb(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) humStop(); else if (S.power && SND.on && SND.ac) humStart(); });
+  if ($('dundo')) { $('dundo').onclick = () => UNDO.undo(); $('dundo').disabled = true; }
+  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('dzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   $('dzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});

@@ -630,7 +630,14 @@ function humStop() { if (!SND.hum) return; const h = SND.hum, t = SND.ac.current
 const LIM = {V1: [0, 30, 0.5], V2: [0, 30, 0.5], I1: [0, 3, 0.1], I2: [0, 3, 0.1], V1f: [0, 30, 0.01, 1], V2f: [0, 30, 0.01, 1], I1f: [0, 3, 0.001, 0.1], I2f: [0, 3, 0.001, 0.1], P10: [0, 100, 0.1], P500: [0, 100, 0.1]};
 const baseK = k => k.replace(/f$/, '');
 function setVal(k, v) { const [a, b] = LIM[k]; k = baseK(k); const nv = Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)); if (nv !== S[k]) { S[k] = nv; dirty = true; snd('tick'); save(); } }
-const save = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-flab2', {cords, e: E.id, rows, S: Object.assign({}, S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, sw: {run: 0, t: 0, v0: 0}})});
+const save0 = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-flab2', {cords, e: E.id, rows, S: Object.assign({}, S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, sw: {run: 0, t: 0, v0: 0}})});
+/* undo for wiring: each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+const UNDO = (() => { let h = [], last = null, skip = false;
+  const btn = () => document.getElementById('fundo');
+  return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
+    reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
+    undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); dirty = true; } }; })();
+const save = () => { UNDO.track(); return save0(); };
 function capV() { const b = BOARD.find(x => x.pol && cords.some(c => c.some(id => id.startsWith(x.id + '.')))) || BMAP[C32]; return TS.vc ? (TS.vc[b.id] || 0) : 0; }
 function swStart() { S.sw = {run: 1, t: 0, v0: capV()}; }
 let capSig = '', lastDraw = 0;
@@ -708,7 +715,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // exam mode (الامتحان الأونلاين المدمج بالمحاكي): opened inside the exam page with ?exam=1&task=…
   const XQ = new URLSearchParams(location.search), XT = (() => { try { return XQ.get('exam') && window.parent !== window ? JSON.parse(decodeURIComponent(escape(atob(XQ.get('task') || '')))) : null; } catch (e) { return null; } })();
   const d = XM ? XM.state : store.get('mhk-flab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.S) Object.assign(S, d.S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, f1: 0, f2: 0, sw: {run: 0, t: 0, v0: 0}});
-  cords = (d.cords || []).filter(([a, b]) => JX[a] && JX[b]);
+  cords = (d.cords || []).filter(([a, b]) => JX[a] && JX[b]);  UNDO.reset();
   const qe = !XM && new URLSearchParams(location.search).get('e'); if (qe) { const m = EXPS.find(x => x.id === qe) || EXPS.find(x => x.id.startsWith(qe)); if (m) E = m; }
   if (XT) examMode(XT);
   const warn = () => { snd('warn'); $('fstat').insertAdjacentHTML('afterbegin', `<span class="chip bad">🔒 ${tx('أطفئ OUTPUT في المجهزين قبل تغيير الأسلاك', 'Switch both supplies’ OUTPUT off before changing cords')}</span>`); };
@@ -760,6 +767,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const setZoom = (z, cx, cy) => { const old = viewK; viewK = Math.max(1, Math.min(ZMAX(), z)); if (Math.abs(viewK - old) < 1e-3) return;
     const r = stg.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top, sx = stg.scrollLeft + fx, sy = stg.scrollTop + fy, k = viewK / old;
     P.style.width = (100 * viewK) + '%'; stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy; };
+  if ($('fundo')) { $('fundo').onclick = () => UNDO.undo(); $('fundo').disabled = true; }
+  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('fzin').onclick = () => setZoom(viewK * 1.25);
   $('fzout').onclick = () => setZoom(viewK / 1.25);
   stg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom(viewK * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, {passive: false});
