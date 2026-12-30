@@ -18,6 +18,7 @@ jobs:
       - run: MAXB=25 python tests/ui-audit.py
       - run: python tests/signed-in-audit.py
       - run: python tests/two-editors.py
+      - run: python tests/compare-decisions.py
       - run: python tests/exam-exit-audit.py
       - run: python tests/exam-sim-audit.py
       - run: python tests/exam-sim-tasks.py
