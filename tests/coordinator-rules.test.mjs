@@ -1,5 +1,6 @@
 // The department coordinator (المقرر) on the real rules: what each level opens, and what stays closed.
 import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
 import {doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,writeBatch,serverTimestamp as now,Timestamp,collection,query,where,getDocs,orderBy,limit} from 'firebase/firestore';
@@ -212,3 +213,20 @@ test('the developer does whatever a coordinator does, a deputy named for the coo
 test('a request to verify a student names the student, so the approval is not the sender\'s',async()=>{
   const B=(u,o={})=>({em:mail(u),name:'ali',role:'tch',did:'w~ee',k:'verify',text:'',diag:['ver'],tch:'',cls:'',to:'own',st:'open',ask:'verify',done:[],note:'',ans:'',by:mail(u),byName:u,at:now(),who:mail('ali'),...o}),put=(u,o={},i=mail(u)+'~verify~'+(o.who||mail('ali')))=>setDoc(doc(db(u),'problems',i),B(u,o));
   await yes(put('c1'));await no(put('c1'));await yes(put('c1',{who:mail('sara')}));await yes(put('tch'));await no(put('ali',{who:mail('sara')}));await no(put('c1',{who:mail('c1')}));await no(put('c1',{who:mail('zz'),to:'crd'}));await no(put('c1',{who:mail('zz')},mail('c1')+'~verify'));await no(updateDoc(doc(db('c1'),'problems',mail('c1')+'~verify~'+mail('ali')),{st:'done',ans:'',upBy:mail('c1'),upName:'c',upAt:now()}))});
+test('the bell\'s questions: each asks only for what waits for them',async()=>{
+  const Q=(u,...w)=>getDocs(query(collection(u===own?as(own):db(u),'problems'),where('st','==','open'),...w,limit(30)));await yes(Q(own,where('to','==','own')));await yes(Q('c1',where('did','==','w~ee')));await yes(Q('tch',where('tch','==',mail('tch'))));await no(Q('ali',where('to','==','own')));await no(Q('far',where('did','==','w~ee')));
+  await yes(getDocs(query(collection(db('c1'),D,'repReqs'),where('st','==','new'),limit(30))));await no(getDocs(query(collection(db('ali'),D,'repReqs'),where('st','==','new'),limit(30))))});
+// The page's own saving code (exam/crd-core.js, C.wb) on the real database and rules: read, merge, write in one transaction.
+const W={document:{documentElement:{dataset:{}}},location:{origin:''}};W.window=W;new Function('window','document','location',readFileSync('exam/crd-core.js','utf8'))(W,W.document,W.location);const CW=W.CRD;   // in this realm: Firestore refuses objects of another
+const WB=u=>{const d=db(u),b=CW.wb(d,d.doc(D)),l=d.collection(D+'/log').doc();b.set(l,{k:'roll',t:'x',by:mail(u),byName:u,at:now()});b.lg=l.id;b.d=d;return b},OPT=(u,b,o={})=>({ay:'2026-2027',stamp:v=>({...v,lg:b.lg,by:mail(u),at:now()}),sent:x=>({names:Object.values(x).map(q=>q.n),sids:Object.keys(x),lk:[],ems:[]}),rep:true,...o});
+const row=(id,o)=>({id,stage:o.stage,section:o.section,shift:o.shift,ay:o.ay,st:o.st});
+test('two coordinators save one list at the same moment: both changes stay, and the copies follow',async()=>{const X='الأولى_أ_صباحي',ST={a:s('ali',mail('ali')),b:s('b')};
+  await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,D,'sent',X),{...ROLL,names:[],ems:[],to:[mail('tch')],cls:[]});await setDoc(doc(d,D,'reps',X),{em:mail('ali'),sid:'a',n:'ali',stage:ROLL.stage,section:ROLL.section,shift:ROLL.shift,L:[],by:mail('c1'),at:now(),lg:'x'})});
+  const go=(u,sid,ch)=>{const b=WB(u),me={...ST,[sid]:{...ST[sid],...ch}};b.roll(row(X,{...ROLL,st:ST}),me,OPT(u,b));b.note(b.d.doc(D+'/people/'+mail('ali')),{name:'ali',by:mail(u),at:now()},'from '+u,Timestamp.now());return b.commit()};
+  await yes(Promise.all([go('c1','a',{w:1}),go('c2','b',{no:'7'}),go('c4','b',{s:'post'})]));const g=async p=>(await getDoc(doc(db('c1'),p))).data(),r=await g(RA);
+  assert.equal(r.st.a.w,1);assert.equal(r.st.b.no,'7');assert.equal(r.st.b.s,'post');assert.equal((await g(D+'/people/'+mail('ali'))).msg.length,3);assert.deepEqual((await g(D+'/sent/'+X)).to,[mail('tch')]);assert.equal((await g(D+'/reps/'+X)).L.length,1);
+  await assert.rejects(go('c1','a',{w:5}),e=>e.stale===true);await no(go('far','a',{n:'x'}));await no(go('tch','a',{n:'x'}))});
+test('a transfer, a new section and a guarded document pass the rules through the same code',async()=>{const d=db('c1'),read=async p=>(await getDoc(doc(d,p))).data(),A=row('الأولى_أ_صباحي',await read(RA)),B=row('الأولى_ب_صباحي',await read(RB));
+  const b=WB('c1');b.set(b.d.doc(D+'/moves/z1'),st('c1',{sid:'a',n:'ali',from:A.id,to:B.id,kind:'sec',why:''}));b.roll(A,{b:A.st.b},OPT('c1',b,{mv:'z1',rep:false}));b.roll(B,{a:A.st.a},OPT('c1',b,{rep:false}));await yes(b.commit());assert.deepEqual(Object.keys((await read(RB)).st),['a']);
+  const n=WB('c1');n.roll({id:'الأولى_ج_صباحي',...ROLL,section:'ج',st:{}},{q:s('q')},OPT('c1',n,{rep:false}));n.same(n.d.doc(D+'/tt/none'),null);n.same(n.d.doc(D+'/seats/none'),undefined);await yes(n.commit());
+  const t=WB('c1');t.same(t.d.doc(D+'/tt/pub'),{lg:'old'});t.set(t.d.doc(D+'/tt/pub'),{});await assert.rejects(t.commit(),e=>e.stale===true)});

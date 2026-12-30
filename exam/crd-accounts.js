@@ -36,6 +36,8 @@ window.CRDACC = (() => {
   // the reserved accounts of the department that wait: {sid: claim}; and those a student has just taken
   A.load = async (db, did) => { const q = await db.collection("claims").where("did", "==", did).get(), W = {}, U = []; q.docs.forEach(d => { const x = {code: d.id, ...d.data()}; if (x.st === "used") U.push(x); else if (x.st === "new" && x.until.toMillis() > Date.now()) W[x.sid] = x; }); return {wait: W, used: U}; };
   // L = [{r: section, sid, x: {n}}] → the claims made. B(kind, words) opens a batch with its line in the register
+  // waiting accounts (Q: sid → claim) that no longer match the list: [{sid, r, x}], x missing when the name left the lists or has an account by now
+  A.stale = (rolls, Q) => Object.entries(Q).map(([sid, q]) => { const r = rolls.find(z => z.st[sid]), x = r && r.st[sid]; return !x || (x.s || "on") !== "on" || x.e ? {sid} : x.n !== q.name || r.id !== q.rid ? {sid, r, x: {...x, sid}} : null; }).filter(Boolean);
   A.make = async ({db, B, did, em, info, ay, L}) => { const out = [], until = FS().Timestamp.fromMillis(Date.now() + DAYS * 864e5);
     for (let i = 0; i < L.length; i += 100) { const P = L.slice(i, i + 100), b = B("new", `حسابات سريعة بانتظار التفعيل (${P.length}): ${P.map(k => k.x.n).join("، ")}`), M = P.map(k => ({code: rnd(12, AB), did, rid: k.r.id, sid: k.sid, name: k.x.n, univ: info.univ, college: info.college || "", dept: info.dept, stage: k.r.stage, section: k.r.section, shift: k.r.shift, h: A.user(k.x.n), ay, until, st: "new"}));
       M.forEach(({code, ...v}) => b.set(db.collection("claims").doc(code), {...v, by: em, at: now(), lg: b.lg})); await b.commit(); out.push(...M); } return out; };

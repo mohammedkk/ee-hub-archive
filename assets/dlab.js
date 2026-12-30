@@ -444,25 +444,47 @@ function table() {
   const b = rows.filter(r => r.e === E.id).map((r, k) => `<tr><td>${k + 1}</td>${r.i.map(v => `<td>${v}</td>`).join('')}${r.o.map(v => `<td>${v}</td>`).join('')}${E.fx && !XM ? `<td>${r.ok ? '✅' : '❌ ' + r.th.join('')}</td>` : ''}</tr>`).join('');
   $('dtab').innerHTML = h + `<tbody>${b || `<tr><td colspan="${E.ins.length + E.outs.length + 2}">${tx('لا توجد قراءات بعد', 'No readings yet')}</td></tr>`}</tbody>`;
 }
+const xmFull = () => { if (!XM || rows.length < 100) return false; snd('warn'); xmMsg = {t: Date.now() + 6000, h: `<span class="chip bad" style="white-space:normal">⛔ ${tx('سجّلت 100 قراءة، وهو الحد الأعلى. امسح الجدول إذا أردت تسجيل غيرها.', '100 readings is the most. Clear the table to record others.')}</span>`}; return true; };   // an answer must stay small enough for the server
 function record() {
+  if (xmFull()) return;
   if (!S.power || !R) return;
   // in an exam a lamp of the task that is not wired would be written as 0: say so instead of recording it
   if (XM) { const f3 = nets(J, cords), loose = E.outs.filter(o => !cords.some(c => c.some(j => f3(j) === f3(o))));
     if (loose.length) { snd('warn'); xmMsg = {t: Date.now() + 6000, h: `<span class="chip bad" style="white-space:normal;font-family:inherit;line-height:1.7">⛔ ${tx(`لم تُسجَّل: المخرج <bdi dir="ltr">${loose.join(' ، ')}</bdi> غير موصول. وصّل مخرج دائرتك بالثنائي المطلوب في المهمة.`, `Not recorded: output <bdi dir="ltr">${loose.join(', ')}</bdi> is not wired. Wire your circuit's output to the lamp the task names.`)}</span>`}; return; }  xmMsg = null; }
   const i = E.ins.map(x => S.sw[+x.slice(1) - 1]), o = E.outs.map(x => (R.val(x) === 1 ? 1 : 0)), th = E.fx ? E.fx(i) : null;
-  rows.push({e: E.id, i, o, th, ok: th ? th.every((v, k) => v === o[k]) : true}); save(); table(); if (XM) { snd('sw'); return XM.push(); }
+  rows.push({e: E.id, i, o, th, ok: th ? th.every((v, k) => v === o[k]) : true});
+  if (XM) { const sn = {w: cords.map(c => c.slice()), tb: Object.assign({}, S.tb)}, l = rows.slice(0, -1).reverse().find(r => r.s); if (!l || JSON.stringify(l.s) !== JSON.stringify(sn)) rows[rows.length - 1].s = sn; }   // what the row was taken on, for the teacher's page
+  save(); table(); if (XM) { snd('sw'); return XM.push(); }
   { const f = nets(J, cords), n = E.ins.length; window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, key: i.join('') + (E.fx ? '' : '/' + rows.length), wired: f('VCC') !== f('GND') && E.w.every(([a, b]) => f(a) === f(b)), ok: rows[rows.length - 1].ok, need: E.fx ? (n > 4 ? 8 : 1 << n) : 4}})); }
   if (window.XLABR && !bulk) { const n = rows.filter(r => r.e === E.id).length; window.XLABR.onRecord(n); }
 }
 /* inside an exam (exam/sim.js): the student's own switches and lamps, and three points for the teacher:
    [the circuit gives the right output for every input, the named ICs are used and supplied, truth table recorded] */
+// an answer comes from a student's phone: only chips that fit the socket and jacks that exist are taken from it
+const xmTb = o => { const tb = Object.assign({}, S.tb); Object.keys(TB).forEach(k => { if (o && TB[k].includes(o[k])) tb[k] = o[k]; }); return tb; };
+const xmPut = (w, tb) => { S.tb = xmTb(tb); J = jacksFor(S); cords = (Array.isArray(w) ? w : []).filter(c => Array.isArray(c) && jackXY(c[0]) && jackXY(c[1])).slice(0, 200).map(c => [c[0], c[1]]); };
+// the teacher's page takes every row of the truth table again on the student's own wiring and marks the task itself
+function xmJudge(a) {
+  let sn = null, un = 0, bad = 0; const out = [], bit = x => x === 0 || x === 1; S.power = 1;
+  (Array.isArray(a.rows) ? a.rows : []).slice(0, 400).forEach(r => { if (!r || !Array.isArray(r.i) || !Array.isArray(r.o) || r.i.length !== E.ins.length || !r.i.every(bit)) { bad++; return; } if (r.s) sn = r.s; if (!sn) { un++; return; }
+    xmPut(sn.w, sn.tb); S.out = {}; E.ins.forEach((x, k) => { S.sw[+x.slice(1) - 1] = r.i[k]; }); let e = evaluate(S, J, cords); e = evaluate(S, J, cords);
+    const o = E.outs.map(x => (e.val(x) === 1 ? 1 : 0)), th = E.fx(r.i); if (!o.every((v, k) => v === r.o[k])) { bad++; return; } out.push({e: E.id, s: sn, i: r.i, o, th, ok: th.every((v, k) => v === o[k])}); });
+  rows = out; xmPut(a.cords, a.tb); S.out = {};
+  return {k: xmAnswer().k, un, bad};
+}
 function xmStart(d) {
   const m = {}; E.ins.forEach((x, k) => { m[x] = XM.q.io.i[k]; }); E.outs.forEach((x, k) => { m[x] = XM.q.io.o[k]; });
   E = Object.assign({}, E, {ins: E.ins.map(x => m[x]), outs: E.outs.map(x => m[x]), w: E.w.map(p => p.map(j => m[j] || j))});
-  if (d.sw) S.sw = d.sw.slice(); if (XM.view) S.power = 1;
-  XM.api = {rows: () => rows.length, answer: xmAnswer};
+  if (Array.isArray(d.sw)) S.sw = S.sw.map((x, k) => (d.sw[k] ? 1 : 0)); if (XM.view) S.power = 1;
+  XM.api = {rows: () => rows.length, answer: xmAnswer, judge: xmJudge};
 }
+// the best of the wirings the rows were recorded on and the one on the board now: a board cleared after recording loses nothing
 function xmAnswer() {
+  const now = xmMark(), keep = [cords, S.tb, J, S.out, R], sum = m => m.k[0] + m.k[1] + m.k[2]; let best = now.k;
+  [...new Map(rows.filter(r => r.s).map(r => [JSON.stringify(r.s), r.s])).values()].slice(-6).forEach(s => { xmPut(s.w, s.tb); S.out = {}; const m = xmMark(); if (sum(m) > sum({k: best})) best = m.k; });
+  [cords, S.tb, J, S.out, R] = keep; now.k = best; return now;
+}
+function xmMark() {
   const f = nets(J, cords), chipOf = id => { const b = BLOCKS.find(x => x.id === id); return b && (b.chip || S.tb[id]); }, blk = w => [...new Set(w.flat().map(j => (/^(\w+)\.\d+$/.exec(j) || [])[1]).filter(Boolean))];
   const fed = id => { const ic = ICS[chipOf(id)]; return ic && f('VCC') !== f('GND') && f(`${id}.${ic.vcc}`) === f('VCC') && f(`${id}.${ic.gnd}`) === f('GND'); };
   const mine = blk(cords).filter(fed).map(chipOf), chips = [...new Set(blk(E.w).map(chipOf))].every(c => mine.includes(c)) ? 1 : 0;
@@ -542,7 +564,7 @@ function examMode(T) {
 document.addEventListener('DOMContentLoaded', () => {
   if (!$('dpanel')) return;
   if (/[?&]exam=1/.test(location.search) && window.parent === window) { $('dl').innerHTML = `<p class="note" style="font-size:18px">${tx('هذه مهمة امتحان: تُؤدّى من شاشة الامتحان فقط.', 'This is an exam task: it is done from the exam screen only.')}</p>`; return; }
-  S = init(); const d = XM ? XM.state : store.get('mhk-dlab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.tb) S.tb = d.tb;
+  S = init(); const d = XM ? XM.state : store.get('mhk-dlab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.tb) S.tb = XM ? xmTb(d.tb) : d.tb;
   J = jacksFor(S); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b)); UNDO.reset();
   const qe = !XM && new URLSearchParams(location.search).get('e'); if (qe && EXPS.find(x => x.id === qe)) E = EXPS.find(x => x.id === qe);
   // exam mode (الامتحان الأونلاين المدمج بالمحاكي): opened inside the exam page with ?exam=1&task=…

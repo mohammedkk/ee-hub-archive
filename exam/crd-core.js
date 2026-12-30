@@ -124,4 +124,44 @@ C.syncClass = async (db, u, cls, M, L) => {
   return n; };
 C.seatURL = (xid, sid) => `${location.origin}/exam/invigilator.html#x=${encodeURIComponent(xid)}&k=${encodeURIComponent(sid)}`;
 C.sid = () => "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/* Two people on one list (coordinator, deputy, developer, or one person with two pages open): nobody's change may undo another's.
+   C.stale(words, live): the error of a change that meets a newer one; live = the document as it stands now.
+   C.mergeSt(base, mine, live): what I changed since I read the list (base → mine), put on the list as it stands now (live), field by field.
+   The same field changed by both, or a student who has left the list meanwhile, stops the change. */
+C.stale = (ar, en, live) => Object.assign(new Error(document.documentElement.dataset.lang === "en" ? en : ar), {stale: true, live});
+C.mergeSt = (base, mine, live) => { base = base || {}; live = live || {}; const out = {...live}, J = v => JSON.stringify(v ?? ""), nm = C.norm;
+  const hit = x => { throw C.stale(`غيّر مستخدم آخر بيانات «${x.n}» في القائمة بعد فتحك الصفحة، فلم يُحفظ تعديلك حتى لا يضيع تعديله.`, `Someone else changed “${x.n}” on the list after you opened the page, so your change was not saved over theirs.`, live); };
+  for (const sid of new Set([...Object.keys(base), ...Object.keys(mine)])) { const a = base[sid], m = mine[sid], l = live[sid]; if (a && m && a === m) continue;
+    if (!a) { if (Object.keys(live).some(k => !base[k] && k !== sid && nm(live[k].n) === nm(m.n))) hit(m); out[sid] = m; continue; }
+    const F = m ? [...new Set([...Object.keys(a), ...Object.keys(m)])].filter(k => J(a[k]) !== J(m[k])) : null; if (F && !F.length) continue;
+    if (!l) hit(a); if (!m) { if ([...new Set([...Object.keys(a), ...Object.keys(l)])].some(k => J(a[k]) !== J(l[k]))) hit(a); delete out[sid]; continue; }
+    const o = {...l}; F.forEach(k => { if (J(l[k]) !== J(a[k]) && J(l[k]) !== J(m[k])) hit(a); if (m[k] === undefined) delete o[k]; else o[k] = m[k]; }); out[sid] = o; }
+  if (Object.keys(out).length > 300) throw new Error(document.documentElement.dataset.lang === "en" ? "A section holds up to 300 names." : "الشعبة لا تتسع لأكثر من 300 اسم."); return out; };
+/* A batch that reads before it writes. set/update/delete as in Firestore, and:
+   roll(r, st, {stamp, mv, sent, rep, drop}): the list r becomes st, merged with the list as it stands now; the copy its teachers hold (sent) and its
+     representative's copy (rep) follow. With drop, an emptied list is deleted. After commit, st itself holds the merged list.
+   note(ref, data, text, ts): a line in a person's record, which keeps the last 20; lines sent at one moment are all kept.
+   same(ref, seen): stops when the document is no longer the one I read (its register line lg differs). when(ref, test, ar, en): stops unless test(live).
+   from(ref, f): f(live) gives [ref, data], written with the rest. */
+C.wb = (db, D) => { const W = [], R = [], N = [], G = [], X = [], w = {
+    set: (...a) => (W.push(["set", a]), w), update: (...a) => (W.push(["update", a]), w), delete: (...a) => (W.push(["delete", a]), w),
+    roll: (r, st, o) => { R.push({id: r.id, base: r.st, r, st, o}); return w; }, note: (ref, data, t, ts) => { N.push({ref, data, t, ts}); return w; }, from: (ref, f) => { X.push({ref, f}); return w; },
+    when: (ref, ok, ar, en) => { G.push({ref, ok, ar, en}); return w; },
+    same: (ref, seen) => w.when(ref, l => ((l && l.lg) || "") === ((seen && seen.lg) || "") && !!l === !!seen, "عدّل مستخدم آخر هذه البيانات بعد فتحك الصفحة.", "Someone else changed this after you opened the page."),
+    commit: async () => { if (!(R.length + N.length + G.length + X.length)) { const b = db.batch(); W.forEach(([k, a]) => b[k](...a)); return b.commit(); }
+      const done = await db.runTransaction(async tx => { const K = {}, get = ref => K[ref.path] = K[ref.path] || tx.get(ref).then(d => (d.exists ? d.data() : null)), roll = id => D.collection("rolls").doc(id), out = [], all = [...G, ...N, ...X].map(g => get(g.ref));
+        R.forEach(q => { all.push(get(roll(q.id))); if (q.o.sent) all.push(get(D.collection("sent").doc(q.id))); if (q.o.rep) all.push(get(D.collection("reps").doc(q.id))); }); await Promise.all(all);
+        for (const g of G) { const l = await get(g.ref); if (!g.ok(l)) throw C.stale(g.ar, g.en, l); }
+        for (const q of R) { const l = await get(roll(q.id)), st = C.mergeSt(q.base, q.st, l && l.st), n = Object.keys(st).length, o = q.o, v = {stage: q.r.stage, section: q.r.section, shift: q.r.shift, ay: q.r.ay || o.ay}, s = o.sent && await get(D.collection("sent").doc(q.id)), p = o.rep && await get(D.collection("reps").doc(q.id)), x = p && st[p.sid];
+          const mv = o.mv ?? ((l && l.mv) || ""); const keep = n || !o.drop; if (keep) tx.set(roll(q.id), o.stamp({...v, st, mv})); else tx.delete(roll(q.id));
+          let S1 = null, P1 = null; if (s) { if (keep) { S1 = {...v, to: s.to || [], cls: s.cls || [], ...o.sent(st)}; tx.set(D.collection("sent").doc(q.id), o.stamp(S1)); } else tx.delete(D.collection("sent").doc(q.id)); }
+          if (p) { if (x && (x.s || "on") === "on" && String(x.e || "").toLowerCase() === String(p.em || "").toLowerCase()) { P1 = {...p, n: x.n, L: C.repNames(st)}; tx.set(D.collection("reps").doc(q.id), o.stamp(P1)); } else tx.delete(D.collection("reps").doc(q.id)); }
+          out.push({q, st, mv, S1, P1}); }
+        for (const x of X) { const a = x.f(await get(x.ref)); tx.set(a[0], a[1]); }
+        const by = {}; for (const q of N) { const p = by[q.ref.path] = by[q.ref.path] || {ref: q.ref, data: {}, msg: ((await get(q.ref)) || {}).msg || []}; Object.assign(p.data, q.data); p.msg = [...p.msg, {t: String(q.t).slice(0, 500), at: q.ts}].slice(-20); }
+        W.forEach(([k, a]) => tx[k](...a)); Object.values(by).forEach(p => tx.set(p.ref, {...p.data, msg: p.msg}, {merge: true})); return out; });
+      done.forEach(({q, st, mv, S1, P1}) => { const m = {...st}; Object.keys(q.st).forEach(k => delete q.st[k]); Object.assign(q.st, m); q.r.mv = mv; if (q.o.after) q.o.after(S1, P1); }); }};
+  return w; };
+// what a section's representative sees of the list: name and whether an account is linked, never the email
+C.repNames = st => Object.entries(st || {}).filter(([, x]) => (x.s || "on") === "on").map(([i, x]) => ({i, n: x.n, a: x.e ? 1 : 0})).sort((a, b) => a.n.localeCompare(b.n, "ar"));
 })();

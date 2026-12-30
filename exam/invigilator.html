@@ -10,7 +10,7 @@
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/assets/sub.css">
-<link rel="stylesheet" href="/exam/exam.css?v=f349fc5a">
+<link rel="stylesheet" href="/exam/exam.css?v=ec4b57e8">
 <script>(()=>{const r=document.documentElement;try{r.dataset.lang=localStorage.getItem("mhk-lang")||"ar";const m=localStorage.getItem("mhk-mode")||"auto";const h=+new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"numeric",hour12:false}).format(new Date());r.dataset.theme=m==="dark"||(m==="auto"&&(h<6||h>=17))?"dark":"light"}catch(e){}r.lang=r.dataset.lang;r.dir=r.lang==="ar"?"rtl":"ltr"})()</script>
 <link rel="stylesheet" href="/exam/crd.css?v=72f723d2">
 </head>
@@ -21,10 +21,11 @@
 <h1><span lang="ar">حضور القاعات الامتحانية</span><span lang="en">Exam hall attendance</span></h1>
 <p class="lead"><span lang="ar">امسح باركود المقعد عند باب القاعة: يظهر اسم الطالب ومقعده ويُسجَّل حضوره.</span><span lang="en">Scan the seat code at the door: the name and seat show, and attendance is recorded.</span></p>
 <div id="inv-auth"></div>
+<div id="inv-live"></div>
 <div id="inv-root"><p role="status"><span lang="ar">جارٍ التحميل…</span><span lang="en">Loading…</span></p></div>
 </main>
-<script src="/exam/exam-core.js?v=494f41e5"></script>
-<script src="/exam/crd-core.js?v=8c22089d"></script>
+<script src="/exam/exam-core.js?v=bd40267d"></script>
+<script src="/exam/crd-core.js?v=c8b612cb"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
@@ -33,6 +34,8 @@
 <script src="/exam/exam-fb.js?v=60ae52aa"></script>
 <script src="/assets/bell.js"></script>
 <script src="/assets/sitenav.js"></script>
+<script src="/exam/guard.js?v=0d7cca86"></script>
+<script src="/exam/invig-live.js?v=83ed0f5e"></script>
 <script src="/exam/invigilator.js?v=62b0eb39"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById("lng");const set=()=>{b.textContent=r.lang==="ar"?"English":"العربية"};set();b.onclick=()=>{r.lang=r.dataset.lang=r.lang==="ar"?"en":"ar";r.dir=r.lang==="ar"?"rtl":"ltr";try{localStorage.setItem("mhk-lang",r.lang)}catch(e){}set();window.dispatchEvent(new Event("classroom-language"))}})()</script>
 </body>
