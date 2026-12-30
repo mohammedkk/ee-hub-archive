@@ -248,9 +248,9 @@ def page(path, title, desc, body, ld, crumbs, extra_head=""):
 <link rel="stylesheet" href="/assets/sub.css?v={ver('assets/sub.css')}">
 {extra_head}{HEAD_JS}
 </head>
-<body>
+<body{' class="pg-acct"' if path == "account.html" else ""}>
 <header class="top"><div class="w"><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="30" height="30">{bi('بوابة الهندسة الكهربائية', 'Electrical Engineering Hub')}</a>
-<div class="acts"><button class="instb accb" type="button" hidden>📲 {bi("ثبّت التطبيق", "Install app")}</button><a class="srch" href="/quiz.html" aria-label="Test yourself" title="اختبر نفسك">📝</a><a class="srch" href="/search.html" aria-label="Search">🔍</a><span id="acc"></span><button id="lng" type="button">English</button></div></div></header>
+<div class="acts"><button class="instb accb" type="button" hidden>📲 {bi("ثبّت التطبيق", "Install app")}</button><a class="srch" href="/quiz.html" aria-label="Test yourself" title="اختبر نفسك">📝</a><a class="srch" href="/search.html" aria-label="Search">🔍</a><span id="acc"></span><button id="lng" type="button">English</button></div></div></header><nav id="sitenav" class="snav"></nav>
 <main>
 <nav class="crumb" aria-label="breadcrumb">{trail}</nav>
 {body}
