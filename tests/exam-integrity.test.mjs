@@ -78,3 +78,9 @@ test('a misplaced meter is recognised from the working',()=>{
  const q={ty:'num',u:'mA',a:0.156,why:'RT = 2.9 kΩ، IT = 1.719 mA، IR1 = 1.563 mA، VR1 = 1.563 V، IR2 = 0.156 mA'};
  assert.equal(X.nearOther(q,'1.72'),'IT');assert.equal(X.nearOther(q,'١٫٥٦'),'IR1');assert.equal(X.nearOther(q,'0.9'),'');assert.equal(X.nearOther(q,'0.156'),'');assert.equal(X.nearOther(q,''),'');
 });
+
+test('the number check on the student page agrees with the marking',()=>{
+ for(const v of ['1.8','١٫٨','1,8',' 1.8 ','.5','-2','2.'])assert.equal(X.numOk(v),true,v);
+ for(const v of ['1.8 V','1.8mA','1..8','abc','','1 8']){assert.equal(X.numOk(v),false,v);assert.equal(X.gradeOne({ty:'num',a:1.8,tol:5},v),0);}
+ for(const v of ['1.8','١٫٨','1,8',' 1.8 '])assert.equal(X.gradeOne({ty:'num',a:1.8,tol:5},v),1);
+});

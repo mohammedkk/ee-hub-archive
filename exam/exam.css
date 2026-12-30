@@ -51,7 +51,7 @@ body.inexam header.top,body.inexam footer,body.inexam .mhk-nag{display:none!impo
 .opt.sel{border-color:#0b4f6c;background:rgba(11,79,108,.08)}
 .opt small{display:block;color:var(--mute);font-size:13px;direction:ltr;text-align:left}
 [dir=ltr] .opt small{display:none}
-.numin{display:flex;gap:10px;align-items:center}.numin input{font-size:20px!important;direction:ltr;text-align:center;max-width:220px}
+.numin{display:flex;gap:10px;align-items:center}.numin input[aria-invalid=true]{border:2px solid #b3261e!important}.numin input{min-height:48px;border:1px solid rgba(127,127,127,.7);border-radius:10px;font-size:20px!important;direction:ltr;text-align:center;max-width:220px}
 .numin span{font-weight:700;font-size:18px}
 .xnav{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line,#d5dde3);background:var(--card,#fff);flex-wrap:wrap;align-items:center}
 [data-theme=dark] .xnav{background:#0e2833;border-color:#24495a}

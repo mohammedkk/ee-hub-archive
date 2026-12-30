@@ -912,9 +912,11 @@ function poolInfo() {
   const n = b.questions.filter(q => !on.length || on.includes(q.x)).length;
   try { sxInfo(); } catch (e) {}
   $("f-pool").innerHTML = on.length ? bi(`${on.length} تجارب · ${n} سؤالاً متاحاً`, `${on.length} experiments · ${n} questions available`) : bi("لم تحدد أي تجربة بعد", "No experiment chosen yet");
-  const want = +$("f-n").value || 0; if (on.length && want > n) $("f-pool").innerHTML += " · " + bi(`⚠️ طلبت ${want} سؤالاً والمتاح ${n} فقط`, `⚠️ you asked for ${want} but only ${n} exist`);
+  const want = +$("f-n").value || 0, two = b.questions.some(q => q.g && (!on.length || on.includes(q.x)));
+  if (two && +$("f-pr").value > 0) $("f-pool").innerHTML += `<br>🔁 ` + bi("في هذا البنك قراءتان لكل دائرة، تأتيان متتاليتين. لكل طالب دائرة واحدة بقراءتين: اختر سؤالين، و«عملي فقط».", "This bank has two readings for each circuit, asked in a row. For one circuit with two readings: 2 questions, practical only.");
+  if (on.length && want > n) $("f-pool").innerHTML += " · " + bi(`⚠️ طلبت ${want} سؤالاً والمتاح ${n} فقط`, `⚠️ you asked for ${want} but only ${n} exist`);
 }
-$("f-n").oninput = poolInfo;
+$("f-n").oninput = poolInfo; $("f-pr").addEventListener("change", poolInfo);
 $("p-r").innerHTML = X.RES.map(r => `<option value="${r}"${r === 2 ? " selected" : ""}>${X.fmtR(r)}</option>`).join("");
 $("p-r2").innerHTML = X.RES.map(r => `<option value="${r}"${r === 3.3 ? " selected" : ""}>${X.fmtR(r)}</option>`).join("");
 // ③ the practical part on the simulator (online, the student at home) rides inside the practical config:
@@ -1488,6 +1490,8 @@ function itemStats(Q) {
     return {id, q: k.q, x: k.q.x, n, f, d, v}; }).sort((a, b) => ["bad", "weak", "easy", "few", "good"].indexOf(a.v) - ["bad", "weak", "easy", "few", "good"].indexOf(b.v) || a.f - b.f);
 }
 const ITEM_V = {bad: ["🔴 راجع السؤال أو مفتاح إجابته", "Check the question or its key"], weak: ["🟠 تمييز ضعيف", "Weak discrimination"], easy: ["🟡 سهل جداً", "Very easy"], few: ["⚪ الأوراق قليلة", "Too few papers"], good: ["🟢 جيد", "Good"]};
+// the question's drawing, small: many circuit questions share the same words
+const qPic = q => q.img ? `<img src="${esc(q.img)}" alt="" loading="lazy" style="display:block;width:200px;max-width:100%;border-radius:8px;margin-top:6px">` : "";
 function itemsHTML(L, S) {
   if (!L.length) return ""; const en = !ar(), o = (v, a, e) => `<option value="${v}">${en ? e : a}</option>`, sel = (id, a, e, h) => `<label style="flex:1 1 150px">${bi(a, e)} <select id="${id}">${o("", "الكل", "All")}${h}</select></label>`;
   return `<details${S.itemsOpen ? " open" : ""} id="s-items"><summary>🔬 ${bi("تحليل جودة الأسئلة", "Question quality")} (${L.length})</summary>
@@ -1498,7 +1502,7 @@ function itemsHTML(L, S) {
 function itemsUI(L, S) {
   if (!$("si-rows")) return; const F = S.itemF = S.itemF || {}, inR = (v, r) => { const m = /^(-?\d+)-(-?\d+)$/.exec(r); return v != null && v >= +m[1] && v <= +m[2]; };
   const draw = () => { const R = L.filter(i => (!F.v || i.v === F.v) && (!F.f || inR(i.f, F.f)) && (!F.d || inR(i.d, F.d)));
-    $("si-rows").innerHTML = R.map(i => `<tr><td style="min-width:220px">${X.rtlHTML(i.q.t || "")}</td><td>${esc(i.x == null ? "" : i.x)}</td><td>${i.n}</td><td dir="ltr">${i.f}%</td><td dir="ltr">${i.d == null ? "–" : i.d}</td><td>${bi(...ITEM_V[i.v])}</td></tr>`).join("") || `<tr><td colspan="6">${bi("لا توجد أسئلة بهذه الفلاتر.", "No questions match these filters.")}</td></tr>`; };
+    $("si-rows").innerHTML = R.map(i => `<tr><td style="min-width:220px">${X.rtlHTML(i.q.t || "")}${qPic(i.q)}</td><td>${esc(i.x == null ? "" : i.x)}</td><td>${i.n}</td><td dir="ltr">${i.f}%</td><td dir="ltr">${i.d == null ? "–" : i.d}</td><td>${bi(...ITEM_V[i.v])}</td></tr>`).join("") || `<tr><td colspan="6">${bi("لا توجد أسئلة بهذه الفلاتر.", "No questions match these filters.")}</td></tr>`; };
   ["v", "f", "d"].forEach(k => { const e = $("si-" + k); if (!e) return; e.value = F[k] || ""; e.onchange = () => { F[k] = e.value; draw(); }; }); draw();
 }
 async function drawStats(list, weight) {
@@ -1515,7 +1519,7 @@ async function drawStats(list, weight) {
   box.innerHTML = !list.length && !exp ? "" : `<div class="meta" style="margin:10px 0">${exp ? t("دخلوا", "Entered", `${exp.length - away.length} / ${exp.length}`) : t("دخلوا", "Entered", list.length)}${t("سلّموا", "Submitted", list.filter(r => r.done).length)}${M.length ? t("المعدل", "Average", `${f(avg)} / ${weight}`) + t("أعلى درجة", "Highest", f(Math.max(...M.map(r => r.mark)))) + t("أدنى درجة", "Lowest", f(Math.min(...M.map(r => r.mark)))) + t("نسبة النجاح", "Pass rate", Math.round(M.filter(r => weight ? r.mark / weight >= .5 : pct(r) >= 50).length / M.length * 100) + "%") : ""}</div>
     ${away.length ? `<details${S.awayOpen ? " open" : ""} id="s-away"><summary>🚫 ${bi(`لم يدخلوا (${away.length})`, `Not here (${away.length})`)}</summary><p class="lead" style="margin:6px 0">${away.map(x => esc(x.name)).join("، ")}</p></details>` : ""}
     ${out.length ? `<p class="msg err">⚠️ ${bi("نتائج من خارج قائمة الطلبة: ", "Results from outside the list: ")}${out.map(r => esc(r.name)).join("، ")}</p>` : ""}
-    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}`;
+    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}${qPic(k.q)}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}`;
   itemsUI(items, S);
   [["s-away", "awayOpen"], ["s-hard", "hardOpen"], ["s-items", "itemsOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
 }
