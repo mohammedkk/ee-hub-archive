@@ -134,6 +134,7 @@ function eqR(ja, jb) {
   const r = VL.solve(circ), i = -r.cur.TT; return i > 1e-12 ? 1 / i : Infinity;
 }
 const meter = k => (RES && RES.dmm[k]) || null;
+const mtxt = m => { const r = meter(m); return r ? `${S[m === 'M1' ? 'f1' : 'f2'] && r.dial.jack === 1 && (r.m === 'dca' || r.m === 'aca') ? 'FUSE' : VL.dmmText(r)} ${VL.hzUnit(r)}` : '—'; };
 const supV = k => (RES && RES.vd[k] !== undefined ? RES.vd[k] : null), supI = k => (RES && RES.cur[k] !== undefined ? -RES.cur[k] : null);
 const cvcc = k => !!(RES && RES.cc[k]);
 
@@ -405,7 +406,6 @@ function stopwatchSvg() {
 }
 function infoSvg() {
   const x = SWG.x, y = SWG.y + 186;
-  const mtxt = m => { const r = meter(m); return r ? `${S[m === 'M1' ? 'f1' : 'f2'] && r.dial.jack === 1 && (r.m === 'dca' || r.m === 'aca') ? 'FUSE' : VL.dmmText(r)} ${VL.hzUnit(r)}` : '—'; };
   const sv = n => on(n) && supV('S' + n) !== null ? `${supV('S' + n).toFixed(2)} V · ${(Math.max(0, supI('S' + n)) * 1e3).toFixed(2)} mA${cvcc('S' + n) ? ' · CC' : ''}` : S['pwr' + n] ? tx('OUTPUT مطفأ', 'output off') : tx('مطفأ', 'off');
   const lines = [['UT801 ①', mtxt('M1'), DNAME(S.M1)], ['UT801 ②', mtxt('M2'), DNAME(S.M2)], [tx('المجهز 1', 'Supply 1'), sv(1), ''], [tx('المجهز 2', 'Supply 2'), sv(2), '']];
   return `<rect x="${x}" y="${y}" width="540" height="${44 + lines.length * 72}" rx="16" fill="#10202b" stroke="#1f5068" stroke-width="2"/>` + lines.map(([a, b, c], k) => T(x + 24, y + 54 + k * 72, a, 20, 'start', 800, '#8fd3ff') + (c ? T(x + 24, y + 80 + k * 72, xesc(c), 15, 'start', 600, '#6f98b3', ' direction="ltr"') : '') + T(x + 516, y + 62 + k * 72, xesc(b), 26, 'end', 800, '#ffffff', ' direction="ltr"')).join('');
@@ -530,7 +530,11 @@ function xmStart(d) {
   E = Object.assign({}, E, {set: Object.assign({}, E.set, XM.q.set)});
   if (E.rmeas) { const keep = cords; cords = E.w; XTH = rowFrom().th; cords = keep; }   // the right resistance does not follow what the student connects
   if (XM.view && d.S) Object.assign(S, xmClean(d.S));
-  XM.api = {rows: () => rows.length, circuit: () => fCircuit(E), answer: xmAnswer, judge: xmJudge};
+  // exam/sim.js: buttons that bring an instrument in front of the student, and the meters' readings in the bar below
+  const cw = (BRD.w - 40) / 7, col = (a, n) => [BRD.x + 20 + a * cw, BRD.y + 64, n * cw, BRD.h - 90];
+  XM.api = {rows: () => rows.length, circuit: () => fCircuit(E), answer: xmAnswer, judge: xmJudge, read: () => [['①', mtxt('M1'), 2], ['②', mtxt('M2'), 3]],
+    places: [['المجهز 1', 'Supply 1', [20, 70, 350, 540]], ['المجهز 2', 'Supply 2', [370, 70, 350, 540]], ['ملتيميتر ①', 'Meter ①', [716, 70, 704, 272]], ['ملتيميتر ②', 'Meter ②', [716, 336, 704, 272]],
+      ['مقاومات 100Ω–6.8kΩ', '100Ω–6.8kΩ', col(0, 2)], ['مقاومات 6.8kΩ–560kΩ', '6.8kΩ–560kΩ', col(2, 2)], ['المقاومة المتغيرة', 'Variable resistor', col(6, 1)], ['المتسعات', 'Capacitors', col(4, 2)], ['ساعة الإيقاف', 'Stopwatch', [1420, 70, 560, 190]]]};
 }
 function xmRow(r) {
   const f = nets(), st = E.set || {}, wired = E.w.every(([a, b]) => f(a) === f(b)), th = XTH || r.th || [], M = meterCols().filter(k => th[k] !== null && th[k] !== undefined);

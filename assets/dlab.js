@@ -469,7 +469,10 @@ function xmStart(d) {
   const m = {}; E.ins.forEach((x, k) => { m[x] = XM.q.io.i[k]; }); E.outs.forEach((x, k) => { m[x] = XM.q.io.o[k]; });
   E = Object.assign({}, E, {ins: E.ins.map(x => m[x]), outs: E.outs.map(x => m[x]), w: E.w.map(p => p.map(j => m[j] || j))});
   if (Array.isArray(d.sw)) S.sw = S.sw.map((x, k) => (d.sw[k] ? 1 : 0)); if (XM.view) S.power = 1;
-  XM.api = {rows: () => rows.length, answer: xmAnswer, judge: xmJudge};
+  // exam/sim.js: buttons that bring a part of the trainer in front of the student (the chips by the number printed on them)
+  const seen = {}, chips = BLOCKS.map(b => { const n = b.chip || b.id.toUpperCase(), k = BLOCKS.filter(x => x.chip && x.chip === b.chip).length > 1 ? ` (${seen[n] = (seen[n] || 0) + 1})` : ''; return [n + k, n + k, [b.x - 40, b.row.t - 60, b.c < 2 ? 330 : 280, b.row.b - b.row.t + 90]]; });
+  XM.api = {rows: () => rows.length, answer: xmAnswer, judge: xmJudge,
+    places: [['التغذية VCC', 'VCC', [290, 20, 900, 110]], ['الأرضي GND', 'GND', [260, 1140, 920, 110]], ['مفتاح POWER', 'POWER', [1440, 440, 410, 130]], ['المفاتيح S', 'Switches S', [1610, 560, 330, 310]], ['المصابيح L', 'Lamps L', [1370, 560, 240, 310]], ...chips]};
 }
 // the best of the wirings the rows were recorded on and the one on the board now: a board cleared after recording loses nothing
 function xmAnswer() {

@@ -15,11 +15,11 @@ async def main():
     async with async_playwright() as pw:
         eng = os.environ.get("ENGINE", "chromium")   # ENGINE=webkit: the engine of every browser on an iPhone
         br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"]) if eng == "chromium" else await getattr(pw, eng).launch()
-        async def stu(sd):
+        async def stu(sd, w=390, h=800):
             c0 = br.new_context
             async def touch(**k): return await c0(**k, has_touch=True, is_mobile=True)
             br.new_context = touch
-            try: return await page(br, STU, sd, "/exam/#j=E1", role="stu", w=390, h=800)
+            try: return await page(br, STU, sd, "/exam/#j=E1", role="stu", w=w, h=h)
             finally: br.new_context = c0
         async def begin(p):
             await p.evaluate(STUB); await p.click("#b-start"); await p.wait_for_selector("#exam:not([hidden])"); await p.wait_for_timeout(900)
@@ -28,7 +28,9 @@ async def main():
                 if await p.query_selector("#sim-open"): break
                 await p.click("#x-next"); await p.wait_for_timeout(150)
             await p.tap("#sim-open"); await p.wait_for_timeout(2000)
-            return next(f for f in p.frames if "sim.html" in f.url)
+            f = next(f for f in p.frames if "sim.html" in f.url); b = await f.query_selector("#xm-top .xb-shut")
+            if b and await b.is_visible(): await b.tap(); await p.wait_for_timeout(250)   # the task opens over the bench first
+            return f
         async def touch(p, f, sel):
             # bring the part into the middle of the stage, then tap the glass there
             await f.evaluate("""s=>{const e=document.querySelector(s),st=e.closest('.mstage'),c=x=>{const r=x.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};   // WebKit does not scroll to a part of an SVG
@@ -41,7 +43,7 @@ async def main():
             for a, b in (("S1+", "M2.V"), ("S1-", "M2.COM")):
                 for j in (a, b): await touch(p, f, f'.fj[data-j="{j}"]')
             await touch(p, f, '.pwr[data-n="1"]'); await touch(p, f, '.disp[data-k="V1"]'); await f.fill("#xm-ask input", str(v)); await f.tap("#xm-ask [type=submit]")
-            await touch(p, f, '.outb[data-n="1"]'); await p.wait_for_timeout(1500); await f.tap("#frec"); await p.wait_for_timeout(600)
+            await touch(p, f, '.outb[data-n="1"]'); await p.wait_for_timeout(1500); await f.tap("#xm-rec"); await p.wait_for_timeout(600)
         # 1. the measurements bench
         p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); e = await f.evaluate("()=>MHKXM.q.e"); print("  task", e)
         js = await f.evaluate("()=>[...document.querySelectorAll('.fj')].map(e=>e.dataset.j).filter(j=>/^[SM]/.test(j))"); print("  jacks", js)
@@ -98,7 +100,7 @@ async def main():
             for j in (x, z):
                 q = [k for k in await f.evaluate("()=>[...document.querySelectorAll('.dj')].map(e=>e.dataset.j)") if k == j or (j in ("VCC", "GND") and re.fullmatch({"VCC": r"V\d+", "GND": r"G\d+"}[j], k))]
                 await touch(p, f, f'.dj[data-j="{q[0]}"]')
-        await touch(p, f, ".pwr"); await p.wait_for_timeout(300); await f.tap("#drec"); await touch(p, f, f'.sw[data-s="{int(a[1:]) - 1}"]'); await p.wait_for_timeout(300); await f.tap("#drec"); await p.wait_for_timeout(300)
+        await touch(p, f, ".pwr"); await p.wait_for_timeout(300); await f.tap("#xm-rec"); await touch(p, f, f'.sw[data-s="{int(a[1:]) - 1}"]'); await p.wait_for_timeout(300); await f.tap("#xm-rec"); await p.wait_for_timeout(300)
         d = await api(f); ok("digital trainer: a NOT gate wired, supplied and recorded by touch alone", d["k"] == [1, 1, 1] and len(d["cords"]) == 4, d); ok("no script error", not p.errs, p.errs)
         full = await f.evaluate("()=>MHKXM.finish()"); await p.context.close()
         # 5. the teacher's dashboard marks the tasks itself: a true answer, a forged one, and one from before the circuits were kept
@@ -135,6 +137,65 @@ async def main():
         if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"])
         ok("no script error, nothing left behind", not p.errs and not await p.query_selector("body > iframe[aria-hidden]"), p.errs)
         await p.context.close()
+        # 7. the waiting room: the bench is practised by touch before any clock, closes when the exam starts, and is not offered after it
+        for lab, j in (("fund", ("S1+", "M2.V")), ("del003", ("S1", "L1"))):
+            s = sim(lab, [4] if lab == "del003" else [3]); s["exam"]["exams/E1"].update({"status": "open"}); s["exam"]["exams/E1"].pop("startAt", None)
+            s["exam"]["exams/E1/att/s1"] = {"uid": "s1", "name": "طالب أول تجربة", "stage": "الأولى", "ans": {}, "exits": 0, "done": False}
+            c = "f" if lab == "fund" else "d"; p = await stu(s); await p.wait_for_selector("#rd-sim"); before = await p.evaluate("JSON.stringify(__Sexam())"); await p.tap("#rd-sim"); await p.wait_for_timeout(2500); f = next(f for f in p.frames if "sim.html" in f.url)
+            async def tap(sel):
+                await f.evaluate("""s=>{const e=document.querySelector(s),st=e.closest('.mstage'),c=x=>{const r=x.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};scrollBy(0,st.getBoundingClientRect().top-10);const a=c(e),b=c(st);st.scrollLeft+=a[0]-b[0];st.scrollTop+=a[1]-b[1]}""", sel); await p.wait_for_timeout(150)
+                x, y = await f.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel); b = await (await p.query_selector("#sim-warm iframe")).bounding_box(); await p.touchscreen.tap(b["x"] + x, b["y"] + y); await p.wait_for_timeout(400)
+            on = "()=>+document.querySelector('.simt-steps').dataset.n"; ok(f"practice {lab}: opens with nothing ticked and no diagram", await p.evaluate(on) == 0 and await f.evaluate("()=>document.getElementById('xm-top').offsetHeight===0"))
+            if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + f".warm-{lab}.png")
+            await f.tap(f"#{c}zin"); await p.wait_for_timeout(400); a1 = await p.evaluate(on)
+            for k in j: await tap(f'.{c}j[data-j="{k}"]')
+            a2 = await p.evaluate(on)
+            async def drop(): await f.tap(f"#{c}undo"); await p.wait_for_timeout(400)
+            async def rec():
+                if c == "d": await tap(".pwr")
+                await f.tap("#xm-rec"); await p.wait_for_timeout(500)
+                if c == "d": await tap(".pwr")
+            await (drop if c == "f" else rec)(); a3 = await p.evaluate(on); await (rec if c == "f" else drop)(); t = await p.inner_text(".simt-steps")
+            ok(f"practice {lab}: each step is ticked as it is done", [a1, a2, a3] == [1, 2, 3] and "أنت جاهز" in t, [a1, a2, a3, t])
+            ok(f"practice {lab}: nothing reaches the database", before == await p.evaluate("JSON.stringify(__Sexam())"))
+            await p.evaluate("EXA.firestore().collection('exams').doc('E1').update({status:'running',startAt:firebase.firestore.Timestamp.fromMillis(Date.now())})"); await p.wait_for_timeout(700)
+            ok(f"practice {lab}: closes when the exam starts", not await p.query_selector("#sim-warm") and not await p.query_selector("#rd-sim") and await p.is_visible("#b-start"))
+            await begin(p); f2 = await to_sim(p); ok(f"practice {lab}: the exam's bench starts empty and with its own task", await f2.evaluate("()=>MHKXM.api.edit.cords.length===0&&MHKXM.api.rows()===0&&!MHKXM.q.warm")); ok("no script error", not p.errs, p.errs); await p.context.close()
+        # 8. once the mark is sent the student sees where it came from; before that, or when the page marked it lower, nothing is shown
+        s = sim("fund", [1]); s["exam"]["exams/E1"].update({"status": "ended"}); p = await stu(s)
+        r = await p.evaluate("""()=>{const X=EXAM,sm={v:2,lab:'fund',k:1,m:8,x:[1]},q=X.simTasks(sm,'E1:s1')[0],v=JSON.stringify({e:q.e,k:[1,.5,0],cords:[[1,2]],rows:[{}]}),a={ans:{'sim-1':v},mark:3,sP:1.5};
+          const t=h=>{const d=document.createElement('div');d.innerHTML=h;return d.querySelector('.simr-k')?d.querySelector('.simr-k').textContent:''};return [t(X.simResult(sm,'E1:s1',a)),X.simResult(sm,'E1:s1',{...a,mark:null}),X.simResult(sm,'E1:s1',{...a,sP:0}),X.simResult(sm,'E1:s1',{...a,ans:{}}).includes('لم تنفّذ')]}""")
+        ok("result: circuit, settings and readings shown only with a sent mark", all(x in r[0] for x in "✅🟡❌") and r[1:] == ["", "", True], r); await p.context.close()
+        s["exam"]["exams/E1/att/s1"] = {"uid": "s1", "name": "طالب أول تجربة", "stage": "الأولى", "exits": 0, "done": True, "started": 1, "score": 1.5, "total": 7, "sP": 1.5, "nP": 3, "sT": 0, "nT": 4, "ids": ["sim-1"], "ans": {}}
+        p = await stu(s); q = await p.evaluate("()=>EXAM.simTasks({v:2,lab:'fund',k:1,m:8,x:[1]},'E1:s1')[0].e"); n0 = await p.query_selector(".simr")
+        await p.evaluate("v=>EXA.firestore().collection('exams').doc('E1').collection('att').doc('s1').update({mark:1,ans:{'sim-1':v}})", json.dumps({"e": q, "k": [1, .5, 0], "cords": [["a", "b"]], "rows": [{}]})); await p.wait_for_timeout(600)
+        ok("result: appears on the student's page when the mark arrives", not n0 and bool(await p.query_selector(".simr")), await p.inner_text("#d-score"))
+        if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + ".res.png", full_page=True)
+        await p.tap("[data-simr]"); await p.wait_for_timeout(2500); f = next(f for f in p.frames if "sim.html" in f.url); ok("result: the student looks at the circuit and cannot change it", await f.evaluate("()=>MHKXM.view&&!document.getElementById('xm-bar')&&getComputedStyle(document.getElementById('fpanel')).pointerEvents==='none'")); await p.evaluate("document.getElementById('sim-mine').close()")
+        ok("no script error", not p.errs, p.errs); await p.context.close()
+        # 9. a phone, upright and on its side: the bench fills the screen, and one press brings every instrument whole into view
+        for lab in ("fund", "del003"):
+            for w, h, need in ((1366, 680, .4), (800, 360, .8), (390, 800, .5)):
+                if w != 1366: await p.context.close()
+                p = await stu(sim(lab, [3] if lab == "fund" else [4]), w, h); await begin(p); f = await to_sim(p); c = "f" if lab == "fund" else "d"
+                g = await f.evaluate("""c=>{const st=document.querySelector('.mstage'),s=st.getBoundingClientRect(),P=document.getElementById(c+'panel'),A=MHKXM.api,bad=[];
+                  A.places.forEach((q,i)=>{document.querySelector(`.xm-nav [data-i="${i}"]`).click();const r=P.getBoundingClientRect(),k=r.width/P.viewBox.baseVal.width,[x,y,w,h]=q[2],cx=r.left+(x+w/2)*k,cy=r.top+(y+h/2)*k,s=st.getBoundingClientRect();
+                    if(cx<s.left||cx>s.right||cy<s.top||cy>s.bottom||w*k>s.width*1.02)bad.push(q[1])});
+                  const b=document.getElementById('xm-bar').getBoundingClientRect();return {share:s.height/innerHeight,bad,bar:b.bottom<=innerHeight+1&&b.height>0,page:document.documentElement.scrollWidth<=innerWidth+1}}""", c)
+                ok(f"phone {lab} {w}x{h}: the bench has the screen and every instrument is one press away", g["share"] > need and not g["bad"] and g["bar"] and g["page"], g)
+                if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + f".{lab}-{w}.png")
+            await f.tap("[data-s=task]"); v1 = await f.is_visible("#xm-task"); await f.tap("[data-s=rows]"); v2 = [await f.is_visible("#xm-task"), await f.is_visible(f"#{c}tab")]; await f.tap(".mgrid .xb-shut"); v3 = await f.is_visible(f"#{c}tab")
+            ok(f"phone {lab}: the task and the table open over the bench, one at a time, and close", v1 and v2 == [False, True] and not v3, [v1, v2, v3])
+            await f.tap("#xm-rec"); await p.wait_for_timeout(300); s = await f.inner_text(".xb-say"); ok(f"phone {lab}: an empty reading or no power is said plainly", ("فارغة" in s) if lab == "fund" else ("POWER" in s), s)
+            # the connection drops with the bench open, then comes back
+            if lab == "fund":
+                await p.evaluate("()=>{Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});dispatchEvent(new Event('offline'))}"); n = await p.inner_text("#simx .xnet"); await p.evaluate("()=>{Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});dispatchEvent(new Event('online'))}"); await p.wait_for_timeout(300); n2 = await p.inner_text("#simx .xnet"); await p.wait_for_timeout(4300)
+                ok("connection: told when it drops and when it is back, then the line goes", "انقطع الاتصال" in n and "عاد الاتصال" in n2 and not await p.query_selector(".xnet"), [n, n2]); ok("connection: the bench is still open", bool(await p.query_selector("#simx iframe")))
+            ok("no script error", not p.errs, p.errs); await p.context.close()
+        # 10. the teacher sees who is at work on the bench now, and an open task is not counted as answered
+        s = sim("fund", [1]); s["exam"]["exams/E1/att/s1"] = {"uid": "s1", "name": "طالب أول تجربة", "stage": "الأولى", "exits": 0, "done": False, "started": {"m": int(time.time() * 1000)}, "ids": ["sim-1", "q0", "q1", "q2", "q3"], "ans": {"simd-1": json.dumps({"k": [0, 0, 0], "cords": [["a", "b"], ["c", "d"]], "rows": [{}]})}}
+        p = await page(br, TCH, s, "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_selector("#s-rows tr[data-u=s1]"); await p.wait_for_timeout(800); r = await p.inner_text("#s-rows tr[data-u=s1]")
+        ok("teacher: sees the open task's cords and readings live", "يعمل على المحاكي الآن" in r and "الأسلاك: 2" in r and "القراءات: 1" in r and "0/5" in r, r); ok("no script error", not p.errs, p.errs); await p.context.close()
         # 6. before the exam: the teacher sees every task that can come and tries one as a student gets it
         p = await page(br, TCH, sd, "/exam/teacher.html", w=1240, h=860); await p.wait_for_timeout(1500)
         await p.evaluate("()=>{const c=document.getElementById('sx-on');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('sx-list').click()}"); await p.wait_for_timeout(700); n = await p.evaluate("()=>document.querySelectorAll('.simt-list [data-try]').length"); ok("teacher: the whole list of tasks", n > 10, n)
