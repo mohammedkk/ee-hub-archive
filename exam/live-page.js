@@ -6,7 +6,7 @@ const X = window.EXAM, $ = id => document.getElementById(id), bi = X.bi, esc = X
 const ar = () => document.documentElement.dataset.lang !== "en", tx = (a, e) => ar() ? a : e, low = s => String(s || "").trim().toLowerCase();
 const Q = new URLSearchParams(location.search), H = () => new URLSearchParams(location.hash.slice(1));
 const ms = t => t && t.toMillis ? t.toMillis() : 0, when = t => ms(t) ? new Date(ms(t)).toLocaleString(ar() ? "ar-IQ" : "en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "—";
-const card = h => `<div class="card">${h}</div>`;
+const card = (h, id) => `<div class="card"${id ? ` id="${id}"` : ""}>${h}</div>`;
 const MEET = /^https:\/\/(meet\.google\.com|([a-z0-9-]+\.)?zoom\.us|teams\.microsoft\.com|teams\.live\.com)\/\S+$/i;
 // the labs, as in SIMS of assets/sitenav.js (that file is not loaded on this page)
 const LAB_PAGES = [["/vlab/", "جميع المختبرات الافتراضية", "All virtual labs"]].concat(((window.SiteNav && SiteNav.SIMS) || [["/vlab/fund/", "📏 مختبر القياسات الافتراضي", "Measurements lab"], ["/vlab/machines/", "⚙️ مختبر المكائن الافتراضي", "Machines lab"], ["/vlab/comm/", "📡 مختبر الاتصالات الافتراضي", "Communications lab"], ["/vlab/net/", "🖧 مختبر الشبكات الافتراضي", "Networks lab"], ["/vlab/del003/", "🔢 محاكي لوحة DEL 003", "DEL 003 board"], ["/vlab/motor/", "⚙️ لوحات تشغيل المحركات", "Motor control panels"], ["/vlab/solar/", "☀️ منظومات الطاقة الشمسية", "Solar systems"], ["/vlab/gen/", "🔌 المولدات والتزامن", "Generators and sync"], ["/vlab/scope/", "📈 راسم الإشارة ومولد الإشارات", "Oscilloscope"], ["/vlab/power/", "🗼 منظومات القدرة والحماية", "Power and protection"], ["/vlab/drive/", "🎛️ القيادة الإلكترونية", "Drives and power electronics"], ["/vlab/xfmr/", "🔁 فحص المحولات والمكائن", "Transformer testing"], ["/vlab/earth/", "⏚ التأريض وفحص المنظومات", "Earthing"], ["/vlab/modbus/", "🔗 Modbus وRS-485", "Modbus and RS-485"], ["/vlab/antenna/", "📡 مختبر الهوائيات", "Antennas"], ["/vlab/emag/", "🧲 الكهرومغناطيسية", "Electromagnetics"], ["/sim/circuit.html", "🔋 دوائر التوالي والتوازي", "Series and parallel circuits"], ["/sim/capacitor.html", "⚡ شحن وتفريغ المتسعة", "Capacitor charging"], ["/sim/rectifier.html", "〰️ المقوّم ومتسعة التنعيم", "Rectifier"], ["/sim/opamp.html", "🔺 مكبر العمليات", "Op-amp"], ["/sim/gates.html", "🔣 البوابات المنطقية", "Logic gates"], ["/sim/kmap.html", "🗺️ خرائط كارنو", "Karnaugh maps"], ["/sim/advanced.html", "🧪 المحاكاة الهندسية المتقدمة", "Advanced simulation"]]).map(s => s.length > 3 ? [s[1], s[2], s[3]] : s));
@@ -26,19 +26,17 @@ EXA.auth().onAuthStateChanged(async u => {
 
 async function draw(u, m) {
   const host = MHKLive.mayHost(m);
-  root.innerHTML = `<div class="lv-grid">
-    ${card(`<h2 style="margin-top:0">🎟️ ${bi("الانضمام إلى جلسة", "Join a session")}</h2>
+  root.innerHTML = `${card(`<h2 style="margin-top:0">🎟️ ${bi("الانضمام إلى جلسة", "Join a session")}</h2>
       <p>${bi("اكتب الرمز المكوّن من 6 أرقام الظاهر على شاشة الأستاذ، أو امسح الباركود بكاميرا الموبايل.", "Type the 6-digit code shown on the teacher's screen, or scan the QR with your phone camera.")}</p>
       <div class="lv-row"><input type="text" id="lv-c" class="lv-code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" aria-label="code">
       <button class="btn" type="button" id="lv-j">${bi("انضم", "Join")}</button></div><p id="lv-jm" class="msg" hidden></p>
-      <h3>${bi("الجلسات المباشرة المتاحة لك الآن", "Live sessions open to you now")}</h3><div id="lv-now"><p class="lead">…</p></div>`)}
-    ${host ? card(startForm(m)) : ""}
-  </div>
-  ${host ? card(`<h2 style="margin-top:0">🗂️ ${bi("جلساتي المباشرة", "My live sessions")}</h2><div id="lv-mine"><p class="lead">…</p></div>`) : ""}
-  ${(m.tch || m.own) ? card(`<h2 style="margin-top:0" id="req">📥 ${bi("طلبات المحاضرات الأونلاين من ممثلي الشُّعب", "Online lecture requests from section representatives")}</h2><div id="lv-rq"><p class="lead">…</p></div>
-    <h3>🙋 ${bi("ممثلو الشُّعب", "Section representatives")}</h3><p style="margin-top:0">${bi("ممثل الشعبة واحد، يكلّفه مقرر القسم. إن لم يكلّف أحداً فاختر أنت طالباً من الشعبة. يطلب منك محاضرة أونلاين، أو يطلب موافقتك على محاضرة أونلاين يقدّمها هو لشعبته.", "A section has one representative, named by the coordinator; where there is none, choose one. He asks you for an online lecture, or asks your approval to give one to his section himself.")}</p><div id="lv-reps"><p class="lead">…</p></div>`) : ""}
-  ${(m.reps || []).length ? card(repForm(m)) : ""}
-  <div id="lv-att"></div>`;
+      <h3>${bi("الجلسات المباشرة المتاحة لك الآن", "Live sessions open to you now")}</h3><div id="lv-now"><p class="lead">…</p></div>`, "lv-join")}
+  ${host ? card(startForm(m), "lv-start") : ""}
+  ${host ? card(`<h2 style="margin-top:0">🗂️ ${bi("جلساتي المباشرة", "My live sessions")}</h2><div id="lv-mine"><p class="lead">…</p></div>`, "lv-my") : ""}
+  <div id="lv-att"></div>
+  ${(m.tch || m.own) ? card(`<h2 style="margin-top:0">📥 ${bi("طلبات المحاضرات الأونلاين من ممثلي الشُّعب", "Online lecture requests from section representatives")}</h2><div id="lv-rq"><p class="lead">…</p></div>
+    <h3>🙋 ${bi("ممثلو الشُّعب", "Section representatives")}</h3><p style="margin-top:0">${bi("ممثل الشعبة واحد، يكلّفه مقرر القسم. إن لم يكلّف أحداً فاختر أنت طالباً من الشعبة. يطلب منك محاضرة أونلاين، أو يطلب موافقتك على محاضرة أونلاين يقدّمها هو لشعبته.", "A section has one representative, named by the coordinator; where there is none, choose one. He asks you for an online lecture, or asks your approval to give one to his section himself.")}</p><div id="lv-reps"><p class="lead">…</p></div>`, "req") : ""}
+  ${(m.reps || []).length ? card(repForm(m), "lv-rep") : ""}`;
   const go = async () => { const c = $("lv-c").value.replace(/\D/g, ""), msg = $("lv-jm");
     if (c.length !== 6) { msg.hidden = false; msg.className = "msg err"; msg.innerHTML = bi("الرمز 6 أرقام.", "The code has 6 digits."); return; }
     msg.hidden = false; msg.className = "msg"; msg.textContent = "…";
@@ -51,7 +49,7 @@ async function draw(u, m) {
   if (m.tch || m.own) { teacherReqs(u, m); repsAdmin(m); }
   if ((m.reps || []).length) repSide(u, m);
   const s = H().get("s"); if (s) attendance(s);
-  if (location.hash === "#start") setTimeout(() => { const e = $("lv-go"); if (e) e.scrollIntoView({behavior: "smooth", block: "center"}); }, 900);
+  if (location.hash === "#start" || Q.get("start")) setTimeout(() => { const e = $("lv-go"); if (e) e.scrollIntoView({behavior: "smooth", block: "center"}); }, 900);
   if (location.hash === "#req") setTimeout(() => { const e = $("req") || $("lv-rep"); if (e) e.scrollIntoView({behavior: "smooth"}); }, 900);
   addEventListener("hashchange", () => { const k = H().get("s"); if (k) attendance(k); });
 }
@@ -181,7 +179,7 @@ function teacherReqs(u, m) {
 
 // the representative's side: a request form, his requests, and starting an approved lecture of his own
 function repForm(m) {
-  return `<h2 style="margin-top:0" id="lv-rep">🙋 ${bi("ممثل الشعبة: محاضرة أونلاين", "Section representative: online lecture")}</h2>
+  return `<h2 style="margin-top:0">🙋 ${bi("ممثل الشعبة: محاضرة أونلاين", "Section representative: online lecture")}</h2>
     <label>${bi("الشعبة", "Section")}<select id="rq-c">${m.reps.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.sub ? " · " + esc(c.sub) : ""}</option>`).join("")}</select></label>
     <fieldset style="border:0;padding:0;margin:8px 0"><legend><b>${bi("نوع الطلب", "Request")}</b></legend>
       <label class="lv-rad"><input type="radio" name="rq-k" value="ask" checked> ${bi("أطلب من الأستاذ أن يقدّم محاضرة أونلاين", "Ask the teacher to give an online lecture")}</label>

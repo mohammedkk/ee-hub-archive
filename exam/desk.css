@@ -16,6 +16,7 @@ body.desk .kpis .kpi{border:0;border-radius:0;padding:13px 16px;background:trans
 .dk-top .lead{color:#d3e4ec!important;margin:4px 0 0!important;font-size:15px}
 .dk-top .crumb{margin:0 0 4px;color:#d3e4ec;font-size:13.5px}.dk-top .crumb a{color:#ffd3b5}
 .dk-sw{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.dk-sw:empty{display:none}
+.dk-sw button{font:inherit;font-size:14.5px;font-weight:600;color:#fff;min-height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:10px;border:1px solid #ffffff5c;background:transparent;cursor:pointer;margin-inline-start:auto;flex:none}.dk-sw button:hover{background:#ffffff2b}.dk-sw button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.dk-sw kbd{font:600 12px/1 system-ui,sans-serif;opacity:.85;direction:ltr}@media(max-width:1080px){.dk-sw kbd{display:none}}@media(max-width:700px){.dk-sw button{order:-1;margin:0}}
 .dk-sw a{color:#fff;text-decoration:none;font-size:14.5px;font-weight:600;min-height:38px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#ffffff1f}.dk-sw a:hover{background:#ffffff3b}.dk-sw a[aria-current]{background:#fff;color:#0b4f6c}
 
 /* the list of sections */

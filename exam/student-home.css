@@ -28,6 +28,7 @@ body.sh-on #me-wrap.ex>div:empty{display:none}
 
 /* the pages of the person's posts, the same row as on the work pages (exam/desk.css) */
 .sh-top .dk-sw{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:-6px}.dk-sw:empty{display:none}
+.dk-sw button{font:inherit;font-size:14.5px;font-weight:600;color:#fff;min-height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:10px;border:1px solid #ffffff5c;background:transparent;cursor:pointer;margin-inline-start:auto;flex:none}.dk-sw button:hover{background:#ffffff2b}.dk-sw button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.dk-sw kbd{font:600 12px/1 system-ui,sans-serif;opacity:.85;direction:ltr}@media(max-width:1080px){.dk-sw kbd{display:none}}@media(max-width:700px){.dk-sw button{order:-1;margin:0}}
 .dk-sw a{color:#fff;text-decoration:none;font-size:14.5px;font-weight:600;min-height:38px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;background:#ffffff1f}.dk-sw a:hover{background:#ffffff3b}
 #sh:is([data-k=own],[data-k=sub]) .sh-top{grid-template-columns:minmax(0,1fr)}
 

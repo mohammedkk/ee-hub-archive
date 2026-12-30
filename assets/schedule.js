@@ -85,7 +85,7 @@
     const nx = [nextOf("c1"), nextOf("c2")].filter(Boolean).sort((a, b) => at(a.r, "s") - at(b.r, "s"))[0]; sem = nx ? nx.k : (D.c1 || []).some(has) || !(D.c2 || []).some(has) ? "c1" : "c2";
     (function draw() { const rows = fill(D[sem]), any = rows.some(has);
       el.innerHTML = `<div class="card"><h1 style="margin-top:0">🗓️ ${esc(D.name)}</h1><p style="margin:0 0 10px">${bi("جدول المحاضرات", "Lecture timetable")}${D.teacher ? " · " + esc(D.teacher) : ""}${D.at ? `<br><small>${bi("آخر تعديل:", "Last change:")} ${new Date(D.at).toLocaleString(ar() ? "ar-IQ" : "en-GB", {timeZone: "Asia/Baghdad", dateStyle: "medium", timeStyle: "short"})}</small>` : ""}</p>${off ? `<p class="note">📴 ${bi("بدون اتصال: هذه آخر نسخة محفوظة على جهازك.", "Offline: the last copy kept on your device.")}</p>` : ""}
-        <div class="tg-tabs sd-noprint">${Object.keys(SEM).map(k => `<button type="button" data-s="${k}" aria-selected="${k === sem}">${bi(...SEM[k])}</button>`).join("")}</div><div class="sd-x"></div>
+        <div class="tg-tabs sd-noprint" role="tablist">${Object.keys(SEM).map(k => `<button type="button" data-s="${k}" role="tab" aria-selected="${k === sem}">${bi(...SEM[k])}</button>`).join("")}</div><div class="sd-x"></div>
         ${any ? `<ol class="sd-l">${rows.map((r, i) => !has(r) ? "" : `<li class="${nx && nx.k === sem && nx.i === i ? "next" : r.d && at(r, "e") < Date.now() ? "past" : ""}"><span class="sd-n">${i + 1}</span><div>${nx && nx.k === sem && nx.i === i ? `<small>🔔 ${bi("المحاضرة القادمة", "Next lecture")}</small><br>` : ""}<span class="t">${esc(r.t) || bi("بلا عنوان", "Untitled")}</span><br><small>${r.room ? "🏛️ " + esc(r.room) + (r.place ? ` (${esc(r.place)})` : "") : bi("لم تُحدَّد القاعة", "No hall yet")}</small></div><div class="w">${r.d ? esc(dayT(r.d)) : "—"}${r.s ? `<br><bdi dir="ltr">${esc(r.s)}${r.e ? " – " + esc(r.e) : ""}</bdi>` : ""}</div></li>`).join("")}</ol>` : `<p class="note">${bi("لم ينشر الأستاذ جدول هذا الفصل بعد.", "This semester's timetable is not published yet.")}</p>`}</div>`;
       el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { sem = b.dataset.s; draw(); });
       if (any) downloads(el.querySelector(".sd-x"), {id, name: D.name, teacher: D.teacher, sem, rows}); })();
@@ -107,7 +107,7 @@
       if (bad) { el.innerHTML = msg(why(bad)); return; }
       if (!got.c1 || !got.c2) { el.innerHTML = `<p>⏳ ${bi("جارٍ التحميل…", "Loading…")}</p>`; return; }
       const nx = next(); if (!sem) sem = nx ? nx.k : "c1";
-      el.innerHTML = `<div class="tg-tabs" style="margin-top:0">${Object.keys(SEM).map(k => `<button type="button" data-s="${k}" aria-selected="${k === sem}">${bi(...SEM[k])}</button>`).join("")}</div><div class="sd-m" role="status"></div><div class="sd-b"></div>`;
+      el.innerHTML = `<div class="tg-tabs" role="tablist" style="margin-top:0">${Object.keys(SEM).map(k => `<button type="button" data-s="${k}" role="tab" aria-selected="${k === sem}">${bi(...SEM[k])}</button>`).join("")}</div><div class="sd-m" role="status"></div><div class="sd-b"></div>`;
       el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { if (b.dataset.s === sem) return; if (dirty && !confirm(tx("لديك تعديلات غير محفوظة. هل تريد تركها؟", "You have unsaved changes. Leave them?"))) return; setDirty(false); draft = null; sem = b.dataset.s; draw(); });
       editing ? drawEdit() : drawView(nx);
     }

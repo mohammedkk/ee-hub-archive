@@ -30,14 +30,15 @@
   .mhl-bar b.dot{width:10px;height:10px;border-radius:50%;background:#e5372c;box-shadow:0 0 0 0 #e5372c99;animation:mhlp 1.6s infinite}
   @keyframes mhlp{0%{box-shadow:0 0 0 0 #e5372c99}70%{box-shadow:0 0 0 9px #e5372c00}100%{box-shadow:0 0 0 0 #e5372c00}}
   .mhl-bar button,.mhl-bar a{font:inherit;font-size:13px;min-height:34px;padding:3px 10px;border-radius:9px;border:1px solid #ffffff40;background:#ffffff14;color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
-  .mhl-bar .go{background:#e5372c;border-color:#e5372c}.mhl-bar .meet{background:#1a73e8;border-color:#1a73e8}.mhl-bar .code{font:700 17px/1 ui-monospace,Consolas,monospace;letter-spacing:2px;direction:ltr}
+  .mhl-bar .go{background:#c62828;border-color:#c62828}.mhl-bar .meet{background:#1a73e8;border-color:#1a73e8}.mhl-bar .code{font:700 17px/1 ui-monospace,Consolas,monospace;letter-spacing:2px;direction:ltr}
   .mhl-bar .t{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mhl-stack{position:fixed;top:118px;inset-inline-end:12px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;max-width:min(380px,calc(100vw - 24px))}
+  @media(max-width:760px){.mhl-stack{top:auto;bottom:max(12px,env(safe-area-inset-bottom));inset-inline:12px;max-width:none}}
   .mhl-inv{background:#fff;color:#12212b;border-radius:14px;box-shadow:0 8px 26px #0005;
     border-inline-start:5px solid #e5372c;padding:12px 14px;font:500 14px/1.45 "IBM Plex Sans Arabic","IBM Plex Sans",Tahoma,sans-serif}
   [data-theme=dark] .mhl-inv{background:#14303d;color:#fff}
   .mhl-inv h4{margin:0 0 4px;font-size:15px}.mhl-inv .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-  .mhl-inv button{font:inherit;font-weight:700;min-height:38px;padding:4px 12px;border-radius:9px;border:0;cursor:pointer}.mhl-inv .go{background:#e5372c;color:#fff}.mhl-inv .no{background:#0000000f;color:inherit}
+  .mhl-inv button{font:inherit;font-weight:700;min-height:38px;padding:4px 12px;border-radius:9px;border:0;cursor:pointer}.mhl-inv .go{background:#c62828;color:#fff}.mhl-inv .no{background:#0000000f;color:inherit}
   .mhl-qr{position:fixed;inset:0;z-index:2147483001;background:#fff;color:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font:600 18px "IBM Plex Sans Arabic",Tahoma,sans-serif}
   .mhl-qr .c{font:800 64px/1 ui-monospace,Consolas,monospace;letter-spacing:10px;direction:ltr}.mhl-qr button{position:absolute;top:14px;inset-inline-end:14px;font:inherit;padding:6px 14px;border-radius:9px}
   .mhl-qr #mhl-q{background:#fff;padding:10px}.mhl-qr #mhl-q img,.mhl-qr #mhl-q canvas{width:min(56vh,80vw)!important;height:auto!important;image-rendering:pixelated}
