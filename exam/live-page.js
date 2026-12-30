@@ -163,6 +163,7 @@ async function repsAdmin(m) {
 }
 
 // requests reaching the teacher: one press answers, from reasoned choices grouped under approve and decline
+const oneL = t => { const p = String(t || "").split(" | "); return p.length === 2 ? p[tx(0, 1)] : String(t || ""); };   // a ready answer is kept in both languages; each reader sees their own
 const ANS = {
   ok: [["ok1", "موافقة على الموعد المقترح", "Approved for the proposed time"], ["ok2", "موافقة، وسأرسل رابط الاجتماع قبل الموعد", "Approved; I will send the meeting link before the time"], ["ok3", "موافقة، على أن تُسجَّل المحاضرة للطلبة الغائبين", "Approved, provided the lecture is recorded for absent students"]],
   no: [["no1", "الموعد المقترح لا يناسبني، اقترح موعداً آخر", "The proposed time does not suit me; propose another"], ["no2", "الموضوع مغطّى في المحاضرة الحضورية القادمة", "The topic is covered in the next lecture in class"], ["no3", "لديّ التزام رسمي في هذا الوقت", "I have an official commitment at that time"], ["no4", "يُرجى التنسيق مع مقرر القسم أولاً", "Please coordinate with the department's coordinator first"]]
@@ -179,7 +180,7 @@ function teacherReqs(u, m) {
     const open = r => r.status === "pending" || (r.kind === "ask" && r.status === "approved"), nDone = all.filter(r => !open(r)).length;
     const L = window.__lvShowDone ? all : all.filter(open);
     box.innerHTML = L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("ممثل الشعبة", "Representative")}</th><th>${bi("نوع الطلب", "Request")}</th><th>${bi("العنوان", "Title")}</th><th>${bi("الموعد المقترح", "Proposed time")}</th><th>${bi("تاريخ الطلب", "Sent")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الإجراءات", "Actions")}</th></tr></thead><tbody>
-      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${esc(r.byName)}<br><small dir="ltr">${esc(r.by)}</small></td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}</td><td>${esc(whenL(r.when))}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}${r.ansBy && r.status !== "pending" ? `<br><small>${bi("أجاب:", "Answered by:")} <span dir="ltr">${esc(r.ansBy === m.em ? tx("أنت", "you") : r.ansBy)}</span>${r.ansAt ? " · " + when(r.ansAt) : ""}</small>` : ""}</td>
+      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${esc(r.byName)}<br><small dir="ltr">${esc(r.by)}</small></td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}</td><td>${esc(whenL(r.when))}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(oneL(r.reply))}</small>` : ""}${r.ansBy && r.status !== "pending" ? `<br><small>${bi("أجاب:", "Answered by:")} <span dir="ltr">${esc(r.ansBy === m.em ? tx("أنت", "you") : r.ansBy)}</span>${r.ansAt ? " · " + when(r.ansAt) : ""}</small>` : ""}</td>
         <td class="lv-row">${r.status === "pending" ? ansMenu(r) : ""}
           ${r.kind === "ask" && r.status === "approved" ? `<a class="btn" href="?start=1&title=${encodeURIComponent(r.title)}&cls=${encodeURIComponent(r.cid)}&rq=${encodeURIComponent(r.id)}#start">🔴 ${bi("ابدأ المحاضرة الآن", "Start it now")}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>`
       : `<p style="opacity:.75">${bi("لا توجد طلبات مفتوحة.", "No open requests.")}</p>`;
@@ -222,7 +223,7 @@ function repSide(u, m) {
   db.collection("liveReq").where("by", "==", m.em).limit(50).onSnapshot(q => {
     const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => ms(b.at) - ms(a.at));
     $("rq-mine").innerHTML = L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("نوع الطلب", "Request")}</th><th>${bi("الموضوع", "Topic")}</th><th>${bi("الموعد المقترح", "Proposed time")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الإجراءات", "Actions")}</th></tr></thead><tbody>
-      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}</td><td>${esc(whenL(r.when))}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}</td>
+      ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}</td><td>${esc(whenL(r.when))}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(oneL(r.reply))}</small>` : ""}</td>
         <td class="lv-row">${r.kind === "propose" && r.status === "approved" ? `<button class="btn" type="button" data-st="${esc(r.id)}">🔴 ${bi("ابدأ المحاضرة", "Start the lecture")}</button>` : ""}${r.status === "pending" ? `<button class="btn ghost" type="button" data-del="${esc(r.id)}">${bi("سحب الطلب", "Withdraw")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`
       : `<p style="opacity:.75">${bi("لم ترسل طلباً بعد.", "No requests yet.")}</p>`;
     $("rq-mine").onclick = async e => { const st = e.target.closest("[data-st]"), del = e.target.closest("[data-del]");

@@ -303,7 +303,7 @@
       notice("rq:" + d.id, `<h4>📥 ${bi("طلب محاضرة أونلاين", "Online lecture request")}</h4><div><b>${esc(r.title)}</b></div><div style="opacity:.8">${esc(r.byName)} · ${bi("ممثل الشعبة", "Section representative")} · ${esc(r.clsName)}</div>
         <div style="opacity:.8">${r.kind === "propose" ? bi("يطلب موافقتك ليقدّمها بنفسه", "Asks your approval to host it himself") : bi("يطلب أن تقدّمها أنت", "Asks you to give it")}</div>`, "/exam/live.html#req"); }), () => {});
     if ((m.reps || []).length) DB.collection("liveReq").where("by", "==", m.em).limit(30).onSnapshot(q => q.docs.forEach(d => { const r = d.data(); if (!/^(approved|refused)$/.test(r.status)) return;
-      notice("ra:" + d.id + ":" + r.status, `<h4>${r.status === "approved" ? "✅ " + bi("وافق الأستاذ على طلبك", "The teacher approved your request") : "❌ " + bi("اعتذر الأستاذ عن طلبك", "The teacher declined your request")}</h4><div><b>${esc(r.title)}</b></div>${r.reply ? `<div style="opacity:.8">${esc(r.reply)}</div>` : ""}`, "/exam/live.html#req"); }), () => {});
+      notice("ra:" + d.id + ":" + r.status, `<h4>${r.status === "approved" ? "✅ " + bi("وافق الأستاذ على طلبك", "The teacher approved your request") : "❌ " + bi("اعتذر الأستاذ عن طلبك", "The teacher declined your request")}</h4><div><b>${esc(r.title)}</b></div>${r.reply ? `<div style="opacity:.8">${esc(String(r.reply).split(" | ").length === 2 ? String(r.reply).split(" | ")[ar() ? 0 : 1] : r.reply)}</div>` : ""}`, "/exam/live.html#req"); }), () => {});
   }
 
   /* ---------- the 🔴 button on lab pages (hosts only) ---------- */
