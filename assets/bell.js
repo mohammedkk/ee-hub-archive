@@ -427,7 +427,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.prb || [], SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -561,6 +561,18 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           title: en() ? `${[r.title, r.name].filter(Boolean).join(" ") || d.id} asks to become a verified teacher` : `${[r.title, r.name].filter(Boolean).join(" ") || d.id} يطلب التوثيق كأستاذ`,
           body: [r.inst, r.dept, r.examSubj, d.id].filter(Boolean).join(" · ") + (en() ? " · question banks can be chosen later in the teacher panel" : " · تُختار بنوك الأسئلة لاحقاً من لوحة الأستاذ"), url: "/exam/teacher.html#requests",
           acts: [["tok", d.id, en() ? "Accept" : "قبول"], ["tno", d.id, en() ? "Refuse" : "رفض"]]}; }); put(); }, () => {}));
+    } catch (e) {} })();
+    // users' problems (exam/problems.js) and the representatives' requests (exam/reps.js), to whoever solves them now; and the answer, to the one who asked
+    (async () => { try { if (window.MHKV) return; await 0; const em = low(eu.email), own = OWN.includes(em), per = {}, put = () => { SRC.prb = Object.values(per).flat(); merge("prb"); }; let role = "", stop = []; try { role = localStorage.getItem("mhk-role:" + em) || ""; } catch (e) {}
+      const PK = {login: "لا يستطيع الدخول إلى الشعبة", notice: "لا تصله الإشعارات", mail: "مشكلة في البريد أو كلمة السر", verify: "طلب توثيق حساب طالب", data: "بيانات غير صحيحة", exam: "لا يظهر امتحانه أو درجته", other: "مشكلة"};
+      const watch = (k, q, to, url) => q.limit(30).live(s => { per[k] = s.docs.map(d => ({id: d.id, ...d.data()})).filter(t => t.to === to && t.st === "open").map(t => ({key: "pb:" + t.id + ":" + t0(t.upAt || t.at), keep: 1, nw: true, at: t0(t.upAt || t.at), em: "🧰", title: en() ? `A user's problem: ${t.name}` : `${PK[t.k] || PK.other}: ${t.name}`, body: String(t.note || t.text || "").slice(0, 200), url})); put(); }, () => {});
+      const P = db.collection("problems").where("st", "==", "open"); if (own) un.push(watch("own", P.where("to", "==", "own"), "own", "/exam/teacher.html?admin#tab=prob"));
+      if (role === "tch" && !own) { un.push(watch("tch", P.where("tch", "==", em), "tch", "/exam/teacher.html#tab=prob"));
+        un.push(db.collection("coordinators").doc(em).live(d => { const c = d.exists ? d.data() : null; stop.forEach(f => f()); stop = []; delete per.crd; delete per.rep; if (!c) return put(); stop.push(watch("crd", P.where("did", "==", c.did), "crd", "/exam/coordinator.html#tab=prob"));
+          stop.push(db.collection("depts").doc(c.did).collection("repReqs").where("st", "==", "new").limit(30).live(q => { per.rep = q.docs.map(x => { const r = x.data(), n = (r.items || []).length; return {key: "rq:" + x.id, keep: 1, nw: true, at: t0(r.at), em: "🙋", title: en() ? `Section representative: ${r.byName}` : `طلب من ممثل الشعبة: ${r.byName}`, body: [String(r.rid || "").replace(/_/g, " · "), n ? (en() ? `${n} name(s)` : `عدد الأسماء: ${n}`) : r.text].filter(Boolean).join(" · ").slice(0, 200), url: "/exam/coordinator.html#tab=cases"}; }); put(); }, () => {})); }, () => {}));
+        un.push(() => stop.forEach(f => f())); }
+      const K = "mhk-pba:" + em; let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const q = await db.collection("problems").where("em", "==", em).get(); c = {t: Date.now(), L: q.docs.map(d => ({id: d.id, ...d.data()})).filter(t => t.st === "done" && t.upBy !== em).map(t => ({id: t.id, at: t0(t.upAt), ans: String(t.ans || "").slice(0, 200)}))}; ls.set(K, c); }
+      per.mine = c.L.filter(t => t.at > Date.now() - 7 * 864e5).map(t => ({key: "pa:" + t.id + ":" + t.at, nw: true, at: t.at, em: "✅", title: en() ? "Your reported problem was answered" : "وصل الرد على المشكلة التي أرسلتها", body: t.ans, url: "/account.html#dep-notes"})); if (per.mine.length) put();
     } catch (e) {} })();
     // the department coordinator (exam/coordinator.html): the post and its level, promotions, and students' requests waiting
     (async () => { try { await 0;
