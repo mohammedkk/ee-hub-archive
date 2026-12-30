@@ -493,11 +493,11 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       SRC.mark = (await Promise.all(q.docs.filter(d => !seen[d.id]).map(async d => { const r = d.data(), t = r.title || {}; const nm = (en() ? t.en : t.ar) || t.ar || t.en || "", cn = await clsName(r.classId), gn = !cn && r.groupName || "";
         return {key: "m:" + d.id, nw: true, at: t0(r.at), em: "📝",
           title: en() ? `${r.from || "Your teacher"} sent your mark${cn || gn ? " in " + (cn || gn) : ""}` : `أرسل لك ${r.from ? "الأستاذ " + r.from : "أستاذك"} درجتك${cn ? " في شعبة " + cn : gn ? " في مجموعة " + gn : ""}`,
-          body: `${r.subject ? r.subject + " · " : ""}${nm ? nm + " · " : ""}${r.mark ?? "—"} / ${r.weight ?? "—"}`, url: "/account.html#me-msgs"}; })));
+          body: `${r.subject ? r.subject + " · " : ""}${nm ? nm + " · " : ""}${r.mark ?? "—"}/${r.weight ?? "—"}`, url: "/account.html#me-msgs"}; })));
       merge("mark"); }, () => {}));
     // the mark of a test held on paper (exam/papers.js), until the student opens My page
     un.push(db.collection("paperMarks").doc(low(eu.email)).collection("r").orderBy("at", "desc").limit(5).live(q => { const last = +ls.get("mhk-pm:" + eu.uid, 0);
-      SRC.paper = q.docs.map(d => ({id: d.id, r: d.data()})).filter(x => t0(x.r.at) > last).map(({id, r}) => ({key: "pm2:" + id + ":" + t0(r.at), nw: true, at: t0(r.at), em: "🗒️", title: en() ? `${r.from} sent your mark` : `أرسل لك الأستاذ ${r.from} درجتك`, body: `${r.subject} · ${r.title} · ${r.mark} / ${r.weight}`, url: "/account.html#me-paper"})); merge("paper"); }, () => {}));
+      SRC.paper = q.docs.map(d => ({id: d.id, r: d.data()})).filter(x => t0(x.r.at) > last).map(({id, r}) => ({key: "pm2:" + id + ":" + t0(r.at), nw: true, at: t0(r.at), em: "🗒️", title: en() ? `${r.from} sent your mark` : `أرسل لك الأستاذ ${r.from} درجتك`, body: `${r.subject} · ${r.title} · ${r.mark}/${r.weight}`, url: "/account.html#me-paper"})); merge("paper"); }, () => {}));
     // a new class opened by a teacher: every verified student hears of it (last 14 days) and may ask to join
     // read at most every 30 minutes (it used to cost up to 45 reads on every page)
     (async () => { const FK = "mhk-cfc:" + eu.uid, em = low(eu.email), since = Date.now() - 14 * 864e5; let k = ls.get(FK, null);
@@ -689,7 +689,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         for (const x of q.docs) { const v = x.data(); if (t0(v.at) < Date.now() - 14 * 864e5) continue; const key = "br:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(v.at), em: "📢", title: (en() ? "Your teacher · " : "أستاذ المقرر · ") + v.title, body: String(v.text || "").slice(0, 200), url: "/exam/my-section.html"}); } } catch (e) {} }));
       // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
-        for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
+        for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m}/${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
       ls.set(PQ, {t: Date.now(), sig, L: out}); show(out); };
     un.push(db.collectionGroup("members").where("uid", "==", eu.uid).live(async q => {
       prepOf(q.docs); MINE.clear(); q.docs.forEach(d => MINE.add(d.ref.parent.parent.id)); if (feedDraw) feedDraw();

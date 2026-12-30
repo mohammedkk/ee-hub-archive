@@ -202,7 +202,7 @@ function waitRoom() {
   $("w-title").innerHTML = bi(esc(S.ex.title.ar), esc(S.ex.title.en));
   $("w-who").textContent = S.name + " · " + S.stage;
   readiness();
-  const gate = () => { if (S.paper) return; const run = S.ex.status === "running" && G.approved(); $("w-go").hidden = !run; if (run) $("w-wait").hidden = true; };
+  const gate = () => { if (S.paper) return; if (S.ex.status === "running" && !S.ranDraw) { S.ranDraw = 1; warmOff(); if (S.rdDraw) S.rdDraw(); } const run = S.ex.status === "running" && G.approved(); $("w-go").hidden = !run; if (run) $("w-wait").hidden = true; };
   G.room(gate);
   // the teacher may end this student's exam before it opens
   S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => { const a = d.data(); if (a && a.done && !S.done && !S.paper) { S.done = true; finishedView(a); } else if (a && a.started && !a.done && !S.done && !S.paper && elsewhere(a)) otherDevice(); }, () => {}));
@@ -258,6 +258,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && wl
 
 // ---------- readiness check while waiting: tells the student what to fix, never stops them from entering ----------
 const RD = {cam: null};
+// the practice bench of the waiting room closes by itself when the exam starts or ends
+let warmX = null; const warmOff = () => { const f = warmX; warmX = null; if (f) f(); };
 async function readiness() {
   const el = $("w-ready"); el.hidden = false;
   const row = (st, a, e, btn) => `<li class="rd-${st}"><span aria-hidden="true">${{ok: "✅", bad: "⚠️", ask: "👉"}[st]}</span><span>${bi(a, e)}</span>${btn || ""}</li>`;
@@ -269,9 +271,13 @@ async function readiness() {
     if (bat) { const p = Math.round(bat.level * 100); r.push(bat.charging || p >= 20 ? row("ok", `البطارية ${p}%.`, `Battery ${p}%.`) : row("bad", `البطارية ${p}% فقط. اشحن هاتفك أو أخبر الأستاذ.`, `Battery only ${p}%. Charge the phone or tell the teacher.`)); }
     r.push(store ? row("ok", "إجاباتك تُحفظ على هاتفك أولاً بأول.", "Your answers are saved on your phone as you go.") : row("bad", "المتصفح يمنع الحفظ. أغلق وضع التصفح الخفي وافتح الصفحة من جديد.", "This browser blocks saving. Leave private browsing and open the page again."));
     if (S.prac && S.prac.photo) r.push(RD.cam === true ? row("ok", "الكاميرا تعمل.", "The camera works.") : row(RD.cam === false ? "bad" : "ask", RD.cam === false ? "الكاميرا لا تعمل. اسمح للموقع باستعمالها، ثم أعد الفحص." : "هذا الامتحان يحتاج الكاميرا. افحصها واسمح بها الآن.", RD.cam === false ? "The camera is blocked. Allow it, then check again." : "This exam needs the camera. Check it and allow it now.", `<button class="btn ghost" type="button" id="rd-cam">📷 ${bi("فحص الكاميرا", "Check the camera")}</button>`));
+    // a simulator exam: the bench is tried here, before any clock runs. Once the exam has started its time is not spent on practice
+    const sm = S.prac && S.prac.sim && S.prac.sim.v === 2 && X.simWarm && S.prac.sim.lab, wd = sm && X.simWarmed(sm);
+    if (sm && S.ex.status !== "running") r.push(row(wd ? "ok" : "ask", wd ? "تدرّبت على المحاكي وهو يعمل على جهازك." : "هذا الامتحان فيه أسئلة على المحاكي. تدرّب على التكبير وتوصيل الأسلاك الآن، بلا درجة وقبل بدء الوقت.", wd ? "You practised on the simulator and it works on your device." : "This exam has simulator questions. Practise zooming and wiring now: not marked, before the time starts.", `<button class="btn ${wd ? "ghost" : "blue"}" type="button" id="rd-sim">🧪 ${wd ? bi("إعادة التدريب", "Practise again") : bi("تدريب على المحاكي", "Practise now")}</button>`));
     el.innerHTML = `<h3>${bi("فحص الجاهزية", "Readiness check")}</h3><ul>${r.join("")}</ul>`;
+    const ws = $("rd-sim"); if (ws) ws.onclick = () => { if (!warmX) warmX = X.simWarm(sm, () => { warmX = null; draw(); }); };
     const c = $("rd-cam"); if (c) c.onclick = async () => { c.disabled = true; try { const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false}); s.getTracks().forEach(t => t.stop()); RD.cam = true; } catch (e) { RD.cam = false; } draw(); }; };
-  draw(); addEventListener("online", draw); addEventListener("offline", draw); if (bat) { bat.onlevelchange = draw; bat.onchargingchange = draw; }
+  S.rdDraw = draw; draw(); addEventListener("online", draw); addEventListener("offline", draw); if (bat) { bat.onlevelchange = draw; bat.onchargingchange = draw; }
 }
 
 // ---------- the exam ----------
@@ -660,10 +666,10 @@ function leaveExam() { wake(false); clearTimeout(keepT); keepT = null;
   G.stop(); document.body.classList.remove("inexam"); $("exam").hidden = true; $("warn").hidden = true; try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
 function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" && S.early ? bi("أنهى الأستاذ الامتحان لجميع الطلاب، فسُلّمت إجاباتك تلقائياً.", "The teacher ended the exam for everyone, so your answers were submitted.") : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
 function finishedView(a) {
-  show("done"); whyMsg(a.forced, a); G.doneNote();
-  const paint = a2 => { if (a2 && a2.score != null) $("d-score").innerHTML = `<p class="big-n">${a2.score} / ${a2.total}</p>
-    ${a2.nP != null ? `<div class="meta"><div><span>${bi("الأسئلة العملية", "Practical")}</span><b>${a2.sP} / ${a2.nP}</b></div><div><span>${bi("الأسئلة النظرية", "Theory")}</span><b>${a2.sT} / ${a2.nT}</b></div></div>` : ""}
-    ${a2.mark != null ? `<p class="lead">${bi("الدرجة", "Mark")}: <b>${a2.mark}</b> ${bi("من", "of")} ${S.ex.weight}</p>` : ""}`; };
+  warmOff(); show("done"); whyMsg(a.forced, a); G.doneNote();
+  const paint = a2 => { if (a2 && a2.score != null) $("d-score").innerHTML = `<p class="big-n"><bdi dir="ltr">${a2.score} / ${a2.total}</bdi></p>
+    ${a2.nP != null ? `<div class="meta"><div><span>${bi("الأسئلة العملية", "Practical")}</span><b><bdi dir="ltr">${a2.sP} / ${a2.nP}</bdi></b></div><div><span>${bi("الأسئلة النظرية", "Theory")}</span><b><bdi dir="ltr">${a2.sT} / ${a2.nT}</bdi></b></div></div>` : ""}
+    ${a2.mark != null ? `<p class="lead">${bi("الدرجة", "Mark")}: <b>${a2.mark}</b> ${bi("من", "of")} ${S.ex.weight}</p>` : ""}${S.mode === "on" && S.user && X.simResult ? X.simResult(S.prac && S.prac.sim, S.sid + ":" + S.user.uid, a2) : ""}`; };
   paint(a);
   if (S.ex && S.ex.review && a.mark == null) $("d-score").insertAdjacentHTML("beforeend", `<p class="msg">⏳ ${bi("أستاذك يدقّق إجاباتك، ثم تصلك الدرجة بإشعار وتُسجَّل في كشف درجاتك.", "Your teacher is checking your answers; the mark then arrives as a notification and is kept in your record.")}</p>`);
   replyToGroup();
@@ -704,8 +710,8 @@ function offlineResult(r) {
   if (S.cfg && S.cfg.h) hybSend(payload);
   const uid0 = uidNow();
   if (uid0 && typeof EXA !== "undefined") EXA.firestore().collection("examResults").doc(uid0).collection("r").doc(S.sid).onSnapshot(d => { if (!d.exists) return; const a = d.data();
-    $("d-score").hidden = false; $("d-score").innerHTML = `<p class="msg ok">${bi("📥 وصلت درجتك من الأستاذ", "📥 Your mark arrived from the teacher")}</p><p class="big-n">${a.score} / ${a.total}</p>
-      ${a.nP != null ? `<div class="meta"><div><span>${bi("الأسئلة العملية", "Practical")}</span><b>${a.sP} / ${a.nP}</b></div><div><span>${bi("الأسئلة النظرية", "Theory")}</span><b>${a.sT} / ${a.nT}</b></div></div>` : ""}
+    $("d-score").hidden = false; $("d-score").innerHTML = `<p class="msg ok">${bi("📥 وصلت درجتك من الأستاذ", "📥 Your mark arrived from the teacher")}</p><p class="big-n"><bdi dir="ltr">${a.score} / ${a.total}</bdi></p>
+      ${a.nP != null ? `<div class="meta"><div><span>${bi("الأسئلة العملية", "Practical")}</span><b><bdi dir="ltr">${a.sP} / ${a.nP}</bdi></b></div><div><span>${bi("الأسئلة النظرية", "Theory")}</span><b><bdi dir="ltr">${a.sT} / ${a.nT}</bdi></b></div></div>` : ""}
       ${a.mark != null ? `<p class="lead">${bi("الدرجة", "Mark")}: <b>${a.mark}</b> ${bi("من", "of")} ${a.weight}</p>` : ""}`; }, () => {});
   $("d-qrinfo").textContent = r.name + " · " + r.stage;
   $("d-qrinfo").insertAdjacentHTML("afterend", uidNow() ? `<p class="msg ok">${bi("📲 ستصلك نتيجتك في التطبيق (صفحة الامتحان ← نتائجي) بعد أن يصحّحها الأستاذ.", "📲 Your result will reach you in the app (Exam → My results) after the teacher marks it.")}</p>` : `<p class="msg err">${bi("لم تسجّل الدخول في التطبيق، لذلك لن تصلك النتيجة فيه. اطلبها من الأستاذ.", "You are not signed in, so the result cannot reach you in the app. Ask the teacher.")}</p>`);

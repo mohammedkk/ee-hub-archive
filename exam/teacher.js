@@ -1510,7 +1510,7 @@ async function drawStats(list, weight) {
   const items = itemStats(Q);
   const hard = Object.values(Q).filter(k => k.n >= 2 && k.ok / k.n < .5).sort((x, y) => x.ok / x.n - y.ok / y.n || y.n - x.n).slice(0, 5);
   const t = (a, e, v) => `<div><span>${bi(a, e)}</span><b>${v}</b></div>`;
-  box.innerHTML = !list.length && !exp ? "" : `<div class="meta" style="margin:10px 0">${exp ? t("دخلوا", "Entered", `${exp.length - away.length} / ${exp.length}`) : t("دخلوا", "Entered", list.length)}${t("سلّموا", "Submitted", list.filter(r => r.done).length)}${M.length ? t("المعدل", "Average", `${f(avg)} / ${weight}`) + t("أعلى درجة", "Highest", f(Math.max(...M.map(r => r.mark)))) + t("أدنى درجة", "Lowest", f(Math.min(...M.map(r => r.mark)))) + t("نسبة النجاح", "Pass rate", Math.round(M.filter(r => weight ? r.mark / weight >= .5 : pct(r) >= 50).length / M.length * 100) + "%") : ""}</div>
+  box.innerHTML = !list.length && !exp ? "" : `<div class="meta" style="margin:10px 0">${exp ? t("دخلوا", "Entered", `${exp.length - away.length}/${exp.length}`) : t("دخلوا", "Entered", list.length)}${t("سلّموا", "Submitted", list.filter(r => r.done).length)}${M.length ? t("المعدل", "Average", `${f(avg)}/${weight}`) + t("أعلى درجة", "Highest", f(Math.max(...M.map(r => r.mark)))) + t("أدنى درجة", "Lowest", f(Math.min(...M.map(r => r.mark)))) + t("نسبة النجاح", "Pass rate", Math.round(M.filter(r => weight ? r.mark / weight >= .5 : pct(r) >= 50).length / M.length * 100) + "%") : ""}</div>
     ${away.length ? `<details${S.awayOpen ? " open" : ""} id="s-away"><summary>🚫 ${bi(`لم يدخلوا (${away.length})`, `Not here (${away.length})`)}</summary><p class="lead" style="margin:6px 0">${away.map(x => esc(x.name)).join("، ")}</p></details>` : ""}
     ${out.length ? `<p class="msg err">⚠️ ${bi("نتائج من خارج قائمة الطلبة: ", "Results from outside the list: ")}${out.map(r => esc(r.name)).join("، ")}</p>` : ""}
     ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}${qPic(k.q)}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}${X.simSkillsHTML(X.simSkills(S.cfg, S.code, M), S.skillsOpen)}`;
@@ -1534,7 +1534,7 @@ function seeAnswers(r) {
 // a question done on the simulator: the three points, the recorded readings, and the student's own wiring on the bench
 function simPaper(q, v, i) {
   const o = X.simAns(v), K = X.SIM_K[q.lab], g = X.gradeOne(q, v);
-  return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${g >= q.pt ? "✅" : g ? "🟡" : "❌"} ${i + 1}. 🧪 ${bi("على المحاكي", "On the simulator")} · ${g} / ${q.pt}</b> ${X.rtlHTML(ar() ? q.t : q.te)}
+  return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${g >= q.pt ? "✅" : g ? "🟡" : "❌"} ${i + 1}. 🧪 ${bi("على المحاكي", "On the simulator")} · <bdi dir="ltr">${g} / ${q.pt}</bdi></b> ${X.rtlHTML(ar() ? q.t : q.te)}
     ${o ? `<div class="meta">${K.map((k, n) => `<div><span>${bi(...k)}</span><b>${o.k[n] >= 1 ? "✅ 1" : o.k[n] > 0 ? "🟡 " + o.k[n] : "❌ 0"}</b></div>`).join("")}</div>
       ${X.simChkTag(o, 1)}
       ${o.by === "time" ? `<p class="msg">⏱️ ${bi("انتهى وقت المحاكي قبل أن يضغط الطالب «إرسال».", "The simulator's time ran out before the student pressed Send.")}</p>` : ""}

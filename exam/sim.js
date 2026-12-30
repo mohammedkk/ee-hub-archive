@@ -50,11 +50,12 @@ document.addEventListener("click", e => { const b = e.target.closest("#fclear,#d
 addEventListener("blur", () => { if (!XM.view && H.away) setTimeout(H.away, 2500); });
 document.addEventListener("DOMContentLoaded", () => {
   const f = q.lab === "fund"; $(f ? "dl" : "fl").remove(); document.body.classList.add("xm-" + q.lab); if (XM.view) document.body.classList.add("xm-view");
+  if (q.warm) $("xm-top").hidden = true;   // the steps stand above the bench
   $("xm-task").innerHTML = `<b>🧪 ${bi("المطلوب تنفيذه", "Your task")}</b><p dir="auto"><span lang="ar" dir="rtl">${window.EXAM.rtlHTML(q.t)}</span><span lang="en">${window.EXAM.esc(q.te)}</span></p>`;
 });
 // after the lab script has started: the circuit diagram of a bench task (the trainer's tasks ask the student to work it out);
 // drawn as a picture, so that its styles do not reach the bench
-addEventListener("load", () => { try { const g = q.lab === "fund" && window.SCHEM && XM.api && window.SCHEM.draw(XM.api.circuit()); if (g) { const im = new Image(); im.alt = "circuit"; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(g.svg || g.s); $("xm-sch").appendChild(im); $("xm-schw").hidden = false; } } catch (e) { console.warn(e); } });
+addEventListener("load", () => { try { const g = q.lab === "fund" && !q.warm && window.SCHEM && XM.api && window.SCHEM.draw(XM.api.circuit()); if (g) { const im = new Image(); im.alt = "circuit"; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(g.svg || g.s); $("xm-sch").appendChild(im); $("xm-schw").hidden = false; } } catch (e) { console.warn(e); } });
 
 // opened out of sight by the teacher's dashboard (exam/sim-judge.js): mark the answer again and hand the result back
 addEventListener("load", () => { if (!H.judged) return; let r = null; try { XM.judging = 1; r = XM.api.judge(st || {}); } catch (e) { console.warn(e); } H.judged(r); });
