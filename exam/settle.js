@@ -19,10 +19,16 @@ window.SETTLE = (() => {
     if (t.k === "verify" || t.ask === "verify") return f.ver === true ? (t.who ? "الحساب موثّق طالباً، ولا حاجة إلى إجراء آخر." : "حسابك موثّق طالباً الآن. حدّث صفحتك.") : "";
     if (t.k === "login") return D.some(k => k === "wait" || k === "ver") && f.member === true ? "قُبلت في الشعبة الدراسية، ويمكنك الدخول إليها الآن." + AGAIN : "";
     if (t.k === "data") return gone(D.filter(k => k === "list" || k === "diff")) ? "بيانات حسابك مطابقة للقائمة الرسمية الآن." + AGAIN : "";
-    if (t.k === "notice" || t.k === "exam") return gone(D) ? "زال السبب المرجّح للمشكلة: اكتمل ما كان ينقص حسابك." + AGAIN : "";
+    // an exam shows only inside the section it was made for: accepted there, and known to be
+    if (t.k === "notice" || (t.k === "exam" && f.member === true)) return gone(D) ? "زال السبب المرجّح للمشكلة: اكتمل ما كان ينقص حسابك." + AGAIN : "";
     return ""; };
   // the official list's word on an email: R = the department's lists
   S.onList = (R, em, p) => { for (const r of R || []) for (const x of Object.values(r.st || {})) if (low(x.e) === em && (x.s || "on") === "on") { const same = ["stage", "section", "shift"].every(k => !r[k] || r[k] === "بدون شعبة" || (p || {})[k] === r[k]) && !!p && norm(p.name) === norm(x.n); return {list: true, diff: same}; } return {list: false, diff: false}; };
+  // the sections that accepted an account, for the developer: asked one by one, since the rules open the members' list of all sections to nobody
+  let CL = null; S.sections = async (db, uid) => { CL = CL || db.collection("classes").get().then(q => q.docs.map(d => ({id: d.id, ...d.data()})), () => { CL = null; return null; }); const L = await CL; if (!L) return null;
+    return (await Promise.all(L.map(c => db.collection("classes").doc(c.id).collection("members").doc(uid).get().then(d => (d.exists && d.data().status === "approved" ? c : null), () => null)))).filter(Boolean); };
+  // a section of the person's own year, section and study
+  S.fits = (c, p) => ["stage", "section", "shift"].every(k => !c[k] || !p[k] || c[k] === p[k] || /بدون/.test(c[k] + p[k]));
   const rows = q => q.docs.map(d => ({id: d.id, ref: d.ref, ...d.data()}));
   /* o = {db, em, name, own, did (a coordinator's department), tch} → how many were closed */
   S.run = async o => { const {db, em} = o, c = db.collection("problems"), get = q => q.get().then(rows).catch(() => []), seen = new Map();
@@ -32,12 +38,11 @@ window.SETTLE = (() => {
     const facts = who => F[who] = F[who] || (async () => { const p = (await get(db.collection("profiles").where("email", "==", who).limit(1)))[0], f = {p};
       if (o.own) { const [a, b, t] = await Promise.all([ex("approved", who), ex("blocked", who), ex("teachers", who)]); f.ver = a || t; f.blocked = b; } else if (p) f.ver = p.role === "stu" || p.role === "tch";
       return f; })();
-    const member = async (t, p) => { if (!p) return undefined; if (o.own) { const q = await db.collectionGroup("members").where("uid", "==", p.id).get().catch(() => null); if (!q) return undefined; const L = q.docs.filter(d => d.data().status === "approved"); if (!t.tch) return L.length > 0;
-        for (const d of L) { const k = await d.ref.parent.parent.get().catch(() => null); if (k && k.exists && low(k.data().ownerEmail) === low(t.tch)) return true; } return false; }
-      if (o.tch && low(t.tch) === em) { for (const k of await cls()) { const m = await k.ref.collection("members").doc(p.id).get().catch(() => null); if (m && m.exists && m.data().status === "approved") return true; } return false; } return undefined; };
+    const member = async (t, p) => { if (!p) return undefined; if (o.own) { const L = await S.sections(db, p.id); return L ? L.some(k => S.fits(k, p) && (!t.tch || low(k.ownerEmail) === low(t.tch))) : undefined; }
+      if (o.tch && low(t.tch) === em) { for (const k of await cls()) { const m = await k.ref.collection("members").doc(p.id).get().catch(() => null); if (m && m.exists && m.data().status === "approved" && S.fits(k.data ? k.data() : k, p)) return true; } return false; } return undefined; };
     for (const t of seen.values()) { const who = S.whom(t); if (!who || t.k === "mail" || (t.k === "other" && !t.ask)) continue; const f = {...await facts(who)}, D = t.diag || [], dep = o.own ? t.did : o.did;
       if (dep && (D.includes("list") || D.includes("diff"))) { const R = await rolls(dep); if (R.length) Object.assign(f, S.onList(R, who, f.p)); }
-      if (t.k === "login" || D.includes("wait")) f.member = await member(t, f.p);
+      if (t.k === "login" || t.k === "exam" || D.includes("wait")) f.member = await member(t, f.p);
       const ans = S.why(t, f); if (!ans) continue;
       try { await t.ref.update({st: "done", ans, upBy: em, upName: "المتابعة التلقائية", upAt: firebase.firestore.FieldValue.serverTimestamp()}); n++; } catch (e) { if (e.code !== "permission-denied") console.warn("settle", e.code || e); } }
     // a verification request of an account verified by another way meanwhile
