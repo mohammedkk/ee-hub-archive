@@ -255,7 +255,7 @@
     const mb = !mine ? "" : `<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25)"><div style="display:flex;justify-content:space-between;gap:8px"><b>📋 ${bi("اكتمال الملف", "Profile completeness")}</b><b>${pct}%</b></div>
       <div style="height:10px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden;margin-top:6px"><div style="height:100%;width:${pct}%;background:${m.length ? "#d32f2f" : "#16a34a"}"></div></div>
       ${m.length ? `<p style="margin:8px 0">🔴 <b>${bi("ينقصك:", "Missing:")}</b> ${m.map(x => bi(x[0], x[1])).join(bi("، ", ", "))}</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="pf-fix">✏️ ${bi("إكمال الملف", "Complete my profile")}</button>${m.some(x => /هاتف/.test(x[0])) ? ` <a class="btn ghost" href="#a-phone">📱 ${bi("توثيق الرقم", "Verify phone")}</a>` : ""}</div>`
-        : `<p style="margin:8px 0 0;color:#16a34a;font-weight:700">✅ ${bi("ملفك مكتمل.", "Your profile is complete.")}</p>`}</div>`;
+        : `<p style="margin:8px 0 0;color:light-dark(#166534,#4ccb7f);font-weight:700">✅ ${bi("ملفك مكتمل.", "Your profile is complete.")}</p>`}</div>`;
     return `<div id="pf-str" style="margin-top:14px;padding:14px;border-radius:14px;border:1.5px solid ${col}66;background:${col}12">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><b>💪 ${lv ? bi("قوة الملف والمستوى", "Profile strength and level") : bi("قوة الملف", "Profile strength")}</b>${bdg}</div>${h}${mb}</div>`;
   }

@@ -1220,7 +1220,7 @@ def write_sw(teach):
     imgs += [u for u in ("/icons/favicon-48.png",) if (ROOT / u.lstrip("/")).exists()]
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
-    assets += ["/exam/settle.js", "/exam/board.js", "/exam/my-section.js", "/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/sim-judge.js", "/exam/sim-teacher.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/decide.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/daychg.js", "/exam/section.js", "/exam/secdist.js", "/exam/secmarks.js", "/exam/secwork.js"]
+    assets += ["/exam/quick.js", "/assets/update.js", "/exam/settle.js", "/exam/board.js", "/exam/my-section.js", "/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/sim-judge.js", "/exam/sim-teacher.js", "/exam/sim-warm.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/decide.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/daychg.js", "/exam/ttreq.js", "/exam/section.js", "/exam/secdist.js", "/exam/secmarks.js", "/exam/secwork.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")
@@ -1250,7 +1250,7 @@ def write_sw(teach):
     for a in assets: h.update(a.encode())
     for u in imgs: h.update((ROOT / u.lstrip("/")).read_bytes())
     for u in assets:
-        if u.startswith(("/exam/", "/hub/")): h.update((ROOT / u.split("?")[0].lstrip("/")).read_bytes())
+        if u.startswith(("/exam/", "/hub/", "/assets/update.js")): h.update((ROOT / u.split("?")[0].lstrip("/")).read_bytes())
     cache = "eehub-" + h.hexdigest()[:10]
     # a plain version number for people: it goes up by one each time the app's content changes (shown in «حول التطبيق»)
     vf = ROOT / "assets" / "version.json"
@@ -1265,6 +1265,13 @@ def write_sw(teach):
     if vd.get("cache") != cache:
         import datetime
         vd = {"n": int(vd.get("n", 0)) + 1, "cache": cache, "date": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%Y-%m-%d %H:%M")}
+        # `log`: what was published and when (assets/update.js counts the versions a device missed and the three hours from the first of them).
+        # It continues the log of origin/main, so versions built here and never published are not in it. Fetch before the build that is pushed.
+        try: pub = json.loads(subprocess.run(["git", "show", "origin/main:assets/version.json"], cwd=ROOT, capture_output=True, text=True).stdout)
+        except Exception: pub = {}
+        log = [x for x in pub.get("log", []) if x["n"] < vd["n"]]
+        if not log and pub.get("n") and pub.get("date"): log = [{"n": pub["n"], "t": int(datetime.datetime.strptime(pub["date"] + " +0300", "%Y-%m-%d %H:%M %z").timestamp() * 1000)}]
+        vd["log"] = (log + [{"n": vd["n"], "t": int(datetime.datetime.now().timestamp() * 1000)}])[-40:]
         vf.write_text(json.dumps(vd, ensure_ascii=False), encoding="utf-8")
     (ROOT / "assets" / "offline-list.json").write_text(json.dumps({"cache": cache, "urls": urls}, ensure_ascii=False), encoding="utf-8")
     def stamp(u):   # the content's stamp in the service worker; an outside address carries its version in itself
@@ -1279,6 +1286,9 @@ const PRE=%s;
 const SUM=%s;
 // «حول التطبيق» asks the running copy which version it is
 self.addEventListener('message',e=>{if(e.data==='ver'&&e.source)e.source.postMessage({ver:VER})});
+// with the person's permission (assets/update.js) an installed app looks for a new version while it is closed; never on mobile data
+const quiet=e=>{if(e.tag==='mhk-update'&&!(self.navigator.connection&&self.navigator.connection.type==='cellular'))e.waitUntil(self.registration.update())};
+self.addEventListener('periodicsync',quiet);self.addEventListener('sync',quiet);
 self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{const c=cs.find(x=>x.url.includes('/exam/'));return c?c.focus().then(w=>w&&w.navigate?w.navigate(u):0):self.clients.openWindow(u)}))});
 // a slow phone connection must not hold an update back: the new version takes over after 20 s at most, the saving goes on behind it
 // Only what changed is downloaded: SUM holds a stamp of each file's content. A file whose stamp is the same in the copy already on the device is

@@ -268,3 +268,10 @@ test('the official list decides a linked student\'s section: neither the page no
   await C('kd','د');await yes(pr('sara',{section:'د'}));await yes(join('sara','kd'));
   // taken off the lists (the year emptied): the page is their own again
   await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),DD,'people',mail('ali')),{stage:'',section:'',shift:''}));await yes(pr('ali',{section:'ج'}))});
+test('a teacher asks to change a lecture; the coordinator answers once',async()=>{
+  const rid='الأولى_أ_صباحي',x={i:'a',k:'move',d:'2026-12-31',f:'08:30',e:'10:30',c:'x',t:'t',te:mail('tch'),h:'1',kd:'',w:'y',to:{d:'2027-01-03',f:'08:30',e:'10:30',h:'1'}},R=(u,o={},id='q1')=>setDoc(doc(db(u),D,'ttReqs',id),{em:mail(u),n:'t',rid,x,st:'new',at:now(),...o}),A=(u,o={},id='q1')=>upd(u,D+'/ttReqs/'+id,{st:'ok',reply:'',by:mail(u),doneAt:now(),...o});
+  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),D,'tt',rid),{stage:'الأولى',section:'أ',shift:'صباحي',ay:'y',cells:[],pub:true}));
+  await yes(R('tch'));await no(R('ali',{},'q2'));await no(R('tch',{em:mail('c1')},'q3'));await no(R('tch',{st:'ok'},'q3'));await no(R('tch',{rid:'none'},'q3'));await no(R('tch',{x:{...x,k:'sub'}},'q3'));
+  await yes(getDocs(query(collection(db('tch'),D,'ttReqs'),where('em','==',mail('tch')))));await no(getDoc(doc(db('ali'),D,'ttReqs/q1')));await yes(getDocs(query(collection(db('c1'),D,'ttReqs'),where('st','==','new'))));
+  await no(A('tch'));await no(A('far'));await no(updateDoc(doc(db('c1'),D,'ttReqs/q1'),{st:'ok',reply:'',by:mail('c1'),doneAt:now()}));await no(A('c1',{x:{}}));await yes(A('c1'));await no(A('c1',{st:'no'}));await no(deleteDoc(doc(db('tch'),D,'ttReqs/q1')));
+  await yes(R('tch',{},'q4'));await yes(deleteDoc(doc(db('tch'),D,'ttReqs/q4')))});

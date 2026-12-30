@@ -241,6 +241,17 @@ service cloud.firestore {
           && request.resource.data.by == email() && request.resource.data.at == request.time;
         allow delete: if crdAt(did, 1);
       }
+      // A teacher asks for a change to a lecture on one date (exam/ttreq.js): their own request, answered once by the coordinator, the deputy or the developer.
+      match /ttReqs/{id} {
+        function tq() { return request.resource.data; }
+        allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        allow create: if staff() && tq().keys().hasOnly(['em', 'n', 'rid', 'x', 'st', 'at']) && tq().em == email() && tq().st == 'new' && tq().at == request.time
+          && tq().n is string && tq().n.size() <= 80 && tq().rid is string && tq().rid.size() <= 120 && exists(/databases/$(database)/documents/depts/$(did)/tt/$(tq().rid))
+          && tq().x is map && tq().x.keys().size() <= 14 && tq().x.k in ['off', 'move'] && tq().x.c is string && tq().x.c.size() <= 100 && tq().x.w is string && tq().x.w.size() <= 150;
+        allow update: if crdAt(did, 1) && logged() && resource.data.st == 'new' && tq().diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'by', 'doneAt', 'lg'])
+          && tq().st in ['ok', 'no'] && tq().by == email() && tq().doneAt == request.time && tq().reply is string && tq().reply.size() <= 500;
+        allow delete: if owner() || (verified() && resource.data.em == email() && resource.data.st == 'new');
+      }
       // Evening-study lecture pay (exam/evepay.js): one form a month for each teacher. The teacher sends their own and may change it until it is
       // approved; the coordinator (not the deputy) sets the hourly rate and approves or returns it, and prepares the paper form of a teacher
       // with no account (te = ''); the head of the department alone gives the last signature. The hours are the teacher's: nobody else edits them.

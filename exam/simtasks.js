@@ -79,5 +79,11 @@ X.simAns = v => { try { const o = typeof v === "string" ? JSON.parse(v) : null; 
 // answer never came (ended by the invigilator, past the exits, a dead phone) that work is what gets marked.
 X.simDraftId = id => String(id).replace(/^sim-/, "simd-");
 X.simKept = (id, ans) => { const o = /^sim-\d+$/.test(id) && ans ? X.simAns(ans[X.simDraftId(id)]) : null; return o ? JSON.stringify({...o, by: "kept"}) : undefined; };
+// answered questions: a task still open on the simulator is not one yet, and one kept for a student who never sent it counts once
+X.nAnswered = ans => { const a = ans || {}; return Object.keys(a).filter(k => a[k] !== "" && a[k] !== null && a[k] !== undefined && !/^simd-/.test(k)).length; };
+// what is on the bench of a task that is still open: {c: cords, r: readings}
+X.simNow = (id, ans) => { const o = ans && !ans[id] ? X.simAns(ans[X.simDraftId(id)]) : null; return o ? {c: Array.isArray(o.cords) ? o.cords.length : 0, r: Array.isArray(o.rows) ? o.rows.length : 0} : null; };
+// the student's wiring to be shown: the circuit the last reading was taken on, when the board was changed or cleared after it
+X.simShown = o => { const r = (Array.isArray(o.rows) ? o.rows : []).filter(x => x && x.s && Array.isArray(x.s.w)).pop(), rec = !!r && JSON.stringify(r.s.w) !== JSON.stringify(o.cords); return {rec, state: rec ? {...o, cords: r.s.w, S: r.s.S || o.S, tb: r.s.tb || o.tb} : o}; };
 X.SIM_K = {fund: [["بناء الدائرة", "Circuit"], ["ضبط الأجهزة", "Settings"], ["القراءات المسجّلة", "Recorded readings"]], dig: [["عمل الدائرة", "Circuit works"], ["الدوائر المتكاملة وتغذيتها", "ICs and their supply"], ["جدول الحقيقة المسجّل", "Recorded truth table"]]};
 })();

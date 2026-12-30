@@ -56,7 +56,7 @@ async def main():
         if os.environ.get("SHOT"): await p.locator("#s-watch").screenshot(path=os.environ["SHOT"] + ".watch.png")
         w = await p.inner_text("#s-watch"); ok("who is out now is listed with an end button", "مريم صالح" in w and "(1)" in w and await vis(p, "[data-wend=s3]"), w)
         t = await p.inner_text("#s-rows tr[data-u=s3]"); ok("outside the exam's list is marked; the listed student is not", "من خارج قائمة" in t and "من خارج قائمة" not in await p.inner_text("#s-rows tr[data-u=s1]"), t)
-        t = await p.inner_text("#s-stats"); ok("the listed student counts as entered", "1 / 1" in t and "لم يدخلوا" not in t, t)
+        t = await p.inner_text("#s-stats"); ok("the listed student counts as entered", "1/1" in t and "لم يدخلوا" not in t, t)
         await p.click("[data-endx=s1]"); await p.click("#endx [data-y]"); ok("a reason is required", "سبباً واحداً" in await p.inner_text("#endx"))
         await p.check("#endx [value=talk]"); await p.check("#endx [value=other]"); await p.fill("#endx [data-o] input", "سبب مكتوب"); await p.wait_for_timeout(200)
         if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"])
