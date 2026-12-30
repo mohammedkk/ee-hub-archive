@@ -424,7 +424,12 @@ function render() {
   if (nb) body = `<p class="msg" style="margin-top:0">${bi("⚠️ في هذا الامتحان لا يمكنك الرجوع إلى سؤال سابق. إذا لم تعرف الجواب اضغط «تجاوز» وانتقل إلى السؤال التالي.", "⚠️ In this exam you cannot go back. If you do not know an answer, press Skip.")}</p>` + body;
   $("x-body").innerHTML = body; $("x-body").scrollTop = 0;
   $("x-body").querySelectorAll("input[type=radio]").forEach(r => r.onchange = () => { setAns(q, q.ty === "tf" ? r.value === "true" : +r.value); render(); });
-  const nv = $("numv"); if (nv) nv.oninput = () => setAns(q, nv.value.trim());
+  // a number written with its unit, or with a slip of the finger, is pointed out while the student can still correct it
+  const nv = $("numv"), numCheck = q.ty === "num" || q.ty === "pracR" || q.ty === "pracX" ? document.createElement("p") : null;
+  if (numCheck) { numCheck.className = "msg err"; numCheck.setAttribute("role", "alert"); numCheck.innerHTML = bi("هذا ليس رقمًا صالحًا، ولن تُحتسب الإجابة. اكتب الرقم وحده دون الوحدة، مثل 1.85", "This is not a valid number and will not be marked. Type the number alone, without the unit, e.g. 1.85");
+    nv.closest(".numin").after(numCheck); }
+  const numSee = () => { if (!numCheck) return; const bad = !!nv.value.trim() && !X.numOk(nv.value); numCheck.hidden = !bad; nv.setAttribute("aria-invalid", bad); };
+  if (nv) { numSee(); nv.oninput = () => { setAns(q, nv.value.trim()); numSee(); }; }
   const pb = $("ph-btn"); if (pb) pb.onclick = openCam;
   const so = $("sim-open"); if (so) so.onclick = () => openSim(q);
   $("x-prev").disabled = S.cur === 0; $("x-next").hidden = S.cur === n - 1; $("x-prev").hidden = nb;
