@@ -61,6 +61,8 @@ service cloud.firestore {
 
     // «قسم الهندسة الكهربائية» and «الهندسه الكهربائيه» are one department: spelling and the word قسم / جامعة do not matter
     function plain(v) { return v.trim().replace('[أإآ]', 'ا').replace('ة', 'ه').replace('ى', 'ي').replace('^(قسم|جامعه|الجامعه) +', ''); }
+    // the department's own key (exam/crd-core.js did): جامعة واسط + قسم الهندسة الكهربائية → واسط~الهندسه-الكهربائيه
+    function didOf(u, d) { return (plain(u) + '~' + plain(d)).replace('[ /]+', '-').lower(); }
     function sameDept(d) { return d.get('univ', '') is string && d.get('dept', '') is string
       && plain(d.get('univ', '')) == plain(crdDoc().univ) && plain(d.get('dept', '')) == plain(crdDoc().dept); }
     // the line of the coordinator's register that a change to a student's account names, written in the same batch
@@ -226,6 +228,16 @@ service cloud.firestore {
         allow create, update: if crdAt(did, 1)
           && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'cells', 'pub', 'pubAt', 'lg', 'by', 'at']) && logged()
           && request.resource.data.cells is list && request.resource.data.cells.size() <= 80 && request.resource.data.pub is bool
+          && request.resource.data.by == email() && request.resource.data.at == request.time;
+        allow delete: if crdAt(did, 1);
+      }
+      // Changes on one date (exam/daychg.js): cancelled, postponed, another hall or teacher. One document for a section; read as its timetable is.
+      match /ttx/{rid} {
+        allow read: if sees(did) || person();
+        allow create, update: if crdAt(did, 1)
+          && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'L', 'by', 'at', 'lg']) && logged()
+          && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
+          && request.resource.data.L is list && request.resource.data.L.size() <= 80
           && request.resource.data.by == email() && request.resource.data.at == request.time;
         allow delete: if crdAt(did, 1);
       }
@@ -661,6 +673,15 @@ service cloud.firestore {
           let p = get(/databases/$(database)/documents/profiles/$(uid)).data; let c = cl();
           return (!(c.get('stage', '') in ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'ماجستير', 'دكتوراه']) || same(p, c, 'stage')) && same(p, c, 'section') && same(p, c, 'shift');
         }
+        // where the department's official list puts this student. The department is the section's teacher's, never what the student wrote: someone
+        // tied to a name on a list enters that list's section alone; in a section that has an official list, a name not tied to it waits for the teacher
+        function seat() {
+          let c = cl(); let tp = /databases/$(database)/documents/teachers/$(c.get('ownerEmail', '-'));
+          let t = exists(tp) ? get(tp).data : {}; let d = didOf(t.get('inst', ''), t.get('dept', ''));
+          let pp = /databases/$(database)/documents/depts/$(d)/people/$(email()); let o = exists(pp) ? get(pp).data : {};
+          return o.get('stage', '') != '' ? (same(o, c, 'stage') && same(o, c, 'section') && same(o, c, 'shift'))
+            : !exists(/databases/$(database)/documents/depts/$(d)/rolls/$(c.get('stage', '') + '_' + c.get('section', '') + '_' + c.get('shift', '')));
+        }
         allow read: if verified() && (request.auth.uid == uid || owner() || (teacher() && cl().ownerEmail == email()));
         // any registered (verified-email) user may ask to join with the code; the class teacher accepts
         allow create: if verified() && request.auth.uid == uid && request.resource.data.status == 'pending'
@@ -673,7 +694,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'status', 'at', 'auto']) && request.resource.data.at == request.time
           && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && exists(/databases/$(database)/documents/approved/$(email()))
-          && cl().get('stage', '') in ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'ماجستير', 'دكتوراه'] && cl().get('section', '') != '' && fits(uid);
+          && cl().get('stage', '') in ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'ماجستير', 'دكتوراه'] && cl().get('section', '') != '' && fits(uid) && seat();
         // refused or removed: the student may only ask again, and the teacher decides
         allow update: if verified() && request.auth.uid == uid && resource.data.status == 'rejected' && request.resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
@@ -1312,7 +1333,16 @@ service cloud.firestore {
       allow list: if staff()
         || (verified() && request.query.limit != null && request.query.limit <= 8
             && (resource.data.role == 'own' || (student() && (resource.data.role == 'tch' || (myStage() != '' && resource.data.stage == myStage())))));
+      // A student tied to a name on the department's official list: the year, section and study are the list's. They may be brought in line with it,
+      // never away from it, nor may the department be changed to get out from under it. Corrections go to the coordinator.
+      function studyKept() {
+        let n = request.resource.data; let d = didOf(resource.data.get('univ', ''), resource.data.get('dept', ''));
+        let pp = /databases/$(database)/documents/depts/$(d)/people/$(email()); let o = exists(pp) ? get(pp).data : {};
+        return o.get('stage', '') == '' || (didOf(n.get('univ', ''), n.get('dept', '')) == d && kept(n, o, 'stage') && kept(n, o, 'shift') && (o.get('section', '') == 'بدون شعبة' || kept(n, o, 'section')));
+      }
+      function kept(n, o, k) { return n.get(k, '') == resource.data.get(k, '') || n.get(k, '') == o.get(k, ''); }
       allow create, update: if verified() && request.auth.uid == uid
+        && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['univ', 'dept', 'stage', 'section', 'shift']) || studyKept())
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',
              'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd', 'lg', 'lock'])

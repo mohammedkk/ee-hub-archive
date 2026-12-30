@@ -53,7 +53,7 @@ function draw(db, u, em, old, p, done) {
   f.addEventListener("input", () => { $("rr-m").hidden = true; });
   f.onsubmit = async e => { e.preventDefault(); if (document.activeElement) document.activeElement.blur();
     const r = {email: em, status: "pending", at: firebase.firestore.FieldValue.serverTimestamp(), want}; f.querySelectorAll("[data-k]").forEach(i => { r[i.dataset.k] = i.value.trim().slice(0, i.tagName === "TEXTAREA" ? 1000 : 120); });
-    if (r.name.split(/\s+/).length < 3) return bad("name", bi("اكتب اسمك الثلاثي كاملاً.", "Write your full three-part name."));
+    if (!X.realName(r.name)) return bad("name", bi("اكتب اسمك الثلاثي كاملاً.", "Write your full three-part name."));
     for (const [k, a, x, , need, , t] of F) { if (t && want !== "tch") { delete r[k]; continue; } if (need && !r[k]) return bad(k, bi(`اختر ${a} من القائمة.`, `Choose: ${x}.`)); const i = q(k); if (i.validationMessage) return bad(k, bi(`${a}: غير موجود في القائمة. اختر اقتراحاً، أو «غير ذلك» لكتابة الاسم.`, `${x}: not on the list. Choose a suggestion, or “Other”.`)); }
     r.phone = r.phone.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)); if (r.phone.replace(/\D/g, "").length < 10) return bad("phone", bi("اكتب رقم هاتف صحيحاً.", "Enter a valid phone number."));
     if (want === "tch") { r.examSubj = lines(r.subjects)[0].slice(0, 120); r.stage = lines(r.stage).join("، ").slice(0, 120); }   // the course shown beside the teacher's name

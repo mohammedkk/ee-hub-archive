@@ -204,7 +204,7 @@
   const phDue = () => !!(window.SiteNav && SiteNav.phoneDue && SiteNav.phoneDue());   // asked for from level 3 only
   function missing(p) {
     const m = [], need = (ok, ar, en) => { if (!ok) m.push([ar, en]); };
-    need(String(p.name || "").trim().split(/\s+/).length >= 3, "الاسم الثلاثي", "Full name (three parts)");
+    need(X.realName(p.name), "الاسم الثلاثي", "Full name (three parts)");
     need(p.handle && p.handle !== autoH(p.email) && !new RegExp("^" + autoH(p.email).slice(0, 15).replace(/\./g, "\\.") + "\\d{4}$").test(p.handle), "اسم المستخدم (يوزر) من اختيارك", "A username of your choice");
     need(p.univ || /^(خريج إعدادية|بلا مرحلة)$/.test(p.stage), p.role === "tch" ? "الجامعة أو المؤسسة" : "الجامعة", "University");
     need(p.dept || /^(خريج إعدادية|بلا مرحلة)$/.test(p.stage), "القسم", "Department"); need(p.spec || /^(خريج إعدادية|بلا مرحلة)$/.test(p.stage), "التخصص", "Specialisation");
@@ -413,6 +413,10 @@
     if (window.MHKPhone) window.MHKPhone.row($("pf-phone"));
     // the fields the developer set are shown closed, with a request to change them (exam/owner-profile.js)
     const LK = p.lock || [], shut = () => { if (LK.length && window.OWNPROF) OWNPROF.mine($("pf-dlg"), {db, u: ME, p}); }; if (LK.length) { if (window.OWNPROF) shut(); else loadJS("/exam/owner-profile.js").then(shut, () => {}); }
+    // tied to a name on the official list: the year, section and study are the list's (the rules hold to it too); a mistake is told to the coordinator
+    if (p.role === "stu") (async () => { for (let i = 0; i < 40 && !window.MHKRoster; i++) await new Promise(r => setTimeout(r, 250)); const did = window.MHKRoster && MHKRoster.did(p.univ, p.dept); if (!did) return; const d = await db.collection("depts").doc(did).collection("people").doc(low(ME.email)).get().catch(() => null), o = d && d.exists ? d.data() : null; if (!o || !o.stage || !$("pf-dlg")) return;
+      const F = {stage: o.stage, section: /بدون/.test(o.section || "") ? "" : o.section, shift: o.shift}; ["univ", "dept", "stage", "section", "shift"].forEach(k => { const i = $("pf-dlg").querySelector(`[data-ac="${k}"]`); if (!i || i.disabled || (k in F && !F[k])) return; if (F[k]) i.value = F[k]; i.disabled = true; i.title = document.documentElement.dataset.lang === "en" ? "From the department's official list" : "حسب القائمة الرسمية للقسم"; const s = i.closest("label"); if (s && !s.querySelector(".lk")) s.insertAdjacentHTML("afterbegin", '<span class="lk" aria-hidden="true">🔒 </span>'); });
+      if (!$("pf-off")) $("pf-m").insertAdjacentHTML("beforebegin", `<p class="msg" id="pf-off">🔒 ${bi("القسم والمرحلة والشعبة والدراسة من القائمة الرسمية للقسم. إن كان فيها خطأ فأرسل مشكلة «بيانات غير صحيحة» من صفحتك إلى مقرر القسم.", "Department, year, section and study come from the official list. If something is wrong, report “wrong details” from your page to the coordinator.")}</p>`); })();
     const say = (h, ok) => { const m = $("pf-m"); m.hidden = false; m.className = ok ? "msg ok" : "msg err"; m.innerHTML = h; };
     $("pf-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await shrink(f); $("pf-av").innerHTML = avatar({photo, name: p.name}, 72); } catch (x) { say(bi("تعذّرت قراءة الصورة.", "Could not read the image.")); } };
     $("pf-nophoto").onclick = () => { photo = ""; $("pf-av").innerHTML = avatar({name: p.name}, 72); };
@@ -430,7 +434,7 @@
     }).catch(() => {});
     $("pf-id").onchange = async e => { const f = e.target.files[0]; if (!f) return; const m = $("pf-idm"); m.hidden = false; m.className = "msg"; m.innerHTML = "⏳ " + bi("جارٍ قراءة الهوية… (أول مرة قد تأخذ دقيقة)", "Reading the ID… (the first time may take a minute)");
       try { await loadOCR(); const r = await Tesseract.recognize(f, "ara+eng"); const {found, lines} = parseID(r.data.text || ""); const ks = Object.keys(found);
-        ks.forEach(k => { if (k === "name") $("pf-name").value = found.name; else syncPick(k, found[k]); });
+        ks.forEach(k => { if (k === "name") { if (!$("pf-name").disabled) $("pf-name").value = found.name; } else { const i = $("pf-dlg").querySelector(`[data-ac="${k}"]`); if (!i || !i.disabled) syncPick(k, found[k]); } });
         m.className = ks.length ? "msg ok" : "msg err";
         m.innerHTML = (ks.length ? "✅ " + bi(`مُلئ ${ks.length} حقل. راجعها قبل الحفظ.`, `${ks.length} fields filled. Check them before saving.`) : bi("لم أتعرّف على الحقول. هذا ما قرأته، انسخ منه:", "Could not find the fields. This is what was read; copy from it:"))
           + `<details style="margin-top:6px"${ks.length ? "" : " open"}><summary>${bi("النص المقروء", "Text read")}</summary><div style="white-space:pre-wrap;font-size:.9em;max-height:180px;overflow:auto">${esc(lines.join("\n"))}</div></details>`;
@@ -440,6 +444,7 @@
     $("pf-save").onclick = async () => {
       const held = k => LK.includes(k), name = held("name") ? p.name : $("pf-name").value.trim().slice(0, 80), h = held("handle") ? low(p.handle) : low($("pf-handle").value), bio = held("bio") ? p.bio || "" : $("pf-bio").value.trim().slice(0, 300); if (held("photo")) photo = p.photo || "";
       if (!name) return say(bi("اكتب اسمك.", "Type your name."));
+      if (!held("name") && name !== p.name && !X.realName(name)) return say(bi("اكتب اسمك الثلاثي بالحروف (ثلاثة أجزاء على الأقل، كل جزء حرفان أو أكثر)، لا رموزاً.", "Type your full name in letters (three parts or more), not symbols."));
       if (h !== low(p.handle) && !HANDLE.test(h)) return say(bi("اسم المستخدم من 3 إلى 20: أحرف إنجليزية صغيرة وأرقام و _ و . فقط.", "Username: 3–20 of a–z, 0–9, _ and ."));
       const sb = $("pf-save"), sl = sb.innerHTML; sb.disabled = true; sb.innerHTML = `⏳ ${bi("جارٍ الحفظ…", "Saving…")}`;
       try {

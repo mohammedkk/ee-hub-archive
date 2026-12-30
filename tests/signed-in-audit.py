@@ -3,7 +3,7 @@ Every tab of the developer's, coordinator's, head's and teacher's dashboards, an
 database (tests/fake-firebase.js; nothing leaves the machine, every person is invented). Each free text in it carries an HTML injection:
 the run fails if one is drawn as HTML instead of text, if a script throws, or if a phone screen scrolls sideways.
 Usage: python3 tests/signed-in-audit.py        (CHROME=/path/to/chrome for a browser of your own)"""
-import asyncio, json, http.server, threading, functools, os, sys
+import asyncio, datetime, json, http.server, threading, functools, os, sys
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); EXTRA = ""
 class H(http.server.SimpleHTTPRequestHandler):
@@ -59,6 +59,8 @@ def full():
      **{D+'/repReqs/r%d'%i:{'rid':'الأولى_أ_صباحي','em':'s1@x.iq','byName':'x','kind':k,'items':[{'i':'k1','n':'x','nn':'x'}],'text':'x','st':t,'reply':'x','at':T(-1)} for i,(k,t) in enumerate((('fix','new'),('add','ok')))},
      **{'problems/s%d@x.iq~login%d'%(i,i):{'em':'s%d@x.iq'%i,'name':'x','role':'stu','did':DID,'k':'login','text':'x','diag':['ver'],'tch':'crd@x.iq','cls':'x','to':to,'st':'open','ask':'','done':['x'],'note':'x','ans':'x','by':'s1@x.iq','byName':'x','upName':'x','at':T(-1)} for i,to in ((1,'tch'),(2,'crd'),(3,'own'))},
      D+'/sent/الأولى_أ_صباحي':{'stage':'الأولى','section':'أ','shift':'صباحي','ay':'2026-2027','names':['x','x'],'sids':['k1','k2'],'lk':[],'ems':['s1@x.iq'],'to':['crd@x.iq'],'cls':[],'at':T(-1)},'joinCodes/ABCDEFGHIJ':{'label':'x','stage':P,'max':9,'used':0,'active':True,'by':O,'byName':'x','until':T(5),'at':T(-1)}})
+    e[D+'/tt/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','ay':'2026-2027','pub':True,'by':'crd@x.iq','at':T(-3),'cells':[{'d':d,'s':0,'c':'x','t':'x','te':'crd@x.iq','h':'x','k':'x'} for d in range(6)]}   # a timetable, and changes to it on one date
+    e[D+'/ttx/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','by':'crd@x.iq','at':T(-1),'L':[{'i':'x%d'%n,'k':k,'d':(datetime.date.today()+datetime.timedelta(days=n)).isoformat(),'f':'08:30','e':'10:30','c':'x','t':'x','te':'crd@x.iq','h':'x','kd':'x','w':'x','nt':'x','ne':'','to':{'d':(datetime.date.today()+datetime.timedelta(days=n+1)).isoformat(),'f':'10:30','e':'12:30','h':'x'}} for n,k in enumerate(('off','move','hall','sub'))]}
     e['profiles/lockedperson1']={'email':'lk@x.iq','name':'x','handle':'lkd','bio':'x','role':'tch','univ':P,'college':P,'dept':P,'title':'x','lock':['name','title'],'joined':T(-5),'lastSeen':T(-1)}   # details the developer locked, and a request to change them
     e['fixReqs/lockedperson1']={'email':'lk@x.iq','name':'x','want':{'name':'x','title':'x'},'note':'x','st':'new','at':T(-1)}
     e['classes/c1/board/b1']={'title':'x','text':'x','pin':True,'by':'crd@x.iq','byName':'x','at':T(-1)}; e[D+'/ann/a2']={'title':'x','text':'x','to':'all','src':'dean','byName':'x','by':'crd@x.iq','at':T(-1)}
@@ -89,7 +91,7 @@ def full():
 CHECK = """()=>({raw:[...document.querySelectorAll('img[src="xq"]')].map(i=>i.parentElement.outerHTML.slice(0,160)),js:document.querySelectorAll('a[href^="javascript:__x"]').length,
  txt:(document.body.innerText.match(/onerror=__x/g)||[]).length,ovf:document.documentElement.scrollWidth-innerWidth,ran:!!window.__x})"""
 own, crd, head, stu, new, lkd = [({"uid": u, "email": e, "name": P}, r) for u, e, r in [("o1", O, "own"), ("u1", "crd@x.iq", "tch"), ("h1", "hd@x.iq", "tch"), ("s1", "s1@x.iq", "stu"), ("s2", "s2@x.iq", "sub"), ("lockedperson1", "lk@x.iq", "tch")]]
-PAGES = [(own, "/exam/teacher.html?admin"), (own, "/account.html"), (own, "/account.html?id=lockedperson1"), (lkd, "/account.html#edit"), (own, "/team/"), (own, "/admin.html"), (crd, "/exam/coordinator.html"), (crd, "/exam/teacher.html"), (crd, "/account.html"), (crd, "/team/"), (crd, "/teachers/"),
+PAGES = [(own, "/exam/teacher.html?admin"), (own, "/account.html"), (own, "/account.html?id=lockedperson1"), (lkd, "/account.html#edit"), (own, "/team/"), (own, "/admin.html"), (own, "/exam/coordinator.html"), (crd, "/exam/coordinator.html"), (crd, "/exam/teacher.html"), (crd, "/account.html"), (crd, "/team/"), (crd, "/teachers/"),
          (crd, "/exam/section.html#c=c1"), (crd, "/exam/section.html"), (crd, "/exam/dept.html"), (crd, "/exam/invigilator.html"), (crd, "/timetable/"), (head, "/exam/coordinator.html"), (head, "/exam/dept.html"), (stu, "/account.html"), (stu, "/exam/dept.html"), (stu, "/exam/tasks.html"), (stu, "/exam/my-section.html"), (crd, "/exam/my-section.html"), (crd, "/exam/my-section.html#c=c1"), (own, "/exam/my-section.html#c=c1"), (stu, "/exam/"), (stu, "/team/"),
          (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html"), (crd, "/exam/live.html#s=lv1"), (stu, "/exam/live.html"), (own, "/exam/live.html"), (head, "/exam/committee.html"), (crd, "/exam/tasks.html"), (crd, "/exam/booking.html"), (crd, "/exam/devices.html"), (stu, "/exam/safety.html")]
 async def main():

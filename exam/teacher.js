@@ -930,7 +930,9 @@ const simPool = () => { const l = simLab(); return X.simPool(l.lab, l.own ? chos
 const simMin = () => Math.min(60, Math.max(2, Math.round(+$("sx-m").value || 8)));
 const simK = () => !$("sx-on").checked ? 0 : Math.min(12, simPool().length, Math.max(1, Math.round(+$("sx-k").value || 1)));
 const simCfg = p => { const k = simK(), l = simLab(); return !k ? p : Object.assign(p || {none: 1}, {sim: {v: 2, lab: l.lab, k, m: simMin(), x: l.own ? chosenX() : []}}); };
+if ($("sx-list")) $("sx-list").onclick = () => X.simBrowse(simLab().lab, simPool(), simMin());
 function sxInfo() {
+  if ($("sx-list")) $("sx-list").disabled = !simPool().length;
   const l = simLab(), P = simPool(), on = $("sx-on").checked; $("sx-box").hidden = !on; if (l.own) $("sx-lab").value = l.lab; $("sx-lab").disabled = l.own; if (!on) return;
   $("sx-info").innerHTML = P.length ? bi(`المهام المتاحة من التجارب المختارة: ${P.length}، من ${l.own ? "التجارب " + [...new Set(P.map(t => t.x))].join("، ") : "كل تجارب المحاكي"}.`, `Tasks available: ${P.length}${l.own ? ", from experiments " + [...new Set(P.map(t => t.x))].join(", ") : ", from all the simulator's experiments"}.`)
     : `⚠️ ${bi("لا توجد مهمة على المحاكي للتجارب المختارة. اختر تجربة أخرى من خطوة «البنك والتجارب».", "No simulator task for the chosen experiments. Choose another one in the bank and experiments step.")}`;
@@ -1511,9 +1513,9 @@ async function drawStats(list, weight) {
   box.innerHTML = !list.length && !exp ? "" : `<div class="meta" style="margin:10px 0">${exp ? t("دخلوا", "Entered", `${exp.length - away.length} / ${exp.length}`) : t("دخلوا", "Entered", list.length)}${t("سلّموا", "Submitted", list.filter(r => r.done).length)}${M.length ? t("المعدل", "Average", `${f(avg)} / ${weight}`) + t("أعلى درجة", "Highest", f(Math.max(...M.map(r => r.mark)))) + t("أدنى درجة", "Lowest", f(Math.min(...M.map(r => r.mark)))) + t("نسبة النجاح", "Pass rate", Math.round(M.filter(r => weight ? r.mark / weight >= .5 : pct(r) >= 50).length / M.length * 100) + "%") : ""}</div>
     ${away.length ? `<details${S.awayOpen ? " open" : ""} id="s-away"><summary>🚫 ${bi(`لم يدخلوا (${away.length})`, `Not here (${away.length})`)}</summary><p class="lead" style="margin:6px 0">${away.map(x => esc(x.name)).join("، ")}</p></details>` : ""}
     ${out.length ? `<p class="msg err">⚠️ ${bi("نتائج من خارج قائمة الطلبة: ", "Results from outside the list: ")}${out.map(r => esc(r.name)).join("، ")}</p>` : ""}
-    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}${qPic(k.q)}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}`;
+    ${hard.length ? `<details${S.hardOpen ? " open" : ""} id="s-hard"><summary>📉 ${bi("أكثر الأسئلة التي أخطأ فيها الطلاب", "Questions most students missed")}</summary>${hard.map(k => `<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${Math.round(k.ok / k.n * 100)}%</b> <small>(${k.ok}/${k.n})</small> ${X.rtlHTML(k.q.t || "")}${qPic(k.q)}</div>`).join("")}</details>` : ""}${itemsHTML(items, S)}${X.simSkillsHTML(X.simSkills(S.cfg, S.code, M), S.skillsOpen)}`;
   itemsUI(items, S);
-  [["s-away", "awayOpen"], ["s-hard", "hardOpen"], ["s-items", "itemsOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
+  [["s-away", "awayOpen"], ["s-hard", "hardOpen"], ["s-items", "itemsOpen"], ["s-skills", "skillsOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
 }
 // how far a typed number is from the right one, beside the error the question accepts
 const numNote = (q, v) => { if (q.ty !== "num") return ""; const x = Number(X.digits(v).trim().replace(",", ".")), a = +q.a, tol = q.tol != null ? +q.tol : 2, has = v !== undefined && v !== null && v !== "" && Number.isFinite(x) && a;
@@ -1848,7 +1850,7 @@ function remMissing(p) {
   const m = [], nm = String(p.name || "").trim().replace(/\s+/g, " ");
   // the name as in official papers: three parts, in Arabic letters, and a person's name (not a title, a place or a nickname)
   const odd = /\b(the|of|and|engineering|university|college|department|great|warrior|king|eng|student)\b|[:@\d_]/i.test(nm);
-  if (nm.split(" ").length < 3 || odd) m.push(nm ? `الاسم الثلاثي الحقيقي كما في الوثائق الرسمية (المسجّل حالياً: «${nm}»)` : "الاسم الثلاثي");
+  if (!(X.realName ? X.realName(nm) : nm.split(" ").length >= 3) || odd) m.push(nm ? `الاسم الثلاثي الحقيقي كما في الوثائق الرسمية (المسجّل حالياً: «${nm}»)` : "الاسم الثلاثي");
   else if (/[A-Za-z]/.test(nm) && !/[\u0600-\u06FF]/.test(nm)) m.push(`كتابة الاسم الثلاثي بالحروف العربية كما في الوثائق الرسمية (المسجّل حالياً: «${nm}»)`);
   REM_FIELDS.forEach(([k, l]) => { if (p.role === "tch" && /^(stage|section|shift)$/.test(k)) return; if (!String(p[k] || "").trim()) m.push(l); });
   return m;

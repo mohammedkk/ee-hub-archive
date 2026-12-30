@@ -216,6 +216,10 @@ test('a request to verify a student names the student, so the approval is not th
 test('the bell\'s questions: each asks only for what waits for them',async()=>{
   const Q=(u,...w)=>getDocs(query(collection(u===own?as(own):db(u),'problems'),where('st','==','open'),...w,limit(30)));await yes(Q(own,where('to','==','own')));await yes(Q('c1',where('did','==','w~ee')));await yes(Q('tch',where('tch','==',mail('tch'))));await no(Q('ali',where('to','==','own')));await no(Q('far',where('did','==','w~ee')));
   await yes(getDocs(query(collection(db('c1'),D,'repReqs'),where('st','==','new'),limit(30))));await no(getDocs(query(collection(db('ali'),D,'repReqs'),where('st','==','new'),limit(30))))});
+test('changes to the timetable on one date: written by the coordinator or the deputy with a line in the register, read by the department',async()=>{
+  const o={stage:'الأولى',section:'أ',shift:'صباحي',L:[{i:'a',k:'off',d:'2026-12-31',f:'08:30',e:'10:30',c:'x'}]},id='الأولى_أ_صباحي',W=(u,x=o,k=id)=>put(u,D+'/ttx/'+k,st(u,x));
+  await yes(W('c1'));await no(W('tch'));await no(W('ali'));await no(W('far'));await no(W('c1',o,'other'));await no(W('c1',{...o,extra:1}));await no(W('c1',{...o,L:Array(81).fill(o.L[0])}));await no(setDoc(doc(db('c1'),D,'ttx',id),st('c1',o)));
+  await yes(getDoc(doc(db('ali'),D,'ttx',id)));await yes(getDocs(collection(db('tch'),D,'ttx')));await no(getDoc(doc(db('plain'),D,'ttx',id)))});
 // The page's own saving code (exam/crd-core.js, C.wb) on the real database and rules: read, merge, write in one transaction.
 const W={document:{documentElement:{dataset:{}}},location:{origin:''}};W.window=W;new Function('window','document','location',readFileSync('exam/crd-core.js','utf8'))(W,W.document,W.location);const CW=W.CRD;   // in this realm: Firestore refuses objects of another
 const WB=u=>{const d=db(u),b=CW.wb(d,d.doc(D)),l=d.collection(D+'/log').doc();b.set(l,{k:'roll',t:'x',by:mail(u),byName:u,at:now()});b.lg=l.id;b.d=d;return b},OPT=(u,b,o={})=>({ay:'2026-2027',stamp:v=>({...v,lg:b.lg,by:mail(u),at:now()}),sent:x=>({names:Object.values(x).map(q=>q.n),sids:Object.keys(x),lk:[],ems:[]}),rep:true,...o});
@@ -247,3 +251,20 @@ test('the section\'s board: its teacher writes, its accepted students read',asyn
   await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,'classes/k1'),{name:'k',ownerEmail:mail('tch')});await setDoc(doc(d,'classes/k1/members/ali'),{uid:'ali',email:mail('ali'),status:'approved'});await setDoc(doc(d,'classes/k1/members/sara'),{uid:'sara',email:mail('sara'),status:'pending'})});
   const b=(u,i,o={})=>setDoc(doc(db(u),'classes/k1/board',i),{title:'t',text:'x',pin:false,by:mail(u),byName:u,at:now(),...o}),r=u=>getDocs(collection(db(u),'classes/k1/board'));await yes(b('tch','1'));await no(b('ali','2'));await no(b('c1','3'));await no(b('tch','4',{by:mail('ali')}));await no(b('tch','5',{title:''}));await no(b('tch','6',{html:'x'}));
   await yes(r('tch'));await yes(r('ali'));await no(r('sara'));await no(r('c1'));await yes(updateDoc(doc(db('tch'),'classes/k1/board/1'),{pin:true}));await no(updateDoc(doc(db('tch'),'classes/k1/board/1'),{title:'z'}));await no(updateDoc(doc(db('ali'),'classes/k1/board/1'),{pin:false}));await yes(deleteDoc(doc(db('tch'),'classes/k1/board/1')))});
+test('the official list decides a linked student\'s section: neither the page nor the join code gets around it',async()=>{
+  const DD='depts/واسط~الهندسه-الكهربائيه',C=(id,sec,x={})=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'classes',id),{name:id,ownerEmail:mail('tch'),code:id,stage:'الأولى',section:sec,shift:'صباحي',...x}));
+  await C('ka','أ');await C('kb','ب');await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,'teachers',mail('tch')),{banks:[],inst:'جامعة واسط',dept:'قسم الهندسة الكهربائية'});
+    for(const k of ['أ','ب'])await setDoc(doc(d,DD,'rolls','الأولى_'+k+'_صباحي'),{stage:'الأولى',section:k,shift:'صباحي',st:{}});
+    await setDoc(doc(d,DD,'people',mail('ali')),{name:'ali',stage:'الأولى',section:'أ',shift:'صباحي'});
+    for(const u of ['ali','sara'])await setDoc(doc(d,'profiles',u),{email:mail(u),name:u,role:'stu',bio:'',handle:u,...U,stage:'الأولى',section:'أ',shift:'صباحي'})});
+  const pr=(u,o)=>updateDoc(doc(db(u),'profiles',u),o),join=(u,k,st='approved')=>setDoc(doc(db(u),'classes',k,'members',u),{uid:u,email:mail(u),name:u,at:now(),status:st,...(st==='approved'?{auto:true}:{})});
+  await no(pr('ali',{section:'ب'}));await no(pr('ali',{stage:'الثانية'}));await no(pr('ali',{shift:'مسائي'}));await no(pr('ali',{dept:'قسم آخر'}));await no(pr('ali',{univ:'',section:'ب'}));await no(pr('ali',{section:deleteField()}));
+  await yes(pr('ali',{bio:'mine',lastSeen:now()}));await yes(pr('ali',{dept:'الهندسه الكهربائيه'}));await yes(pr('sara',{section:'ب'}));   // spelling is free; sara is on no list yet
+  // a page that names section B by an older slip: still not in B at once, and it may be put right
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'profiles/ali'),{section:'ب'}));await no(join('ali','kb'));await yes(pr('ali',{section:'أ'}));await yes(join('ali','ka'));
+  // not tied to the list of a section that has one: asks, and the teacher answers
+  await no(join('sara','kb'));await yes(join('sara','kb','pending'));
+  // a section with no official list: as before
+  await C('kd','د');await yes(pr('sara',{section:'د'}));await yes(join('sara','kd'));
+  // taken off the lists (the year emptied): the page is their own again
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),DD,'people',mail('ali')),{stage:'',section:'',shift:''}));await yes(pr('ali',{section:'ج'}))});
