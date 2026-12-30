@@ -286,7 +286,8 @@ function updates() {
     if (/^\/team\//.test(path) && document.querySelector('iframe[src*="/exam/teacher"]')) return true;
     return false;
   };
-  const protectedWork=()=>activeExam() || dirty || !!document.querySelector("input:focus,textarea:focus,select:focus,[contenteditable=true]:focus");
+  const register=/^\/exam\/(attendance|live|booking|safety)\.html$/.test(location.pathname);   // a register or a live lecture may be open on the hall screen: never reload under it
+  const protectedWork=()=>activeExam() || register || dirty || !!document.querySelector("input:focus,textarea:focus,select:focus,[contenteditable=true]:focus");
   const manualAllowed=()=>!activeExam() && (!protectedWork() || confirm("تأكد من حفظ عملك قبل التحديث. هل تريد المتابعة؟ / Save your work before updating. Continue?"));
   window.MHKAppUpdate={protectedWork,manualAllowed};
   // Unsaved edits must not disappear because a background update arrived.
@@ -358,8 +359,8 @@ const LEVEL_MIN = [0, 300, 900, 1800, 3000];   // students
 const levelMins = role => (role === "tch" ? [0, 300, 900, 1800] : LEVEL_MIN);   // teachers have four levels: new, active (5 h), advanced (15 h), distinguished (30 h)
 const PLUS_MIN = 60;   // one evaluation point (Plus) from a teacher = an hour on the total (assets/merit.js; the rules hold the same number)
 const LEVELS = {
-  stu: [["◽", "طالب جديد", "New student", "#64748b"], ["🌱", "طالب نشِط", "Active student", "#16a34a"], ["⚡", "طالب متقدّم", "Advanced student", "#2563eb"], ["🔷", "طالب خبير", "Expert student", "#7c3aed"], ["👑", "طالب مميّز", "Distinguished student", "#c58a00"]],
-  tch: [["◽", "أستاذ جديد", "New teacher", "#64748b"], ["🌱", "أستاذ نشِط", "Active teacher", "#16a34a"], ["⚡", "أستاذ متقدّم", "Advanced teacher", "#2563eb"], ["👑", "أستاذ مميّز", "Distinguished teacher", "#c58a00"]]
+  stu: [["◽", "طالب جديد", "New student", "#64748b"], ["🌱", "طالب نشِط", "Active student", "#15803d"], ["⚡", "طالب متقدّم", "Advanced student", "#2563eb"], ["🔷", "طالب خبير", "Expert student", "#7c3aed"], ["👑", "طالب مميّز", "Distinguished student", "#c58a00"]],
+  tch: [["◽", "أستاذ جديد", "New teacher", "#64748b"], ["🌱", "أستاذ نشِط", "Active teacher", "#15803d"], ["⚡", "أستاذ متقدّم", "Advanced teacher", "#2563eb"], ["👑", "أستاذ مميّز", "Distinguished teacher", "#c58a00"]]
 };
 // what each student level adds (each level keeps the ones below it); a teacher's are in exam/role-perms.js
 const PERKS = [[],
@@ -380,7 +381,7 @@ const aiCap = n => (n >= 4 ? 120 : n >= 3 ? 80 : 40);
 const groupCap = n => (n >= 3 ? 3 : n >= 2 ? 1 : 0);
 // a name in its level's colour with the level's sign (level 1 stays plain); level 5 shines gold
 const nameHTML = (name, role, n, escd) => { const L = LEVELS[role]; if (L) n = Math.min(n, L.length); const x = L && n >= 2 && L[n - 1]; if (!x) return escd;
-  return `<span class="lvl-name lvl-${n}" title="${x[1]}" style="color:${x[3]};font-weight:800${n >= L.length ? ";text-shadow:0 0 8px rgba(197,138,0,.45)" : ""}">${escd}</span> <span aria-hidden="true">${x[0]}</span>`; };
+  return `<span class="lvl-name lvl-${n}" title="${x[1]}" style="color:${({"#15803d": "light-dark(#15803d,#3fc373)", "#2563eb": "light-dark(#2563eb,#7ea8ff)", "#7c3aed": "light-dark(#7c3aed,#b794ff)", "#c58a00": "light-dark(#8a6100,#e6b13a)"})[x[3]] || x[3]};font-weight:800${n >= L.length ? ";text-shadow:0 0 8px rgba(197,138,0,.45)" : ""}">${escd}</span> <span aria-hidden="true">${x[0]}</span>`; };
 const levelOf = (min, role) => levelMins(role).reduce((l, m, i) => (min || 0) >= m ? i : l, 0);
 const level = (role, min) => { const L = LEVELS[role]; if (!L) return null; const i = levelOf(min, role), x = L[i];
   return {n: i + 1, icon: x[0], ar: x[1], en: x[2], color: x[3], next: levelMins(role)[i + 1] || null, min: min || 0}; };
