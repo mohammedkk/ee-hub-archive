@@ -459,7 +459,7 @@ function xmJudge(a) {
   let sn = null, un = 0, bad = 0; const out = [], bit = x => x === 0 || x === 1; S.power = 1;
   (Array.isArray(a.rows) ? a.rows : []).slice(0, 400).forEach(r => { if (!r || !Array.isArray(r.i) || !Array.isArray(r.o) || r.i.length !== E.ins.length || !r.i.every(bit)) { bad++; return; } if (r.s) sn = r.s; if (!sn) { un++; return; }
     xmPut(sn.w, sn.tb); S.out = {}; E.ins.forEach((x, k) => { S.sw[+x.slice(1) - 1] = r.i[k]; }); let e = evaluate(S, J, cords); e = evaluate(S, J, cords);
-    const o = E.outs.map(x => (e.val(x) === 1 ? 1 : 0)), th = E.fx(r.i); if (!o.every((v, k) => v === r.o[k])) { bad++; return; } out.push({e: E.id, i: r.i, o, th, ok: th.every((v, k) => v === o[k])}); });
+    const o = E.outs.map(x => (e.val(x) === 1 ? 1 : 0)), th = E.fx(r.i); if (!o.every((v, k) => v === r.o[k])) { bad++; return; } out.push({e: E.id, s: sn, i: r.i, o, th, ok: th.every((v, k) => v === o[k])}); });
   rows = out; xmPut(a.cords, a.tb); S.out = {};
   return {k: xmAnswer().k, un, bad};
 }
@@ -469,7 +469,13 @@ function xmStart(d) {
   if (Array.isArray(d.sw)) S.sw = S.sw.map((x, k) => (d.sw[k] ? 1 : 0)); if (XM.view) S.power = 1;
   XM.api = {rows: () => rows.length, answer: xmAnswer, judge: xmJudge};
 }
+// the best of the wirings the rows were recorded on and the one on the board now: a board cleared after recording loses nothing
 function xmAnswer() {
+  const now = xmMark(), keep = [cords, S.tb, J, S.out, R], sum = m => m.k[0] + m.k[1] + m.k[2]; let best = now.k;
+  [...new Map(rows.filter(r => r.s).map(r => [JSON.stringify(r.s), r.s])).values()].slice(-6).forEach(s => { xmPut(s.w, s.tb); S.out = {}; const m = xmMark(); if (sum(m) > sum({k: best})) best = m.k; });
+  [cords, S.tb, J, S.out, R] = keep; now.k = best; return now;
+}
+function xmMark() {
   const f = nets(J, cords), chipOf = id => { const b = BLOCKS.find(x => x.id === id); return b && (b.chip || S.tb[id]); }, blk = w => [...new Set(w.flat().map(j => (/^(\w+)\.\d+$/.exec(j) || [])[1]).filter(Boolean))];
   const fed = id => { const ic = ICS[chipOf(id)]; return ic && f('VCC') !== f('GND') && f(`${id}.${ic.vcc}`) === f('VCC') && f(`${id}.${ic.gnd}`) === f('GND'); };
   const mine = blk(cords).filter(fed).map(chipOf), chips = [...new Set(blk(E.w).map(chipOf))].every(c => mine.includes(c)) ? 1 : 0;

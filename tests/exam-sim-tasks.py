@@ -41,7 +41,7 @@ async def main():
                     m = await mark(); good = m[0] == 3 and m0[0] == 0
                     full = json.loads(await f.evaluate("()=>MHKXM.finish()")); q["id"] = "sim-1"; J = lambda o: p.evaluate(JUDGE, [name, q, json.dumps(o)]); c = []
                     c.append((await J(full))[0] == "ok")
-                    if name == "fund": c.append((await J({**full, "cords": []}))[0] == "ok")   # tidied up after recording
+                    r = await J({**full, "cords": []}); c.append(r[0] == "ok" and await p.evaluate("([q,o])=>EXAM.gradeOne(q,JSON.stringify(o))", [q, {**full, "cords": [], "k": r[1]}]) == 3)   # tidied up after recording
                     b = json.loads(json.dumps(full))                                             # one cord taken out of what was recorded on
                     for x in b["rows"]:
                         if x.get("s"): x["s"]["w"] = x["s"]["w"][1:]

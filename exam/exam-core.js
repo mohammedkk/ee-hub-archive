@@ -84,8 +84,9 @@ X.numOk = v => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(X.digits(v).
 X.gradeOne = (q, v) => {
   // done on the simulator (exam/sim.js): up to q.pt points, one for each of circuit, settings and readings
   if (q.ty === "sim" && q.v2) { const o = X.simAns(v), c = o && Array.isArray(o.cords) ? o.cords.length : 0, r = o && Array.isArray(o.rows) ? o.rows.length : 0;
-    // the marks must rest on work: another task's answer, a circuit without cords or readings that were never recorded count nothing
-    return o && !(q.e && o.e !== q.e) ? Math.round([c ? o.k[0] : 0, c ? o.k[1] : 0, r ? o.k[2] : 0].reduce((s, x) => s + (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0), 0) * 100) / 100 : 0; }
+    // the marks must rest on work: another task's answer, an empty bench with nothing recorded counts nothing
+    // (a bench cleared after recording keeps its points: the readings carry the circuit they were taken on, exam/sim-judge.js)
+    return o && !(q.e && o.e !== q.e) ? Math.round([c || r ? o.k[0] : 0, c || r ? o.k[1] : 0, r ? o.k[2] : 0].reduce((s, x) => s + (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0), 0) * 100) / 100 : 0; }
   if (q.rejected || v === undefined || v === null || v === "" || !["string","number","boolean"].includes(typeof v)) return 0;
   if (q.ty === "txt" && q.k === "bits" && /^sim-\d+$/.test(q.id || "")) return typeof v === "string" && v === q.a ? 1 : 0;
   if (q.ty === "txt") return typeof v !== "boolean" && X.normTxt(v, q.any) === X.normTxt(q.a, q.any) ? 1 : 0;

@@ -100,7 +100,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <div class="warn" id="warn" hidden><h2>⚠️ <span lang="ar">خرجت من شاشة الامتحان</span><span lang="en">You left the exam screen</span></h2><p id="warn-t"></p><button class="btn big" id="b-back" type="button" style="max-width:360px"><span lang="ar">العودة إلى الامتحان</span><span lang="en">Back to the exam</span></button></div>
 
 <script src="/exam/lib/qrcode.min.js"></script>
-<script src="/exam/exam-core.js?v=494f41e5"></script>
+<script src="/exam/exam-core.js?v=653f7d82"></script>
 <script src="/exam/simtasks.js?v=16a32279"></script>
 <script src="/exam/guard.js?v=0d7cca86"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -112,7 +112,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="/exam/exam-fb.js?v=60ae52aa"></script>
 <script src="/exam/rollmatch.js?v=b2406643"></script>
 <script src="/exam/markstate.js?v=ff64a79a"></script>
-<script src="/exam/student.js?v=7b5b34d3"></script>
+<script src="/exam/student.js?v=7ead344f"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))})()</script>

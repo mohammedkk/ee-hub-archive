@@ -486,16 +486,29 @@ function simTaskBody(q, v, n) {
 }
 function openSim(q) {
   if (SIM.q || S.done || S.ans[q.id]) return;
-  const k = simEndKey(q); if (!S.ex.qt && !LS.get(k)) LS.set(k, Date.now() + q.m * 60000);
-  SIM = {q, end: S.ex.qt ? qEnd : () => LS.get(k)};   // with a clock per question the server's stamp counts
+  const k = simEndKey(q);
+  SIM = {q, end: S.ex.qt ? qEnd : () => LS.get(k) || Infinity};   // the task's time starts when the bench is really on the screen (simLoad)
+    // with a clock per question the server's stamp counts
   window.MHKSIM = {q, state: simDraft(q), saved: j => { if (SIM.q === q) simKeep(q, j); }, away: () => { if (SIM.q && !document.hasFocus() && !document.hidden) exitEvent(); }};
   const d = document.createElement("div"); d.className = "simfull"; d.id = "simx";
   d.innerHTML = `<div class="xbar"><div class="who">🧪 ${bi("السؤال العملي على المحاكي", "Practical question on the simulator")}</div><div class="timer" id="sim-t">--:--</div><button class="btn green" type="button" id="sim-fin">✅ ${bi("إكمال وإرسال النتائج", "Finish and send")}</button></div>
     <div class="simq" id="sim-q" hidden role="alertdialog"></div><iframe src="/exam/sim.html" title="simulator"></iframe>`;
-  $("exam").appendChild(d);
+  $("exam").appendChild(d); simLoad(q, k);
   $("sim-fin").onclick = () => { const b = $("sim-q"), api = simApi(), n = api ? api.rows() : 0; if (!api) return;
     b.innerHTML = `<b>${n ? bi(`سجّلت ${n} قراءة. بعد الإرسال يُقفل المحاكي ولا تستطيع تعديل هذا السؤال.`, `${n} readings recorded. After sending, the simulator locks and this question cannot be changed.`) : bi("⚠️ لم تسجّل أي قراءة بعد. إذا أرسلت الآن تخسر درجة القراءات.", "⚠️ You have not recorded any reading. Sending now loses the readings mark.")}</b><div class="row"><button class="btn green" type="button" data-y>${bi("إرسال", "Send")}</button><button class="btn ghost" type="button" data-n>${bi("العودة إلى المحاكي", "Back to the simulator")}</button></div>`;
     b.hidden = false; b.querySelector("[data-y]").onclick = () => finishSim(""); b.querySelector("[data-n]").onclick = () => { b.hidden = true; }; };
+}
+// a connection that drops before the bench is loaded: say so and offer another try, instead of an empty frame with a running clock
+function simLoad(q, k) {
+  const t0 = Date.now(), fr = $("simx").querySelector("iframe"), box = $("sim-q");
+  const h = setInterval(() => {
+    if (SIM.q !== q || !fr.isConnected) return clearInterval(h);
+    if (simApi()) { clearInterval(h); if (box.dataset.load) { delete box.dataset.load; box.hidden = true; } if (!S.ex.qt && !LS.get(k)) LS.set(k, Date.now() + q.m * 60000); return; }
+    if (Date.now() - t0 < 9000 || box.dataset.load) return;
+    clearInterval(h); box.dataset.load = 1; box.hidden = false;
+    box.innerHTML = `<b>📶 ${bi("لم يُفتح المحاكي، والسبب غالباً ضعف الإنترنت. إجاباتك محفوظة. تأكد من الاتصال ثم أعد المحاولة.", "The simulator did not open, most likely because of a weak connection. Your answers are safe. Check the connection and try again.")}${S.ex.qt || LS.get(k) ? "" : " " + bi("وقت المهمة لم يبدأ بعد.", "The task's time has not started.")}</b><div class="row"><button class="btn green" type="button" data-again>🔄 ${bi("إعادة المحاولة", "Try again")}</button></div>`;
+    box.querySelector("[data-again]").onclick = () => { delete box.dataset.load; box.hidden = true; const n = document.createElement("iframe"); n.title = "simulator"; n.src = "/exam/sim.html"; fr.replaceWith(n); simLoad(q, k); };
+  }, 250);
 }
 const simApi = () => { try { const w = $("simx").querySelector("iframe").contentWindow.MHKXM; return w && w.api ? w : null; } catch (e) { return null; } };
 // take the results, lock the question and close the bench

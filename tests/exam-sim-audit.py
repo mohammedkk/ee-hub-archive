@@ -13,7 +13,8 @@ def sim(lab, x, k=1, **ex):
     s = data(att={}); s["exam"]["exams/E1"].update({"prac": {"none": 1, "sim": {"v": 2, "lab": lab, "k": k, "m": 8, "x": x}}, "nb": 1, **ex}); return s
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"])
+        eng = os.environ.get("ENGINE", "chromium")   # ENGINE=webkit: the engine of every browser on an iPhone
+        br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"]) if eng == "chromium" else await getattr(pw, eng).launch()
         async def stu(sd):
             c0 = br.new_context
             async def touch(**k): return await c0(**k, has_touch=True, is_mobile=True)
@@ -65,6 +66,15 @@ async def main():
         # 3. time runs out with the bench open
         p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); await touch(p, f, '.fj[data-j="S1+"]'); await touch(p, f, '.fj[data-j="M2.V"]'); await p.wait_for_timeout(600)
         await p.evaluate("()=>{const n=Date.now;Date.now=()=>n()+9*60000}"); await p.wait_for_timeout(2500); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("time up: what was wired is sent", s.get("by") == "time" and len(s.get("cords", [])) == 1, at); await p.context.close()
+        # the connection drops before the bench opens: told so, the clock does not start, and another try works
+        p = await stu(sim("fund", [1])); await begin(p); stop = lambda r: r.abort(); await p.route("**/exam/sim.html", stop)
+        for _ in range(12):
+            if await p.query_selector("#sim-open"): break
+            await p.click("#x-next"); await p.wait_for_timeout(150)
+        await p.tap("#sim-open"); await p.wait_for_selector("#sim-q [data-again]", timeout=14000); k = "()=>Object.keys(localStorage).filter(k=>k.includes('exam-qend-')).length"
+        ok("no connection: the student is told and the task's time has not started", "لم يبدأ بعد" in await p.inner_text("#sim-q") and await p.evaluate(k) == 0)
+        await p.unroute("**/exam/sim.html"); await p.tap("#sim-q [data-again]"); await p.wait_for_timeout(2500)
+        ok("another try opens the bench and starts the time", any("sim.html" in f.url for f in p.frames) and await p.evaluate("()=>!!document.querySelector('#simx iframe').contentWindow.MHKXM.api&&document.getElementById('sim-q').hidden") and await p.evaluate(k) == 1); await p.context.close()
         # 4. the digital trainer
         p = await stu(sim("del003", [4])); await begin(p); f = await to_sim(p); io = await f.evaluate("()=>MHKXM.q.io"); print("  digital", io); a, y = io["i"][0], io["o"][0]
         for x, z in (("VCC", "not1.14"), ("GND", "not1.7"), (a, "not1.1"), ("not1.2", y)):
