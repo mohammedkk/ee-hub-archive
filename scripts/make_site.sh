@@ -8,13 +8,8 @@ set -euo pipefail
 OUT="${1:-_site}"
 rm -rf "$OUT" && mkdir -p "$OUT"
 # copy the tracked files, minus everything that is not part of the site
-git ls-files -z | grep -zvE '^(tests/|scripts/|\.github/|node_modules/|firestore[^/]*\.rules$|.*\.gs$|firebase\.json$|[^/]*\.md$|LOCAL-BACKUP|package(-lock)?\.json$|\.gitignore$)' \
+git ls-files -z | grep -zvE '^(tests/|scripts/|\.github/|node_modules/|firestore[^/]*\.(rules|json)$|.*\.gs$|firebase\.json$|(.*/)?[^/]*\.md$|LOCAL-BACKUP|package(-lock)?\.json$|\.gitignore$)' \
   | xargs -0 -I{} cp --parents {} "$OUT/"
-# minify the site's scripts; a file that does not minify cleanly is kept as it is
-n=0; kept=0
-while IFS= read -r -d '' f; do
-  case "$f" in */lib/*|*.min.js) continue;; esac
-  if npx --no-install terser "$f" --compress --mangle --comments false -o "$f.tmp" 2>/dev/null; then mv "$f.tmp" "$f"; n=$((n+1)); else rm -f "$f.tmp"; kept=$((kept+1)); fi
-done < <(find "$OUT/assets" "$OUT/exam" "$OUT/hub" -name '*.js' -print0 2>/dev/null)
-echo "minified $n scripts, kept $kept as they were"
+# the scripts, in their own files and inside the pages (the simulators live there)
+node scripts/minify_site.mjs "$OUT"
 touch "$OUT/.nojekyll"

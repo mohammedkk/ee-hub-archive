@@ -1,0 +1,39 @@
+# From the private repository that holds the sources: builds the shrunk copy (scripts/make_site.sh), looks at it signed in, and puts it in the
+# public repository that GitHub Pages serves. The public repository then holds one commit only: the latest copy, with no sources and no history.
+# Off in the public repository, and until the private one has: the variable PUBLIC_COPY = owner/name of the public repository, and the secret
+# PUBLIC_COPY_KEY = the private half of a deploy key (write access) of that public repository alone.
+name: Publish the public copy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-copy
+  cancel-in-progress: true
+jobs:
+  copy:
+    if: vars.PUBLIC_COPY != '' && vars.PUBLIC_COPY != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save terser@5
+      - run: node --test tests/*.test.cjs
+      - run: bash scripts/make_site.sh _site
+      - name: Nothing but the site goes out
+        run: |
+          if find _site -name '*.rules' -o -name '*.md' -o -name '*.cjs' -o -name '*.py' -o -name '*.map' | grep .; then echo "::error::a source file is in the public copy"; exit 1; fi
+      - name: Put the copy in the public repository
+        env:
+          KEY: ${{ secrets.PUBLIC_COPY_KEY }}
+          TO: ${{ vars.PUBLIC_COPY }}
+        run: |
+          install -m 700 -d ~/.ssh; printf '%s\n' "$KEY" > ~/.ssh/copy; chmod 600 ~/.ssh/copy
+          curl -fsS https://api.github.com/meta | python3 -c "import json,sys;[print('github.com',k) for k in json.load(sys.stdin)['ssh_keys']]" > ~/.ssh/known_hosts
+          cd _site && git init -q -b main && git add -A && git -c user.name='EE Hub' -c user.email='actions@users.noreply.github.com' commit -qm "Site copy $(date -u +%F' '%H:%M)"
+          GIT_SSH_COMMAND='ssh -i ~/.ssh/copy -o IdentitiesOnly=yes' git push -q --force "git@github.com:$TO.git" main
