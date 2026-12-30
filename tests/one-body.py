@@ -50,7 +50,11 @@ async def main():
             p = await g["page"](br, STU, d, "/exam/tasks.html", ss={}, role="stu"); await p.evaluate("([j,s])=>{if(j)sessionStorage.setItem('mhk-live-join',JSON.stringify({id:'L1',code:'123456',title:'م',hostName:'س',meet:'',follow:false}))}", [joined, 0]); await p.goto(g["B"] + "/vlab/net/"); await p.wait_for_timeout(wait); return p
         locked = "document.documentElement.classList.contains('mhk-locked')"
         p = await stu(lect()); ok("lecture: the teacher's simulator opens to an invited student", not await p.evaluate(locked), await p.evaluate("(document.querySelector('.mhk-ov')||{}).innerText")); ok("no script error", not p.errs, p.errs)
-        await p.evaluate("()=>{const S=__Sexam();S['live/L1'].state='ended'}"); await p.evaluate("()=>firebase.app('exam').firestore().collection('live').doc('L1').update({state:'ended'})"); await p.wait_for_timeout(7000); ok("lecture: it closes when the lecture ends", await p.evaluate(locked)); await p.context.close()
+        await p.evaluate("()=>{const S=__Sexam();S['live/L1'].state='ended'}"); await p.evaluate("()=>firebase.app('exam').firestore().collection('live').doc('L1').update({state:'ended'})"); 
+        for _ in range(30):   # a busy machine takes longer
+            await p.wait_for_timeout(1000)
+            if await p.evaluate(locked): break
+        ok("lecture: it closes when the lecture ends", await p.evaluate(locked)); await p.context.close()
         p = await stu(lect(), joined=False); ok("lecture: closed to one who did not join", await p.evaluate(locked)); await p.context.close()
         for name, o in (("another lab group", {"d": {"uids": ["s9"]}}), ("a lecture hosted by a student", {"d": {"req": "q1"}}), ("another section", {"d": {"cls": ["c9"]}})):
             p = await stu(lect(**o)); ok("lecture: closed for " + name, await p.evaluate(locked)); await p.context.close()

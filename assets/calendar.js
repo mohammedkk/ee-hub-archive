@@ -20,6 +20,8 @@ const memo = {};
 C.days = s => { if (memo[s]) return memo[s]; const k = s.slice(5), out = [], h = C.hijri(noon(s)); if (FIX[k]) out.push({ar: FIX[k][0], en: FIX[k][1], k: "off"});
   MOON.forEach(([m, a, b, ar, en]) => { if (h.m === m && h.d >= a && h.d <= b) out.push({ar, en, k: "off", est: true}); }); if (OCC[k]) out.push({ar: OCC[k][0], en: OCC[k][1], k: "occ"}); return memo[s] = out; };
 C.off = s => C.days(s).find(x => x.k === "off") || null;
+// the first official holiday after a date, on a day people work (Friday and Saturday are off anyway): {s, n days ahead, ...}
+C.next = (s, max = 150) => { const d = noon(s); for (let n = 1; n <= max; n++) { d.setDate(d.getDate() + 1); const k = iso(d), h = d.getDay() !== 5 && d.getDay() !== 6 && C.off(k); if (h) return {...h, s: k, n}; } return null; };
 if (typeof document === "undefined") return;
 
 const box = document.getElementById("cal"); if (!box) return;
@@ -39,7 +41,7 @@ const css = document.createElement("style"); css.textContent = `
 #cal .k-ttl{flex:1;min-height:44px;border-radius:12px;text-align:center;line-height:1.35}#cal .k-ttl b{font-size:18px;color:var(--c-pet)}#cal .k-ttl small{display:block;font-size:13px;color:var(--c-mute)}
 #cal .k-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:4px 14px 12px;text-align:center;touch-action:pan-y}#cal .k-w{font-size:12.5px;font-weight:700;color:var(--c-mute);padding:4px 0}
 #cal .k-d{position:relative;min-height:54px;padding-bottom:7px;border-radius:12px;line-height:1.15;border:1.5px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background-color .15s}#cal .k-d:hover{background:var(--c-soft)}
-#cal .k-d b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}#cal .k-d small{font-size:12px;color:color-mix(in srgb,var(--c-mute) 70%,#000)}#cal .k-d.k-we b{color:color-mix(in srgb,var(--c-cu) 72%,#000)}#cal .k-d.oth{opacity:.8}
+#cal .k-d b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}#cal .k-d small{font-size:12px;color:color-mix(in srgb,var(--c-mute) 70%,var(--c-ink))}#cal .k-d.k-we b{color:color-mix(in srgb,var(--c-cu) 72%,var(--c-ink))}#cal .k-d.oth{opacity:.8}
 #cal .k-d.off{background:color-mix(in srgb,var(--c-cu) 15%,transparent)}#cal .k-d.sel{border-color:var(--c-pet)}#cal .k-d.now{background:#0b4f6c;color:#fff}#cal .k-d.now b,#cal .k-d.now small{color:#fff}
 #cal .k-dots{position:absolute;bottom:3px;display:flex;gap:3px}#cal .k-dots i{width:5px;height:5px;border-radius:50%;background:var(--c-cu)}#cal .k-dots i.l{background:#2a9d8f}#cal .k-dots i.x{background:#c9302c}#cal .k-d.now .k-dots i{box-shadow:0 0 0 1px #fff}
 #cal .k-in{border-top:1px solid var(--c-line);padding:12px 20px 16px;font-size:15px}#cal .k-in ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#cal .k-in li{display:grid;grid-template-columns:10px 1fr;gap:10px;align-items:baseline}#cal .k-in li i{width:9px;height:9px;border-radius:50%;background:var(--c-cu)}#cal .k-in li i.l{background:#2a9d8f}#cal .k-in li i.x{background:#c9302c}#cal .k-in small{color:var(--c-mute);font-size:13.5px}#cal .k-in p{margin:0;color:var(--c-mute)}
@@ -56,6 +58,8 @@ function own(s) { if (!mine) return []; const d = noon(s), wk = (d.getDay() + 1)
   return [...L, ...E, ...H].sort((a, b) => String(a.s).localeCompare(String(b.s))); }
 function info(s) { const H = C.days(s), W = own(s), li = H.map(h => `<li><i></i><div><b>${bi(h.ar, h.en)}</b><br><small>${h.k === "off" ? bi("عطلة رسمية", "Official holiday") + (h.est ? " · " + bi("التاريخ تقديري حسب رؤية الهلال", "estimated, depends on the moon sighting") : "") : bi("مناسبة، تُعطَّل بقرار من مجلس الوزراء", "Occasion; a holiday only by Cabinet decision")}</small></div></li>`)
     .concat(W.map(x => `<li><i class="${x.k}"></i><div><b>${esc(x.c)}</b><br><small>${x.k === "x" ? bi("امتحان", "Exam") : x.k === "w" ? bi("آخر موعد لتسليم الواجب", "Assignment due") : bi("محاضرة", "Lecture")} · <bdi dir="ltr">${esc(x.s)}${x.e ? " – " + esc(x.e) : ""}</bdi>${x.h ? " · " + bi("قاعة", "Hall") + " " + esc(x.h) : ""}${x.g ? " · " + esc(x.g) : ""}</small></div></li>`)), g = noon(s).getDay();
+  const nx = s === C.today() && C.next(s), left = n => bi(n === 1 ? "غداً" : n === 2 ? "بعد يومين" : n < 11 ? `بعد ${n} أيام` : `بعد ${n} يوماً`, n === 1 ? "tomorrow" : `in ${n} days`);
+  if (nx) li.push(`<li><i></i><div><b>${bi("العطلة القادمة: " + nx.ar, "Next holiday: " + nx.en)}</b> · ${left(nx.n)}<br><small>${wd(noon(nx.s))} ${full(noon(nx.s))}${nx.est ? " · " + bi("التاريخ تقديري حسب رؤية الهلال", "estimated, depends on the moon sighting") : ""}</small></div></li>`);
   return li.length ? `<ul>${li.join("")}</ul>` : `<p>${g === 5 || g === 6 ? bi("عطلة نهاية الأسبوع", "Weekend") : bi("لا توجد عطلة أو مناسبة في هذا اليوم.", "No holiday or occasion on this day.")}</p>`; }
 function draw(focus) {
   const t = C.today(), d = noon(sel), first = new Date(Y, M, 1, 12), off = (first.getDay() + 1) % 7, n = new Date(Y, M + 1, 0).getDate(), cells = Math.ceil((off + n) / 7) * 7, last = new Date(Y, M, n, 12), h1 = hmon(first), h2 = hmon(last);

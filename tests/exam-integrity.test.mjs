@@ -84,3 +84,14 @@ test('the number check on the student page agrees with the marking',()=>{
  for(const v of ['1.8 V','1.8mA','1..8','abc','','1 8']){assert.equal(X.numOk(v),false,v);assert.equal(X.gradeOne({ty:'num',a:1.8,tol:5},v),0);}
  for(const v of ['1.8','١٫٨','1,8',' 1.8 '])assert.equal(X.gradeOne({ty:'num',a:1.8,tol:5},v),1);
 });
+test('a pack from the database is kept on the device and opens without a connection',async()=>{
+ const box=new Map(),mk=online=>{let reads=0;const c={window:{},location:{origin:'https://example.test'},TextEncoder,TextDecoder,btoa,atob,crypto:webcrypto,setTimeout,Response,navigator:{onLine:online},
+  fetch:async()=>{if(!online)throw new Error('offline');return new Response('',{status:404})},
+  caches:{open:async()=>({match:async k=>box.has(k)?new Response(box.get(k)):undefined,put:async(k,r)=>{box.set(k,await r.text())}})},
+  EXA:{firestore:()=>({collection:()=>({doc:()=>({get:async()=>{reads++;if(!online)throw new Error('offline');return{exists:true,data:()=>({iv:'i',ct:'c',title:{ar:'x'},ownerEmail:'t@x.iq',at:1})}}})})})}};
+  vm.runInNewContext(readFileSync(new URL('../exam/exam-core.js',import.meta.url),'utf8'),c);return{X:c.window.EXAM,reads:()=>reads}};
+ const off0=mk(false);await assert.rejects(off0.X.loadPack('b1'));
+ const on=mk(true);assert.equal((await on.X.loadPack('b1')).ct,'c');await on.X.loadPack('b1');assert.equal(on.reads(),1);
+ assert.equal([...box.values()].join().includes('t@x.iq'),false);
+ assert.equal((await mk(false).X.loadPack('b1')).iv,'i');
+});

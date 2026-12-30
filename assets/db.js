@@ -8,6 +8,10 @@
    3. small records asked for by several scripts on each page (role, class, name) are kept in this tab for a minute or more. Asking with
       {source: "server"} always goes to the server, and writing a record drops its copy.
    A running exam (/exam/) uses none of this. MHKDB.reads() = this device's reads today, by page. */
+// What the pages keep of a person (profile, marks, sections, messages, requests, other people's names) goes with him when he signs out: lab
+// computers are shared. Left in place: the look and sound settings, trial minutes used, card progress, and exam work not sent yet.
+(root => { const P = /^mhk-(prof|marks|cls-html|appr|me|gwait|role|sub|pname|groups|ph|lvl|parts|cal-hw|hwt|work|news|crd|exc|isrep|pay|live-me|live-host|live-join|pm|miss|creq|score|rank|rank-new|dep|plus|card|det3|detn|offl|heal|cfc|ppc|pba|pc|pp-acc|list|crd-acc3|sch|dbt|post|cls|cc)(:|$)/;
+  root.MHKWipe = () => { for (const k of ["localStorage", "sessionStorage"]) try { const S = root[k]; Object.keys(S).filter(x => P.test(x) || x.startsWith("exam-me") || x.startsWith("exam-adm:")).forEach(x => S.removeItem(x)); } catch (e) {} }; })(typeof window !== "undefined" ? window : globalThis);
 (function (root) {
   "use strict";
   const fb = root.firebase, F = fb && fb.firestore; if (!F || !F.Query || root.MHKDB) return;

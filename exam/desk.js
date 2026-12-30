@@ -7,7 +7,7 @@
    X.posts (exam/exam-core.js) lists the pages of the person's posts: the row under the title. */
 (() => {
 "use strict";
-if (/[?&]embed=1/.test(location.search) && window.parent !== window) return;   // inside a work group: no frame
+if (/[?&]embed=1/.test(location.search) && window.parent !== window) { document.body.classList.remove("desk"); return; }   // inside a work group: no frame
 const me = document.currentScript, CARDS = me && me.dataset.cards, X = window.EXAM, main = document.querySelector("main"), $ = id => document.getElementById(id); if (!X || !main) return;
 const bi = X.bi, en = () => document.documentElement.dataset.lang === "en";
 document.body.classList.add("desk");

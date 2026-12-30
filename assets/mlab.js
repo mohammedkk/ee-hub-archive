@@ -725,8 +725,15 @@ const TRAINERS = [NV7006, NV7012, MG5212, MG5214];
 /* ====================== UI ====================== */
 let T = TRAINERS[0], E = T.exps[0], S = T.init(), cords = [], pick = null, selCord = -1, rows = [], last = 0, RD = null, viewK = 1;
 const store = {get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
-const save = () => store.set('mhk-mlab2-' + T.id, {cords, e: E.id, rows});
-function load(tr) { SND.prev = {}; T = tr; S = T.init(); const d = store.get('mhk-mlab2-' + T.id, {}); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b)); E = T.exps.find(x => x.id === d.e) || T.exps[0]; rows = d.rows || []; pick = null; selCord = -1; RD = null; renderAll(); if (window.XLABR) window.XLABR.onExp(); }
+const save0 = () => store.set('mhk-mlab2-' + T.id, {cords, e: E.id, rows});
+/* undo for wiring: each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+const UNDO = (() => { let h = [], last = null, skip = false;
+  const btn = () => document.getElementById('mundo');
+  return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
+    reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
+    undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); draw(); } }; })();
+const save = () => { UNDO.track(); return save0(); };
+function load(tr) { SND.prev = {}; T = tr; S = T.init(); const d = store.get('mhk-mlab2-' + T.id, {}); cords = (d.cords || []).filter(([a, b]) => jackXY(a) && jackXY(b)); E = T.exps.find(x => x.id === d.e) || T.exps[0]; rows = d.rows || []; pick = null; selCord = -1; RD = null; UNDO.reset(); renderAll(); if (window.XLABR) window.XLABR.onExp(); }
 const jackXY = id => T.jacks.find(j => j.id === id);
 const jacksAll = () => T.jacks;
 const nodeJacks = n => T.jacks.filter(j => (j.n || j.id) === n);
@@ -850,6 +857,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const sb = () => { $('msnd').innerHTML = SND.on ? '🔊 ' + bi('الصوت', 'Sound') : '🔇 ' + bi('الصوت', 'Sound'); }; sb();
   $('msnd').onclick = () => { SND.on = SND.on ? 0 : 1; store.set('mhk-mlab-snd', SND.on); if (SND.on) sndInit(); sb(); };
   $('ml').addEventListener('pointerdown', sndInit, true);
+  if ($('mundo')) { $('mundo').onclick = () => UNDO.undo(); $('mundo').disabled = true; }
+  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('mzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); $('mpanel').style.width = (100 * viewK) + '%'; };
   $('mzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); $('mpanel').style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
@@ -908,5 +917,21 @@ if (window.XLABR) window.XLABR.use({
     finally { cords = c0; S = s0; draw(); }
   }
 });
+// live sessions (assets/live.js): the host's trainer, experiment, cords and settings, applied on a follower's page
+let liveBusy = false;
+/* a live session's state is someone else's data: no text that could be read as HTML (< > " ' & `), no prototype keys, Sets kept, size bounded */
+const liveOk = v => typeof v !== 'string' || (v.length < 300 && !/[<>"'&`]/.test(v));
+const liveClean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === 'number' || typeof v === 'boolean') return v; if (typeof v === 'string') return liveOk(v) ? v : undefined;
+  if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => liveClean(x, d + 1)).filter(x => x !== undefined);
+  if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const c = liveClean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+const liveMerge = (dst, src, d = 0) => { if (!src || typeof src !== 'object' || d > 5) return; for (const k of Object.keys(src)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const a = dst[k], b = src[k];
+  if (a instanceof Set || a instanceof Map) continue;
+  if (a && typeof a === 'object' && !Array.isArray(a) && b && typeof b === 'object' && !Array.isArray(b)) liveMerge(a, b, d + 1); else { const c = liveClean(b, d); if (c !== undefined) dst[k] = c; } } };
+window.LIVESYNC = {get: () => ({t: T.id, e: E.id, c: cords, s: S}), set: async st => { if (!st || liveBusy) return;
+  if (st.t && st.t !== T.id) { const t = TRAINERS.find(x => x.id === st.t); if (!t) return;
+    if (t !== TRAINERS[0] && window.mhkSimGate) { liveBusy = true; const ok = await window.mhkSimGate('vlab/machines:' + t.id); liveBusy = false; if (!ok) return; }
+    load(t); }
+  if (st.e && st.e !== E.id) { E = T.exps.find(x => x.id === st.e) || E; renderAll(); }
+  if (st.s) liveMerge(S, st.s); if (st.c) cords = st.c.filter(([a, b]) => jackXY(a) && jackXY(b)); draw(); }};
 window.MLAB = {TRAINERS, network, solve, imY, imTorque, IM, cx, mag, get S() { return S; }, get RD() { return RD; }, get cords() { return cords; }};
 })();

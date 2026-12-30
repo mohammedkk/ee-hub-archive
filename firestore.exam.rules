@@ -1369,6 +1369,10 @@ service cloud.firestore {
       allow delete: if owner() || (verified() && request.auth.uid == uid);
     }
     match /profiles/{uid} {
+      function socialOk(m) { return m is map && m.keys().hasOnly(['linkedin', 'facebook', 'instagram', 'telegram', 'github', 'whatsapp'])
+        && m.get('linkedin', '').matches('^[A-Za-z0-9-]{0,100}$') && m.get('facebook', '').matches('^[A-Za-z0-9.]{0,50}$')
+        && m.get('instagram', '').matches('^[A-Za-z0-9_.]{0,30}$') && m.get('telegram', '').matches('^([A-Za-z0-9_]{5,32})?$')
+        && m.get('github', '').matches('^[A-Za-z0-9-]{0,39}$') && m.get('whatsapp', '').matches('^([0-9]{8,15})?$'); }
       // Who may read a profile: its owner, staff and approved students (the department's own people); any other signed-in
       // account (an unapproved user) opens a teacher's profile by its own link and the people it already has a private chat with, nothing more,
       // so an outside Google account cannot page through the directory and collect names and emails.
@@ -1394,8 +1398,10 @@ service cloud.firestore {
         && (resource == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['univ', 'dept', 'stage', 'section', 'shift']) || studyKept())
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',
-             'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd', 'lg', 'lock'])
+             'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'sno', 'title', 'lv', 'hrs', 'crd', 'lg', 'lock', 'sc'])
         && lockKept()
+        // sc = the owner's own social accounts, kept as bare usernames or numbers (the page builds the links), never a free URL
+        && (!('sc' in request.resource.data) || socialOk(request.resource.data.sc))
         // lg = the coordinator's last change to this account (below): kept or dropped, never written by its owner
         && (!('lg' in request.resource.data) || (resource != null && request.resource.data.lg == resource.data.get('lg', '')))
         // the coordinator's level on the public card: only the developer sets it
@@ -1589,9 +1595,11 @@ service cloud.firestore {
         allow read: if verified() && (uid == request.auth.uid || owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email());
         allow delete: if owner() || (verified() && get(/databases/$(database)/documents/live/$(id)).data.host == email());
         // raising a hand with a short question (the student), lowering it (the student or the host)
-        allow update: if verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt'])
+        // the host may answer while lowering it, with a short reply the student sees (a)
+        allow update: if verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt', 'a'])
           && request.resource.data.get('hand', false) is bool && request.resource.data.get('q', '') is string && request.resource.data.get('q', '').size() <= 200
-          && ((uid == request.auth.uid && get(/databases/$(database)/documents/live/$(id)).data.state == 'live')
+          && request.resource.data.get('a', '') is string && request.resource.data.get('a', '').size() <= 160
+          && ((uid == request.auth.uid && get(/databases/$(database)/documents/live/$(id)).data.state == 'live' && !('a' in request.resource.data.diff(resource.data).affectedKeys()))
             || (get(/databases/$(database)/documents/live/$(id)).data.host == email() && request.resource.data.get('hand', false) == false));
       }
     }
@@ -1611,8 +1619,10 @@ service cloud.firestore {
         && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.clsName is string && request.resource.data.clsName.size() <= 120
         && (email() in cls(request.resource.data.cid).get('reps', []) || depRep(request.resource.data)) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
       allow read: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
-      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
-        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300;
+      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done', 'ansBy', 'ansAt'])
+        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300
+        && (!('ansBy' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.ansBy == email())
+        && (!('ansAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.ansAt == request.time);
       allow delete: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
     }
 

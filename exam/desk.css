@@ -34,6 +34,8 @@ body.desk .dk-nav :is(.on,[aria-current=true]){background:#0b4f6c!important;colo
 body.desk main .card :is(.card,fieldset){margin-top:14px}body.desk .crd-top a.btn{display:none}body.desk main.ex :is(ul,ol):not([class])>li{display:list-item;padding:4px 0;border:0}body.desk main.ex li>b:first-child{margin-inline-end:4px}
 body.desk :is(button,a,select,input):focus-visible{outline:3px solid #e48a52;outline-offset:2px}
 .dk-grid>.crd-top{margin:0 0 12px}
+/* the page's own menu waits for the frame to dress it (exam/desk.js) */
+body.desk nav.tnav:not(.dk-nav){visibility:hidden;max-height:52px;overflow:hidden}
 /* a row of actions: side by side, two to a line on a phone, all of one size */
 .cl-b{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}body.desk [data-mem]>details{border-top:1px solid var(--line);padding:9px 0 0;margin-top:9px}
 /* from one page of mine to another the header stays and the rest fades (browsers without it just open the page) */
