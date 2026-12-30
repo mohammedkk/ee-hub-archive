@@ -1546,8 +1546,8 @@ function simView(q, v, btn) {
   const box = btn.nextElementSibling; if (box.childElementCount) { box.innerHTML = ""; return; }
   document.querySelectorAll("[data-simb]").forEach(x => { x.innerHTML = ""; });
   // the circuit the last reading was taken on, when the board was changed or cleared after it
-  const o = X.simAns(v), r = (Array.isArray(o.rows) ? o.rows : []).filter(x => x && x.s && Array.isArray(x.s.w)).pop(), rec = r && JSON.stringify(r.s.w) !== JSON.stringify(o.cords);
-  window.MHKSIM = {q, state: rec ? {...o, cords: r.s.w, S: r.s.S || o.S, tb: r.s.tb || o.tb} : o, view: 1}; box.innerHTML = (rec ? `<p class="msg">ℹ️ ${bi("هذه الدائرة التي سُجّلت عليها آخر قراءة. غيّر الطالب أسلاكه أو رفعها بعدها.", "This is the circuit the last reading was taken on. The student changed or removed the cords after it.")}</p>` : "") + `<iframe src="/exam/sim.html" title="simulator" style="width:100%;height:560px;border:1px solid rgba(127,127,127,.4);border-radius:12px;margin-top:8px"></iframe>`;
+  const {rec, state} = X.simShown(X.simAns(v));
+  window.MHKSIM = {q, state, view: 1}; box.innerHTML = (rec ? `<p class="msg">ℹ️ ${bi("هذه الدائرة التي سُجّلت عليها آخر قراءة. غيّر الطالب أسلاكه أو رفعها بعدها.", "This is the circuit the last reading was taken on. The student changed or removed the cords after it.")}</p>` : "") + `<iframe src="/exam/sim.html" title="simulator" style="width:100%;height:560px;border:1px solid rgba(127,127,127,.4);border-radius:12px;margin-top:8px"></iframe>`;
 }
 function expsHTML(cfg) {
   const b = T.banks[cfg.bank], ex = (b && b.experiments) || {};
@@ -1556,7 +1556,7 @@ function expsHTML(cfg) {
 }
 function pracCell(r) {
   const c = T.sess && T.sess.cfg && T.sess.cfg.prac; if (!c) return "—";
-  const sims = c.sim && c.sim.v === 2 ? X.simTasks(c.sim, r.seed || "").map(q => { const v = (r.ans || {})[q.id]; return `<small style="display:block;white-space:nowrap">🧪 ${bi("تجربة", "Exp.")} ${q.x}: <b dir="ltr">${v ? `${X.gradeOne(q, v)} / ${q.pt}` : "—"}</b> ${r.checking ? "⏳" : X.simChkTag(X.simAns(v))}</small>`; }).join("") : "";
+  const sims = c.sim && c.sim.v === 2 ? X.simTasks(c.sim, r.seed || "").map(q => { const v = (r.ans || {})[q.id], w = !v && !r.done && X.simNow(q.id, r.ans); if (w) return `<small class="simt-live" style="display:block"><span class="pulse"></span>${bi(`تجربة ${q.x}: يعمل على المحاكي الآن، الأسلاك: ${w.c}، القراءات: ${w.r}`, `Exp. ${q.x}: on the simulator now, cords: ${w.c}, readings: ${w.r}`)}</small>`; return `<small style="display:block;white-space:nowrap">🧪 ${bi("تجربة", "Exp.")} ${q.x}: <b dir="ltr">${v ? `${X.gradeOne(q, v)} / ${q.pt}` : "—"}</b> ${r.checking ? "⏳" : X.simChkTag(X.simAns(v))}</small>`; }).join("") : "";
   if (c.none) return sims || "—";
   const sp = X.pracSpec(c, r.seed || ""), key = X.pracKey(c, r.seed || "", r.photoOk), a = r.ans || {};
   const ok = id => a[id] !== undefined && a[id] !== null && a[id] !== "" ? (X.gradeOne(key[id], a[id]) ? "✅" : "❌") : "";
@@ -1588,20 +1588,20 @@ function openOnline(sid) {
     if (!ex) return; const b = T.banks[ex.bank];
     const ended = ex.status === "ended" || (ex.startAt && X.now() > ex.startAt.toMillis() + ex.dur * 60000 + 20000);
     const over = a => ended && (!a.extra || !ex.startAt || X.now() > ex.startAt.toMillis() + (ex.dur + a.extra) * 60000 + 20000);
-    const list = atts.map(a => { const r = {...a, over: !a.done && over(a), answered: Object.values(a.ans || {}).filter(v => v !== "" && v !== null).length, n: (a.ids || []).length || ex.n};
+    const list = atts.map(a => { const r = {...a, over: !a.done && over(a), answered: X.nAnswered(a.ans), n: (a.ids || []).length || ex.n};
       if (b && a.ids && (a.done || over(a))) {   // ended before the paper opened: nothing to mark
         const rc = X.simRecheck(ex, sid + ":" + a.uid, a.ans, () => { clearTimeout(T.rcT); T.rcT = setTimeout(() => { if (T.sess === sess) regrade(); }, 60); });
         const g = X.assessPaper(b, ex, sid + ":" + a.uid, a.ids, rc.ans, a.photoOk);
         const historic = !ex.paperV && ex.status === "ended" && a.mark != null;
         if (!g || !g.matches) {
           r.securityHold = true;
-          if (g) { r.ids = g.ids; r.ans = g.ans; r.n = g.ids.length; r.answered = Object.values(g.ans).filter(v => v !== "" && v !== null).length; }
+          if (g) { r.ids = g.ids; r.ans = g.ans; r.n = g.ids.length; r.answered = X.nAnswered(g.ans); }
           if (!historic) { r.score = null; r.total = null; r.mark = null; }
         } else if (!historic && rc.wait) {   // the simulator tasks are being run again: no mark before that
           r.checking = true; r.ids = g.ids; r.ans = g.ans; r.n = g.ids.length; r.score = null; r.total = null; r.mark = null;
         } else if (!historic) {
           const sp = {sP:g.sP,nP:g.nP,sT:g.sT,nT:g.nT};
-          Object.assign(r,sp); r.ids=g.ids; r.ans=g.ans; r.n=g.ids.length; r.answered=Object.values(g.ans).filter(v=>v!==""&&v!==null).length;
+          Object.assign(r,sp); r.ids=g.ids; r.ans=g.ans; r.n=g.ids.length; r.answered=X.nAnswered(g.ans);
           r.score=g.ok; r.total=g.n; r.mark=markOf(g.ok,g.n,ex.weight);
           r.sentMark=ex.review && a.mark!=null ? a.mark : null; if(r.sentMark!=null && a.score===g.ok)r.mark=a.mark;
           const gradeKey=[sid,a.uid,g.ok,g.n,r.mark,a.photoOk,a.forced||"",a.doneAt&&a.doneAt.toMillis?a.doneAt.toMillis():0].join(":");

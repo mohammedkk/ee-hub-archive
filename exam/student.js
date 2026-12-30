@@ -466,11 +466,24 @@ function render() {
   $("x-dots").querySelectorAll("button").forEach(b => { if (nb) b.disabled = +b.dataset.i !== S.cur; else b.onclick = () => { S.cur = +b.dataset.i; render(); }; });
 }
 let pushT = null;
+// ---------- the connection during the exam: the student is told it is gone, that nothing is lost, and when it is back ----------
+// the device's own word is not enough (a network with no internet still counts as connected): an answer the server has not
+// taken for 12 seconds counts as cut off too
+const NET = {late: 0, down: false, t: 0};
+const sent = p => { let late = false; const t = setTimeout(() => { late = true; NET.late++; netBar(); }, 12000), end = () => { clearTimeout(t); if (late) { late = false; NET.late--; netBar(); } }; p.then(end, end); return p; };
+function netBar() {
+  const on = S.mode === "on" && S.paper && !S.done, down = on && (!navigator.onLine || NET.late > 0), back = on && NET.down && !down; clearTimeout(NET.t); NET.down = down;
+  document.querySelectorAll(".xnet").forEach(x => x.remove()); if (!down && !back) return;
+  const h = down ? `📶 ${bi("انقطع الاتصال. أكمل الحل: إجاباتك محفوظة على جهازك وتُرسل وحدها عند عودته. لا تغلق الصفحة.", "The connection is lost. Carry on: your answers are kept on this device and sent by themselves when it returns. Do not close the page.")}` : `✅ ${bi("عاد الاتصال.", "You are connected again.")}`;
+  document.querySelectorAll("#exam .xbar").forEach(b => b.insertAdjacentHTML("afterend", `<div class="xnet${down ? "" : " ok"}" role="status">${h}</div>`));
+  if (back) { if (S.ref) sent(S.ref.update({ans: S.ans})).catch(() => {}); NET.t = setTimeout(() => document.querySelectorAll(".xnet").forEach(x => x.remove()), 4000); }
+}
+addEventListener("online", () => netBar()); addEventListener("offline", () => netBar());
 function setAns(q, v) {
   S.ans[q.id] = v;
   if (S.mode === "off") return saveLocal({});
   saveDraft({pending:false});
-  clearTimeout(pushT); pushT = setTimeout(() => S.ref.update({ans:S.ans}).catch(() => {}), (q.ty === "num" || q.ty === "txt") ? 700 : 0);
+  clearTimeout(pushT); pushT = setTimeout(() => sent(S.ref.update({ans:S.ans})).catch(() => {}), (q.ty === "num" || q.ty === "txt") ? 700 : 0);
 }
 $("x-prev").onclick = () => { if (S.ex && (S.ex.nb || S.ex.qt)) return; if (S.cur > 0) { S.cur--; render(); } };
 $("x-next").onclick = () => {
@@ -498,7 +511,7 @@ const simDraft = q => X.simAns(LS.get(simDraftKey(q)) || S.ans[X.simDraftId(q.id
 const simSend = (q, a, by) => { a = a || {k: [0, 0, 0], rows: []}; a.done = 1; if (by) a.by = by; LS.set(simDraftKey(q), null); delete S.ans[X.simDraftId(q.id)]; setAns(q, JSON.stringify(a)); };
 // the open task's work on the server: at most every 25 s (each write counts in the daily quota), and at once when the student leaves
 let keepT = null;
-const keepPush = () => { clearTimeout(keepT); keepT = null; if (S.mode === "on" && S.ref && !S.done) S.ref.update({ans: S.ans}).catch(() => {}); };
+const keepPush = () => { clearTimeout(keepT); keepT = null; if (S.mode === "on" && S.ref && !S.done) sent(S.ref.update({ans: S.ans})).catch(() => {}); };
 const simKeep = (q, j) => { LS.set(simDraftKey(q), j); if (S.done || S.ans[q.id]) return; S.ans[X.simDraftId(q.id)] = j; if (S.mode === "on") { saveDraft({pending: false}); if (!keepT) keepT = setTimeout(keepPush, 25000); } };
 // work left on the simulator when its time ended, or when the paper is handed in, still counts
 const simSettle = all => (S.paper || []).forEach((q, i) => { if (!q.v2 || S.ans[q.id] || SIM.q === q) return; const d = simDraft(q), e = LS.get(simEndKey(q)); if (d && (all || (e && X.now() >= e) || ((S.ex.nb || S.ex.qt) && i < S.cur))) simSend(q, d, "time"); });
@@ -520,7 +533,7 @@ function openSim(q) {
   const d = document.createElement("div"); d.className = "simfull"; d.id = "simx";
   d.innerHTML = `<div class="xbar"><div class="who">🧪 ${bi("السؤال العملي على المحاكي", "Practical question on the simulator")}</div><div class="timer" id="sim-t">--:--</div><button class="btn green" type="button" id="sim-fin">✅ ${bi("إكمال وإرسال النتائج", "Finish and send")}</button></div>
     <div class="simq" id="sim-q" hidden role="alertdialog"></div><iframe src="/exam/sim.html" title="simulator"></iframe>`;
-  $("exam").appendChild(d); simLoad(q, k);
+  $("exam").appendChild(d); if (NET.down) netBar(); simLoad(q, k);
   $("sim-fin").onclick = () => { const b = $("sim-q"), api = simApi(), n = api ? api.rows() : 0; if (!api) return;
     b.innerHTML = `<b>${n ? bi(`سجّلت ${n} قراءة. بعد الإرسال يُقفل المحاكي ولا تستطيع تعديل هذا السؤال.`, `${n} readings recorded. After sending, the simulator locks and this question cannot be changed.`) : bi("⚠️ لم تسجّل أي قراءة بعد. إذا أرسلت الآن تخسر درجة القراءات.", "⚠️ You have not recorded any reading. Sending now loses the readings mark.")}</b><div class="row"><button class="btn green" type="button" data-y>${bi("إرسال", "Send")}</button><button class="btn ghost" type="button" data-n>${bi("العودة إلى المحاكي", "Back to the simulator")}</button></div>`;
     b.hidden = false; b.querySelector("[data-y]").onclick = () => finishSim(""); b.querySelector("[data-n]").onclick = () => { b.hidden = true; }; };
@@ -669,7 +682,8 @@ function finishedView(a) {
   warmOff(); show("done"); whyMsg(a.forced, a); G.doneNote();
   const paint = a2 => { if (a2 && a2.score != null) $("d-score").innerHTML = `<p class="big-n"><bdi dir="ltr">${a2.score} / ${a2.total}</bdi></p>
     ${a2.nP != null ? `<div class="meta"><div><span>${bi("الأسئلة العملية", "Practical")}</span><b><bdi dir="ltr">${a2.sP} / ${a2.nP}</bdi></b></div><div><span>${bi("الأسئلة النظرية", "Theory")}</span><b><bdi dir="ltr">${a2.sT} / ${a2.nT}</bdi></b></div></div>` : ""}
-    ${a2.mark != null ? `<p class="lead">${bi("الدرجة", "Mark")}: <b>${a2.mark}</b> ${bi("من", "of")} ${S.ex.weight}</p>` : ""}${S.mode === "on" && S.user && X.simResult ? X.simResult(S.prac && S.prac.sim, S.sid + ":" + S.user.uid, a2) : ""}`; };
+    ${a2.mark != null ? `<p class="lead">${bi("الدرجة", "Mark")}: <b>${a2.mark}</b> ${bi("من", "of")} ${S.ex.weight}</p>` : ""}${S.mode === "on" && S.user && X.simResult ? X.simResult(S.prac && S.prac.sim, S.sid + ":" + S.user.uid, a2) : ""}`;
+    $("d-score").querySelectorAll("[data-simr]").forEach(b => { b.onclick = () => X.simResultOpen(S.prac.sim, S.sid + ":" + S.user.uid, a2, +b.dataset.simr); }); };
   paint(a);
   if (S.ex && S.ex.review && a.mark == null) $("d-score").insertAdjacentHTML("beforeend", `<p class="msg">⏳ ${bi("أستاذك يدقّق إجاباتك، ثم تصلك الدرجة بإشعار وتُسجَّل في كشف درجاتك.", "Your teacher is checking your answers; the mark then arrives as a notification and is kept in your record.")}</p>`);
   replyToGroup();

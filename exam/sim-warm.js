@@ -10,8 +10,8 @@ const Q = {
 const zoom = ["كبّر اللوحة بإصبعين أو بزر ＋", "Zoom in with two fingers or ＋"];
 // the trainer records only with POWER on and the lamp wired, and its cords are moved with POWER off: the order differs
 const STEPS = {
-  fund: [["zoom", ...zoom], ["cord", "مُدّ سلكاً: اضغط مقبساً ثم مقبساً آخر", "Run a cord: tap one jack, then another"], ["drop", "أزل السلك: اضغط عليه ثم «إزالة السلك المحدد»، أو «تراجع»", "Remove it: tap it, then “Remove selected cord”, or Undo"], ["rec", "انزل إلى جدول القراءات واضغط «سجّل القراءة»", "Go down to the readings and press “Record reading”"]],
-  dig: [["zoom", ...zoom], ["cord", "وصّل المفتاح S1 بالمصباح L1: اضغط مقبساً ثم الآخر", "Wire switch S1 to lamp L1: tap one jack, then the other"], ["rec", "شغّل POWER، ثم انزل واضغط «سجّل الحالة الحالية»", "Switch POWER on, then go down and press “Record this state”"], ["drop", "أطفئ POWER ثم أزل السلك: اضغط عليه ثم «إزالة السلك المحدد»، أو «تراجع»", "Switch POWER off and remove the cord: tap it, then “Remove selected cord”, or Undo"]]
+  fund: [["zoom", ...zoom], ["cord", "مُدّ سلكاً: اضغط مقبساً ثم مقبساً آخر", "Run a cord: tap one jack, then another"], ["drop", "أزل السلك: اضغط عليه ثم «إزالة السلك المحدد»، أو «تراجع»", "Remove it: tap it, then “Remove selected cord”, or Undo"], ["rec", "اضغط «سجّل القراءة» في الشريط أسفل الشاشة", "Press “Record reading” in the bar at the bottom"]],
+  dig: [["zoom", ...zoom], ["cord", "وصّل المفتاح S1 بالمصباح L1: اضغط مقبساً ثم الآخر", "Wire switch S1 to lamp L1: tap one jack, then the other"], ["rec", "شغّل POWER من الشريط العلوي، ثم اضغط «سجّل الحالة» أسفل الشاشة", "Find POWER in the bar above, switch it on, then press “Record state” at the bottom"], ["drop", "أطفئ POWER ثم أزل السلك: اضغط عليه ثم «إزالة السلك المحدد»، أو «تراجع»", "Switch POWER off and remove the cord: tap it, then “Remove selected cord”, or Undo"]]
 };
 const key = lab => "exam-warm-" + lab;
 X.simWarmed = lab => !!LS.get(key(lab));
@@ -40,6 +40,14 @@ X.simResult = (sim, seed, a) => {
   if (!sim || sim.v !== 2 || !a || a.mark == null || !a.ans) return "";
   const L = X.simTasks(sim, seed).map(q => { const v = a.ans[q.id] || X.simKept(q.id, a.ans); return {q, o: X.simAns(v), g: v ? X.gradeOne(q, v) : 0}; });
   if (!L.length || (a.sP != null && L.reduce((s, r) => s + r.g, 0) > a.sP + 0.01)) return "";
-  return `<details class="simr" open><summary>🧪 ${bi("نتيجتك في المحاكي", "Your simulator result")}</summary>${L.map((r, i) => `<div class="simr-q"><p><b>${i + 1}.</b> ${bi(X.rtlHTML(r.q.t), X.esc(r.q.te))}</p>${r.o ? `<p class="simr-k">${X.SIM_K[r.q.lab].map((n, k) => { const v = Math.min(1, Math.max(0, +r.o.k[k] || 0)); return `<span>${v >= 0.995 ? "✅" : v > 0 ? "🟡" : "❌"} ${bi(...n)}</span>`; }).join("")}</p>` : `<p>${bi("لم تنفّذ هذه المهمة.", "You did not do this task.")}</p>`}</div>`).join("")}<p class="lead" style="margin:6px 0 0">${bi("✅ كاملة · 🟡 جزء من الدرجة · ❌ بلا درجة. للتدريب افتح <a href=\"/vlab/\">المختبر الافتراضي</a>.", "✅ full · 🟡 part of the mark · ❌ none. To practise, open the <a href=\"/vlab/\">virtual lab</a>.")}</p></details>`;
+  return `<details class="simr" open><summary>🧪 ${bi("نتيجتك في المحاكي", "Your simulator result")}</summary>${L.map((r, i) => `<div class="simr-q"><p><b>${i + 1}.</b> ${bi(X.rtlHTML(r.q.t), X.esc(r.q.te))}</p>${r.o ? `<p class="simr-k">${X.SIM_K[r.q.lab].map((n, k) => { const v = Math.min(1, Math.max(0, +r.o.k[k] || 0)); return `<span>${v >= 0.995 ? "✅" : v > 0 ? "🟡" : "❌"} ${bi(...n)}</span>`; }).join("")}</p>${(r.o.cords || []).length || (r.o.rows || []).length ? `<button type="button" class="btn ghost" data-simr="${i}" style="min-height:44px">🔍 ${bi("عرض دائرتي", "Show my circuit")}</button>` : ""}` : `<p>${bi("لم تنفّذ هذه المهمة.", "You did not do this task.")}</p>`}</div>`).join("")}<p class="lead" style="margin:6px 0 0">${bi("✅ كاملة · 🟡 جزء من الدرجة · ❌ بلا درجة. للتدريب افتح <a href=\"/vlab/\">المختبر الافتراضي</a>.", "✅ full · 🟡 part of the mark · ❌ none. To practise, open the <a href=\"/vlab/\">virtual lab</a>.")}</p></details>`;
+};
+// the student's own circuit, to look at only; the bench takes no touches there
+X.simResultOpen = (sim, seed, a, i) => {
+  const q = X.simTasks(sim, seed)[i], o = q && X.simAns(a.ans[q.id] || X.simKept(q.id, a.ans)); if (!o) return;
+  const s = X.simShown(o), d = document.createElement("dialog"); d.className = "simt simt-run"; d.id = "sim-mine";
+  d.innerHTML = `<button type="button" class="simt-x" data-x aria-label="إغلاق | Close">✕</button><div class="simt-bar"><b>🔍 ${bi("دائرتك في الامتحان", "Your circuit in the exam")}</b></div>${s.rec ? `<p class="simt-steps">ℹ️ ${bi("هذه الدائرة التي سجّلت عليها آخر قراءة.", "This is the circuit your last reading was taken on.")}</p>` : ""}`;
+  const f = document.createElement("iframe"); f.title = "simulator"; f.MHKSIM = {q, state: s.state, view: 1}; f.src = "/exam/sim.html"; d.appendChild(f);
+  d.querySelector("[data-x]").onclick = () => d.close(); d.addEventListener("close", () => d.remove()); document.body.appendChild(d); d.showModal();
 };
 })();

@@ -106,6 +106,7 @@ body.inexam header.top,body.inexam footer,body.inexam .mhk-nag{display:none!impo
 .simfull iframe{flex:1;width:100%;border:0;min-height:0}.simfull .xbar{flex-wrap:wrap}.simfull .xbar .btn{min-height:44px;padding:8px 14px;font-size:15px}
 .simq{padding:14px;border-bottom:2px solid var(--cu,#d9692e);background:var(--card,#fff)}.simq[hidden]{display:none}[data-theme=dark] .simq{background:#12303d}.simq .row{margin-top:10px}
 @media (max-width:560px){.simfull .xbar .who{display:none}}
+@media (max-height:520px){.simfull .xbar{padding:3px 10px}.simfull .timer{font-size:18px;padding:6px 10px}}
 /* the student's name across the paper, so a photo of it tells whose it is */
 .xmark{position:fixed;inset:0;z-index:9400;pointer-events:none;opacity:.16;background-repeat:repeat}
 #il-tb td,#il-tb th{white-space:normal;padding:8px 6px}#il-tb .tag{white-space:normal}#il-tb .btn{padding:4px 8px!important}
@@ -122,4 +123,5 @@ body.inexam header.top,body.inexam footer,body.inexam .mhk-nag{display:none!impo
 .simt-res{display:flex;gap:8px 18px;flex-wrap:wrap;padding:8px 14px;border-block:1px solid rgba(127,127,127,.35)}.simt-res[hidden]{display:none}.simt-run iframe{flex:1;min-height:0;border:0;width:100%}
 .simt-steps{margin:0;padding:8px 14px;font-size:16px;font-weight:600;line-height:1.6;border-block:1px solid rgba(127,127,127,.35)}.simt-steps .on{color:#1f8a55;font-weight:700}[data-theme=dark] .simt-steps .on{color:#6fe0a5}
 .simr{text-align:start;margin-top:14px;border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:10px 14px}.simr summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.simr-q{padding:8px 0;border-top:1px solid rgba(127,127,127,.25)}.simr-q p{margin:0 0 4px}.simr-k{display:flex;gap:4px 16px;flex-wrap:wrap;font-weight:600}
+.xnet{flex:none;padding:8px 14px;background:#8a5a00;color:#fff;font-weight:700;font-size:14.5px;line-height:1.6}.xnet.ok{background:#1f7a5a}.simt-live{color:#1f8a55;font-weight:700;min-width:170px}[data-theme=dark] .simt-live{color:#6fe0a5}
 .simt-c{background:linear-gradient(to right,rgba(46,160,120,.28) var(--v),transparent var(--v))}

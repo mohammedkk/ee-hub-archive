@@ -51,6 +51,8 @@ addEventListener("blur", () => { if (!XM.view && H.away) setTimeout(H.away, 2500
 document.addEventListener("DOMContentLoaded", () => {
   const f = q.lab === "fund"; $(f ? "dl" : "fl").remove(); document.body.classList.add("xm-" + q.lab); if (XM.view) document.body.classList.add("xm-view");
   if (q.warm) $("xm-top").hidden = true;   // the steps stand above the bench
+  // on a phone the bench fills the screen; the task and the table open over it (the bar below)
+  const small = matchMedia("(max-width:820px),(max-height:520px)"), app = () => document.body.classList.toggle("xm-app", small.matches && !XM.view && !H.judged); app(); small.addEventListener("change", () => { app(); dispatchEvent(new Event("resize")); });
   $("xm-task").innerHTML = `<b>🧪 ${bi("المطلوب تنفيذه", "Your task")}</b><p dir="auto"><span lang="ar" dir="rtl">${window.EXAM.rtlHTML(q.t)}</span><span lang="en">${window.EXAM.esc(q.te)}</span></p>`;
 });
 // after the lab script has started: the circuit diagram of a bench task (the trainer's tasks ask the student to work it out);
@@ -68,7 +70,7 @@ addEventListener("load", () => {
   const c = $("fpanel") ? "f" : "d", P = $(c + "panel"), st = P && P.closest(".mstage"); if (!st) return;
   const vb = P.viewBox.baseVal, MAX = 2600, cs = getComputedStyle(st);
   const inW = () => st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const maxH = () => (parseFloat(cs.maxHeight) || innerHeight * 0.76) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+  const maxH = () => (document.body.classList.contains("xm-app") ? st.clientHeight : parseFloat(cs.maxHeight) || innerHeight * 0.76) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
   const fit = () => Math.max(200, Math.min(inW(), maxH() * vb.width / vb.height));
   let W = 0;
   // keep the point of the bench under (cx, cy) where it is while the size changes
@@ -81,7 +83,10 @@ addEventListener("load", () => {
     $(c + "zpc").textContent = Math.round(W / lo * 100) + "%"; $(c + "zout").disabled = W <= lo + 1; $(c + "zin").disabled = W >= MAX - 1;
   };
   $(c + "zin").onclick = () => set(W * 1.25); $(c + "zout").onclick = () => set(W / 1.25); $(c + "zfit").onclick = () => set(0);
-  set(XM.view ? 0 : Math.max(inW(), innerWidth <= 760 ? 980 : 0)); st.scrollLeft = st.scrollTop = 0;
+  // bring one instrument in front of the student: as large as the stage allows, in its middle
+  XM.jump = ([x, y, w, h]) => { const u = vb.width; set(Math.min(1.35 * u, inW() / w * u, Math.max(inW() / w * u * 0.6, maxH() / h * u))); const k = W / u, r = P.getBoundingClientRect(), s = st.getBoundingClientRect();
+    st.scrollLeft += r.left + (x + w / 2) * k - (s.left + s.width / 2); st.scrollTop += r.top + (y + h / 2) * k - (s.top + s.height / 2); };
+  set(XM.view ? 0 : Math.max(inW(), innerWidth <= 820 ? 980 : 0)); st.scrollLeft = st.scrollTop = 0;
   addEventListener("resize", () => set(W));
   st.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopPropagation(); set(W * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 200), e.clientX, e.clientY); }, {passive: false, capture: true});
   if (XM.view) return;
@@ -112,5 +117,36 @@ addEventListener("load", () => {
   }, {passive: false});
   st.addEventListener("gesturestart", e => e.preventDefault());   // Safari's own page zoom
   st.addEventListener("pointerdown", e => { if (e.isTrusted && e.pointerType === "touch" && !(e.isPrimary && e.target.closest(DIRECT))) e.stopPropagation(); }, true);
+});
+
+// ---------- the bar below the bench: the meters' readings, recording, the task and the table ----------
+// The student records without leaving the instrument, and reads the task again without losing the place on the bench.
+addEventListener("load", () => {
+  const A = XM.api, c = $("fpanel") ? "f" : "d"; if (XM.view || H.judged || !A || !$(c + "panel")) return;
+  const st = $(c + "panel").closest(".mstage"), rec = $(c + "rec"), nav = document.createElement("div"), bar = document.createElement("div"), app = () => document.body.classList.contains("xm-app");
+  nav.className = "xm-nav"; nav.setAttribute("role", "group"); nav.setAttribute("aria-label", "انتقال سريع | Go to");
+  nav.innerHTML = (A.places || []).map((p, i) => `<button type="button" class="vb" data-i="${i}">${bi(p[0], p[1])}</button>`).join(""); st.before(nav);
+  const go = i => { XM.jump(A.places[i][2]); nav.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i)); };
+  nav.onclick = e => { const b = e.target.closest("button"); if (b) { sheet(""); go(+b.dataset.i); } };
+  bar.id = "xm-bar"; bar.innerHTML = `<div class="xb-say" role="status" hidden></div>${A.read ? `<div class="xb-read"></div>` : ""}<div class="xb-row"><button type="button" class="xb-rec" id="xm-rec">➕ ${c === "f" ? bi("سجّل القراءة", "Record reading") : bi("سجّل الحالة", "Record state")}</button>${q.warm ? "" : `<button type="button" data-s="task" aria-expanded="false">📋 ${bi("المطلوب", "Task")}</button>`}<button type="button" data-s="rows" aria-expanded="false">📊 ${bi("الجدول", "Table")} <b id="xm-n">0</b></button></div>`;
+  document.body.appendChild(bar); if (window.ResizeObserver) new ResizeObserver(() => document.body.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar);
+  [[$("xm-top"), "beforeend"], [document.querySelector(`#${c}l .mgrid`), "beforeend"]].forEach(([x, at]) => { x.insertAdjacentHTML(at, `<button type="button" class="xb-shut">${x.id ? bi("بدء العمل على اللوحة", "Work on the bench") : bi("العودة إلى اللوحة", "Back to the bench")}</button>`); x.querySelector(".xb-shut").onclick = () => sheet(""); });
+  const say = bar.querySelector(".xb-say"), rd = bar.querySelector(".xb-read"); let sayT = 0, was = "";
+  const tell = (h, bad) => { say.innerHTML = h; say.classList.toggle("bad", !!bad); say.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, bad ? 6000 : 3500); };
+  // one sheet at a time; on a wide screen the task and the table are on the page itself, so the page goes to them
+  const sheet = k => { if (!app()) { if (k) (k === "task" ? $("xm-top") : $(c + "tab").closest("section")).scrollIntoView({block: "center"}); return; }
+    const now = document.body.dataset.sheet === k ? "" : k; document.body.dataset.sheet = now; bar.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-expanded", b.dataset.s === now)); };
+  bar.addEventListener("click", e => { const b = e.target.closest("[data-s]"), r = e.target.closest("[data-p]"); if (b) sheet(b.dataset.s); else if (r) { sheet(""); go(+r.dataset.p); } });
+  st.addEventListener("pointerdown", () => { if (document.body.dataset.sheet) sheet(""); }, true);
+  $("xm-rec").onclick = () => { const n = A.rows(); rec.click(); setTimeout(() => { const m = A.rows(), l = $(c + "tab").querySelector("tbody tr:last-child"), bad = document.querySelector(`#${c}stat .bad`);
+    const v = l ? [...l.children].slice(1).map(x => x.textContent.trim()) : [];
+    if (m > n && v.every(x => /^[—\s]*$/.test(x))) tell(`⚠️ ${bi(`القراءة ${m} فارغة: لم تعرض الأجهزة أي قيمة.`, `Reading ${m} is empty: the meters showed no value.`)}`, 1);
+    else if (m > n) tell(`✅ ${bi(`سُجّلت القراءة ${m}`, `Reading ${m} recorded`)}: <bdi dir="ltr">${v.join(" | ")}</bdi>`);
+    else tell(bad ? bad.innerHTML : `⛔ ${c === "d" ? bi("لم تُسجَّل: شغّل POWER أولاً.", "Not recorded: switch POWER on first.") : bi("لم تُسجَّل القراءة.", "Not recorded.")}`, 1); }, 120); };
+  const draw = () => { $("xm-n").textContent = A.rows(); if (!rd) return; const h = A.read().map(([n, v, p]) => `<button type="button" data-p="${p}">${n} <bdi dir="ltr">${v}</bdi></button>`).join(""); if (h !== was) rd.innerHTML = was = h; };
+  draw(); setInterval(draw, 300);
+  // the task is the first thing seen; whoever comes back to work already on the bench goes on where it was
+  if (app() && !q.warm && !A.rows() && !(st_ => st_ && st_.cords && st_.cords.length)(H.state)) sheet("task");
+  dispatchEvent(new Event("resize"));
 });
 })();
