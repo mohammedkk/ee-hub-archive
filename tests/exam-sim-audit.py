@@ -1,0 +1,78 @@
+"""An exam built on the simulator, from the student's side: the real exam page on a phone with a touch screen and a made-up database.
+The bench is wired and set by touches alone, the reading is recorded, the results are sent, and the paper is handed in.
+Usage: python3 tests/exam-sim-audit.py        (CHROME=/path/to/chrome for a browser of your own)"""
+import asyncio, os
+HERE = os.path.dirname(os.path.abspath(__file__))
+exec(open(os.path.join(HERE, "exam-exit-audit.py"), encoding="utf-8").read().split("ATT = ")[0].replace("os.path.abspath(__file__)", repr(os.path.abspath(__file__))))
+HIDE = "v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'))}"
+ATT = "__Sexam()['exams/E1/att/s1']"
+fails = 0
+def ok(n, c, x=""):
+    global fails; fails += not c; print("✓" if c else "✗", n, "" if c else x, flush=True)
+def sim(lab, x, k=1, **ex):
+    s = data(att={}); s["exam"]["exams/E1"].update({"prac": {"none": 1, "sim": {"v": 2, "lab": lab, "k": k, "m": 8, "x": x}}, "nb": 1, **ex}); return s
+async def main():
+    async with async_playwright() as pw:
+        br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"])
+        async def stu(sd):
+            c0 = br.new_context
+            async def touch(**k): return await c0(**k, has_touch=True, is_mobile=True)
+            br.new_context = touch
+            try: return await page(br, STU, sd, "/exam/#j=E1", role="stu", w=390, h=800)
+            finally: br.new_context = c0
+        async def begin(p):
+            await p.evaluate(STUB); await p.click("#b-start"); await p.wait_for_selector("#exam:not([hidden])"); await p.wait_for_timeout(900)
+        async def to_sim(p):
+            for _ in range(12):
+                if await p.query_selector("#sim-open"): break
+                await p.click("#x-next"); await p.wait_for_timeout(150)
+            await p.tap("#sim-open"); await p.wait_for_timeout(2000)
+            return next(f for f in p.frames if "sim.html" in f.url)
+        async def touch(p, f, sel):
+            # bring the part into the middle of the stage, then tap the glass there
+            await f.evaluate("s=>document.querySelector(s).scrollIntoView({block:'center',inline:'center'})", sel); await p.wait_for_timeout(150)
+            x, y = await f.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel)
+            b = await (await p.query_selector("#simx iframe")).bounding_box(); await p.touchscreen.tap(b["x"] + x, b["y"] + y); await p.wait_for_timeout(120)
+        api = lambda f: f.evaluate("()=>MHKXM.api.answer()")
+        async def bench(p, f):
+            v = await f.evaluate("()=>MHKXM.q.set.V1")
+            for a, b in (("S1+", "M2.V"), ("S1-", "M2.COM")):
+                for j in (a, b): await touch(p, f, f'.fj[data-j="{j}"]')
+            await touch(p, f, '.pwr[data-n="1"]'); await touch(p, f, '.disp[data-k="V1"]'); await f.fill("#xm-ask input", str(v)); await f.tap("#xm-ask [type=submit]")
+            await touch(p, f, '.outb[data-n="1"]'); await p.wait_for_timeout(1500); await f.tap("#frec"); await p.wait_for_timeout(600)
+        # 1. the measurements bench
+        p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); e = await f.evaluate("()=>MHKXM.q.e"); print("  task", e)
+        js = await f.evaluate("()=>[...document.querySelectorAll('.fj')].map(e=>e.dataset.j).filter(j=>/^[SM]/.test(j))"); print("  jacks", js)
+        globals()["dbg"] = (p, f)
+        if e == "e01a":
+            await bench(p, f); a = await api(f); ok("bench: wired, set and recorded by touch alone", a["k"] == [1, 1, 1], a); ok("bench: exactly the two cords asked for", len(a["cords"]) == 2, a["cords"])
+        w = await f.evaluate("()=>document.getElementById('fpanel').style.width"); await f.tap("#fzin"); ok("bench: + makes it larger", float((await f.evaluate("()=>document.getElementById('fpanel').style.width"))[:-2]) > float(w[:-2]), w)
+        at = await p.evaluate(ATT); ok("working in the simulator is not an exit", at["exits"] == 0, at)
+        await p.reload(); await p.wait_for_timeout(2000); await begin(p); f = await to_sim(p); b = await api(f); ok("a reload keeps the cords and the readings", b["cords"] == a["cords"] and len(b["rows"]) == 1 and b["k"] == [1, 1, 1], b)
+        await p.tap("#sim-fin"); await p.tap("#sim-q [data-y]"); await p.wait_for_timeout(1200); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("sent: the results reach the server and the bench closes", s.get("k") == [1, 1, 1] and s.get("done") == 1 and not await p.query_selector("#simx"), at); ok("no script error", not p.errs, p.errs)
+        await p.context.close()
+        # 2. ended by the teacher while the bench is open
+        p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); await touch(p, f, '.fj[data-j="S1+"]'); await touch(p, f, '.fj[data-j="M2.V"]'); await p.wait_for_timeout(700)
+        await p.evaluate(HIDE, True); await p.wait_for_timeout(300); at = await p.evaluate(ATT); d = json.loads(at["ans"].get("simd-1", "{}")); ok("leaving the screen: the open task's work is on the server", len(d.get("cords", [])) == 1 and "sim-1" not in at["ans"], at)
+        await p.evaluate(HIDE, False)
+        await p.evaluate("EXA.firestore().collection('exams').doc('E1').collection('att').doc('s1').update({done:true,forced:'teacher',endWhy:['talk']})"); await p.wait_for_timeout(700)
+        ok("ended by the teacher: the bench closes", not await p.query_selector("#simx") and "أنهى المراقب" in await p.inner_text("#d-why")); ok("no script error", not p.errs, p.errs); await p.context.close()
+        # what was kept is marked when the results were never sent; marks without work are not
+        p = await stu(sim("fund", [1]))
+        g = await p.evaluate('''()=>{const X=EXAM,b={questions:[{id:'q0',x:1,ty:'tf',a:true}]},c={n:1,filter:null,pr:0,prac:{none:1,sim:{v:2,lab:'fund',k:1,m:8,x:[1]}}},e=X.simTasks(c.prac.sim,'z')[0].e,w={k:[1,1,1],e,cords:[['a','b']],rows:[{x:'1'}]},S=a=>X.assessPaper(b,c,'z',null,a).ok,j=JSON.stringify;
+          return [S({'simd-1':j(w)}),S({'sim-1':j({...w,k:[1,0,0]}),'simd-1':j(w)}),S({'sim-1':j({k:[1,1,1],e})}),S({'sim-1':j({...w,e:'zz'})}),S({'sim-1':j(w)})]}''')
+        ok("marking: kept work counts, the sent answer comes first, marks without work do not", g == [3, 1, 0, 0, 3], g); await p.context.close()
+        # 3. time runs out with the bench open
+        p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); await touch(p, f, '.fj[data-j="S1+"]'); await touch(p, f, '.fj[data-j="M2.V"]'); await p.wait_for_timeout(600)
+        await p.evaluate("()=>{const n=Date.now;Date.now=()=>n()+9*60000}"); await p.wait_for_timeout(2500); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("time up: what was wired is sent", s.get("by") == "time" and len(s.get("cords", [])) == 1, at); await p.context.close()
+        # 4. the digital trainer
+        p = await stu(sim("del003", [4])); await begin(p); f = await to_sim(p); io = await f.evaluate("()=>MHKXM.q.io"); print("  digital", io); a, y = io["i"][0], io["o"][0]
+        for x, z in (("VCC", "not1.14"), ("GND", "not1.7"), (a, "not1.1"), ("not1.2", y)):
+            for j in (x, z):
+                q = [k for k in await f.evaluate("()=>[...document.querySelectorAll('.dj')].map(e=>e.dataset.j)") if k == j or (j in ("VCC", "GND") and re.fullmatch({"VCC": r"V\d+", "GND": r"G\d+"}[j], k))]
+                await touch(p, f, f'.dj[data-j="{q[0]}"]')
+        await touch(p, f, ".pwr"); await p.wait_for_timeout(300); await f.tap("#drec"); await touch(p, f, f'.sw[data-s="{int(a[1:]) - 1}"]'); await p.wait_for_timeout(300); await f.tap("#drec"); await p.wait_for_timeout(300)
+        d = await api(f); ok("digital trainer: a NOT gate wired, supplied and recorded by touch alone", d["k"] == [1, 1, 1] and len(d["cords"]) == 4, d); ok("no script error", not p.errs, p.errs)
+        await p.context.close(); await br.close()
+    print(f"{fails} problems"); sys.exit(1 if fails else 0)
+asyncio.run(main())

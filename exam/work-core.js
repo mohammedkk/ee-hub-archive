@@ -30,7 +30,9 @@ const state = (t, sub, mark, now) => mark ? "graded" : sub ? (sub.at > t.due ? "
 // answers to one question of the survey
 const quest = v => { const a = v.filter(x => x >= 1 && x <= 5), n = a.length; return {n, avg: n ? r2(a.reduce((s, x) => s + x, 0) / n) : null, agree: n ? Math.round(a.filter(x => x >= 4).length / n * 100) : null, d: SCALE.map(([k]) => a.filter(x => x === k).length)}; };
 const link = s => { s = String(s || "").trim(); if (!s) return ""; try { const u = new URL(s); return u.protocol === "https:" && s.length <= 500 ? u.href.slice(0, 500) : null; } catch (e) { return null; } };
+// one line of the home page's calendar, in Iraq's time
+const dueRow = (t, ms) => { const d = new Date(ms + 108e5).toISOString(); return {date: d.slice(0, 10), s: d.slice(11, 16), c: t}; };
 const pic = s => /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(String(s)) ? s : "";
-const W = {TPL, LEVELS, QS, SCALE, NEED, total, grade, state, quest, link, pic};
+const W = {TPL, LEVELS, QS, SCALE, NEED, total, grade, state, quest, link, pic, dueRow};
 if (typeof module !== "undefined" && module.exports) module.exports = W; else root.WORK = W;
 })(typeof window !== "undefined" ? window : globalThis);
