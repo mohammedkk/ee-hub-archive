@@ -33,7 +33,7 @@ let dirty = false, seen = Date.now(), fresh = Date.now();   // fresh: the page w
 const exam = () => /^\/exam\/(index\.html|sim\.html)?$/.test(path) || (/^\/exam\/teacher\.html$/.test(path) && /^#(s|off)=/.test(location.hash)) || !!document.querySelector('iframe[src*="/exam/teacher"],iframe[src*="/exam/sim"]');
 const register = () => /^\/exam\/(attendance|live)\.html$/.test(path);
 const playing = () => [...document.querySelectorAll("video,audio")].some(m => !m.paused && !m.ended);
-const writing = () => dirty || !!document.querySelector("textarea:focus,[contenteditable=true]:focus,input:not([type=search]):focus");
+const writing = () => dirty || !!(window.MHKUnsaved && window.MHKUnsaved()) || !!document.querySelector("textarea:focus,[contenteditable=true]:focus,input:not([type=search]):focus");
 const busy = () => exam() || register() || writing() || playing();
 const manualAllowed = () => !exam() && (!writing() || confirm(tx("لديك كتابة لم تُحفظ. احفظ عملك أولاً، أو تابع التحديث وتُترك الكتابة. هل تتابع؟", "You have unsaved writing. Save it first, or continue and leave it. Continue?")));
 // Wi-Fi where the device tells the kind of network (Android); any network but a data-saving one where it does not (iPhone, computers)

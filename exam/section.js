@@ -140,7 +140,8 @@ function draw(S) {
     <div id="sc-body"></div><p id="sc-msg" class="muted" role="status"></p>`);
   if (S.tab === "ov") $("sc-body").innerHTML = over();
   const qb = $("sc-qr"); if (qb) qb.onclick = () => { $("sc-qrbox").hidden = !$("sc-qrbox").hidden; };
-  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return; S.tab = b.dataset.tab; history.replaceState(null, "", `${location.pathname}${location.search}#c=${encodeURIComponent(cid)}&t=${S.tab}`); draw(S); });
+  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return;
+    if (unsaved() && !confirm(tx("لديك تغييرات غير محفوظة في مجاميع المختبر. هل تريد تركها؟", "Unsaved lab groups. Leave them?"))) return; S.tab = b.dataset.tab; history.replaceState(null, "", `${location.pathname}${location.search}#c=${encodeURIComponent(cid)}&t=${S.tab}`); draw(S); });
   if (S.sched) { S.sched.off(); S.sched = null; }
   root.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => accept(S, b.dataset.acc, true));
   root.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => accept(S, b.dataset.rej, false));
@@ -174,9 +175,23 @@ function tabStudents(S, el) {
     ...S.ok.map(m => { const a = attOf(S, m), k = marksOf(S, m); return [S.nm(m), m.email || "", G[m.id] || "", a.pct ?? "", a.abs, k.avg ?? "", (labMin(S, m) / 60).toFixed(1)]; })], `section-${(S.C.code || cid)}-students.csv`);
 }
 
+// unsaved lab groups: asked before leaving the tab or the page, and known to the portal's updates (assets/update.js)
+let unsaved = () => false;
+window.MHKUnsaved = () => unsaved();
+addEventListener("beforeunload", e => { if (unsaved() && !$("mhk-up-lock")) { e.preventDefault(); e.returnValue = ""; } });
+
 // 3 · lab groups: students spread over the boards (by hand or at once), saved on the class with the names-only roster
 function tabGroups(S, el) {
-  const G = {...groups(S)}, nb = S.Mr.boards || 10;
+  const G = {...groups(S)}; let nb = S.Mr.boards || 10, busy = false, note = null;   // note: [Arabic, English, colour] under the buttons
+  const nbOf = () => Math.max(1, Math.min(30, Math.round(+($("sg-nb") || {}).value) || nb)), sig = (g, n) => n + "|" + Object.keys(g).filter(k => g[k]).sort().map(k => k + ":" + g[k]).join();
+  const changed = () => sig(G, nb) !== sig(groups(S), S.Mr.boards || 10);
+  // the state stands on the button itself and just under it, so it is seen without scrolling past the boards
+  const state = () => { const b = el.querySelector("#sg-save"), p = el.querySelector("#sg-st"); if (!b) return; const ch = changed();
+    b.disabled = busy; b.classList.toggle("green", !busy && !ch && !!note && note[2] === "ok");
+    b.innerHTML = busy ? `⏳ ${bi("جارٍ الحفظ…", "Saving…")}` : !ch && note && note[2] === "ok" ? `✓ ${bi("حُفظت المجاميع", "Groups saved")}` : `💾 ${bi("حفظ المجاميع", "Save groups")}`;
+    const t = note && !(note[2] === "ok" && ch) ? note : ch && !busy ? ["⚠️ لديك تغييرات غير محفوظة. اضغط «حفظ المجاميع» ليراها الطلبة.", "⚠️ You have unsaved changes. Press Save groups so students see them.", "warn"] : null;
+    p.hidden = !t; p.className = "sg-st" + (t ? " sg-" + t[2] : ""); p.innerHTML = t ? bi(esc(t[0]), esc(t[1])) : ""; };
+  unsaved = () => el.isConnected && !!el.querySelector("#sg-save") && (busy || changed());
   const draw2 = () => {
     const by = {}; S.ok.forEach(m => { const g = G[m.id] || 0; (by[g] = by[g] || []).push(m); });
     el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
@@ -184,14 +199,21 @@ function tabGroups(S, el) {
         <label>${bi("طريقة التوزيع", "How")} <select id="sg-how"><option value="abc">${tx("حسب الاسم", "By name")}</option><option value="rnd">${tx("عشوائي", "Random")}</option></select></label>
         <button class="btn" type="button" id="sg-auto">${bi("وزّع تلقائياً", "Spread at once")}</button>
         <button class="btn" type="button" id="sg-save">💾 ${bi("حفظ المجاميع", "Save groups")}</button></div>
+      <p id="sg-st" class="sg-st" role="status" hidden></p>
       <p class="muted">${bi("يرى كل طالب في صفحته رقم لوحته وأسماء زملائه في المجموعة والشعبة فقط، دون أي بيانات أخرى.", "Each student sees on My page their board number and the names of their group and section, nothing else.")}</p>
-      <div class="grp">${Object.keys(by).sort((a, b) => a - b).map(g => card(`<h3 style="margin:0 0 6px">${+g ? bi("لوحة " + g, "Board " + g) : bi("غير موزّعين", "Not placed")} <small class="muted">(${by[g].length})</small></h3>${by[g].map(m => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${lvName(S, m)}</span><select style="flex:none;width:84px;min-width:0" data-g="${esc(m.id)}">${[0, ...Array.from({length: +($("sg-nb") || {}).value || nb}, (_, i) => i + 1)].map(i => `<option value="${i}"${(G[m.id] || 0) === i ? " selected" : ""}>${i || "—"}</option>`).join("")}</select></div>`).join("")}`)).join("")}</div>`;
-    el.querySelectorAll("[data-g]").forEach(s => s.onchange = () => { G[s.dataset.g] = +s.value; if (!G[s.dataset.g]) delete G[s.dataset.g]; draw2(); });
-    $("sg-auto").onclick = () => { const n = Math.max(1, +$("sg-nb").value || nb), L = S.ok.slice(); if ($("sg-how").value === "rnd") L.sort(() => Math.random() - .5);
+      <div class="grp">${Object.keys(by).sort((a, b) => a - b).map(g => card(`<h3 style="margin:0 0 6px">${+g ? bi("لوحة " + g, "Board " + g) : bi("غير موزّعين", "Not placed")} <small class="muted">(${by[g].length})</small></h3>${by[g].map(m => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${lvName(S, m)}</span><select style="flex:none;width:84px;min-width:0" data-g="${esc(m.id)}">${[0, ...Array.from({length: Math.max(nb, G[m.id] || 0)}, (_, i) => i + 1)].map(i => `<option value="${i}"${(G[m.id] || 0) === i ? " selected" : ""}>${i || "—"}</option>`).join("")}</select></div>`).join("")}`)).join("")}</div>`;
+    el.querySelectorAll("[data-g]").forEach(s => s.onchange = () => { G[s.dataset.g] = +s.value; if (!G[s.dataset.g]) delete G[s.dataset.g]; note = null; draw2(); });
+    $("sg-nb").onchange = () => { nb = nbOf(); note = null; state();   // no redraw: it would swallow the press on a button that ended the typing
+      el.querySelectorAll("[data-g]").forEach(s => { const top = Math.max(nb, G[s.dataset.g] || 0); while (s.options.length > top + 1) s.remove(s.options.length - 1); for (let i = s.options.length; i <= top; i++) s.add(new Option(i, i)); }); };
+    $("sg-auto").onclick = () => { const n = nb = nbOf(), L = S.ok.slice(); note = null; if ($("sg-how").value === "rnd") L.sort(() => Math.random() - .5);
       L.forEach((m, i) => { G[m.id] = (i % n) + 1; }); draw2(); };
-    $("sg-save").onclick = async () => { const n = Math.max(1, Math.min(30, +$("sg-nb").value || nb));
-      try { await saveMeta(S, {labGroups: G, boards: n, roster: rosterOf(S, G)}); say("حُفظت المجاميع، ويراها الطلبة في صفحاتهم.", "Groups saved; students see them on their pages."); }
-      catch (e) { fail(e); } };
+    $("sg-save").onclick = async () => { if (busy) return; nb = nbOf(); busy = true; note = null; state(); const g = {...G}, n = nb;   // a copy: a change made while saving stays unsaved
+      const slow = setTimeout(() => { note = ["لم يصل تأكيد الحفظ بعد. تحقق من الاتصال بالإنترنت وأبقِ الصفحة مفتوحة.", "The save is not confirmed yet. Check your connection and keep this page open.", "bad"]; state(); }, 12000);
+      try { await saveMeta(S, {labGroups: g, boards: n, roster: rosterOf(S, g)}); note = ["حُفظت المجاميع، ويراها الطلبة في صفحاتهم.", "Groups saved; students see them on their pages.", "ok"]; }
+      catch (e) { const c = String(e.code || e), w = /permission-denied/.test(c) ? ["ليست لهذا الحساب صلاحية تعديل هذه الشعبة", "this account may not change this section"] : /unavailable|network|offline/.test(c) ? ["لا يوجد اتصال بالإنترنت", "no internet connection"] : /resource-exhausted/.test(c) ? ["انتهت الحصة اليومية لقاعدة البيانات", "the database's daily quota is used up"] : [c, c];
+        note = [`لم تُحفظ المجاميع: ${w[0]}.`, `Groups not saved: ${w[1]}.`, "bad"]; }
+      clearTimeout(slow); busy = false; state(); };
+    state();
   };
   draw2();
 }
