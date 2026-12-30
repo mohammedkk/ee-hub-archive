@@ -1335,6 +1335,24 @@ self.addEventListener('fetch',e=>{
     return len(urls)
 
 
+# Clickjacking guard. GitHub Pages cannot send X-Frame-Options or frame-ancestors (a <meta> CSP ignores frame-ancestors), so
+# each page hides itself when another site shows it in a frame, and takes the whole window to the real address instead.
+# The portal's own frames (simulators in exams, pages inside work groups) are on the same origin and stay as they are.
+FRAME_GUARD = ('<style id="mhk-fg">html{visibility:hidden}</style><script>(function(){var ok=window.top===window.self;'
+  'try{ok=ok||window.top.location.origin===location.origin}catch(e){}if(ok){var s=document.getElementById("mhk-fg");if(s)s.remove()}'
+  'else{try{window.top.location=location.href}catch(e){}}})();</script><noscript><style>html{visibility:visible!important}</style></noscript>')
+def frame_guard():
+    n = 0
+    for hp in ROOT.rglob("*.html"):
+        rel = hp.relative_to(ROOT).as_posix()
+        if rel.startswith(("scripts/", "node_modules/", "tests/", "library/books/", "books/")) or "/node_modules/" in rel: continue
+        t = hp.read_text(encoding="utf-8")
+        if 'id="mhk-fg"' in t: continue
+        m = re.search(r'<meta http-equiv="Content-Security-Policy"[^>]*>', t)
+        if not m: continue
+        hp.write_text(t[:m.end()] + FRAME_GUARD + t[m.end():], encoding="utf-8"); n += 1
+    return n
+
 def main():
     p = ROOT / "assets" / "sitenav.js"; p.write_text(re.sub(r"/assets/viewas\.js\?v=\w+", "/assets/viewas.js?v=" + ver("assets/viewas.js"), p.read_text(encoding="utf-8")), encoding="utf-8"); p.write_text(re.sub(r"/assets/tables\.js\?v=\w+", "/assets/tables.js?v=" + ver("assets/tables.js"), p.read_text(encoding="utf-8")), encoding="utf-8")
     exam_courses()
@@ -1395,6 +1413,7 @@ def main():
     xlab_pages()
     net_page()
     stamp_viewas()
+    frame_guard()
     n_off = write_sw(teach)
     print(f"offline: {n_off} files")
     print(f"{len(teach)} lab pages, {len(SIMS)} simulators, {len(urls)} sitemap URLs")

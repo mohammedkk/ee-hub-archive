@@ -10,14 +10,26 @@ const C=(u,x={})=>({lab:'fund',uid:u,name:u,text:TX,admin:false,created:now(),..
 before(async()=>{env=await initializeTestEnvironment({projectId:'demo-talk-rules',firestore:{rules:readFileSync('firestore.rules','utf8')}})});
 after(()=>env?.cleanup());
 beforeEach(async()=>{await env.clearFirestore();await raw('staff/'+mail('tch'),{});await raw('comments/q1',{...C('sara'),exp:'e1',created:new Date()})});
-const batch=(u,L)=>{const d=db(u),b=writeBatch(d);for(const [p,x,up] of L)up?b.update(doc(d,p),x):b.set(doc(d,p),x);return b.commit()};
+// a new comment goes in one batch with the pace record (one comment every 20 seconds); the tests start each one with the record aged
+const unpace=u=>raw('pace/'+u,{at:new Date(Date.now()-60000)});
+const batch=async(u,L)=>{const d=db(u),b=writeBatch(d),nw=L.some(([p,,up])=>!up&&p.startsWith('comments/'));if(nw){await unpace(u);b.set(doc(d,'pace/'+u),{at:now()})}for(const [p,x,up] of L)up?b.update(doc(d,p),x):b.set(doc(d,p),x);return b.commit()};
+const cmt=(u,p,x)=>batch(u,[[p,x]]);
 const ans=(u,x={})=>C(u,{parent:'q1',to:'sara',...x});
 test('Questions and answers: who may write what',async()=>{
   await yes(getDoc(doc(env.unauthenticatedContext().firestore(),'comments/q1')));
-  await yes(setDoc(doc(db('ali'),'comments/a'),C('ali'))); await yes(setDoc(doc(db('ali'),'comments/b'),C('ali',{exp:'e3'}))); await yes(setDoc(doc(db('ali'),'comments/r'),ans('ali')));
-  await no(setDoc(doc(db('ali',false),'comments/c'),C('ali'))); await no(setDoc(doc(db('ali'),'comments/c'),C('sara'))); await no(setDoc(doc(db('ali'),'comments/c'),C('ali',{tch:true}))); await yes(setDoc(doc(db('tch'),'comments/t'),ans('tch',{tch:true})));
-  await no(setDoc(doc(db('ali'),'comments/c'),ans('ali',{to:'zed'}))); await no(setDoc(doc(db('ali'),'comments/c'),ans('ali',{parent:'none'}))); await no(setDoc(doc(db('ali'),'comments/c'),ans('ali',{parent:'r',to:'ali'}))); await no(setDoc(doc(db('ali'),'comments/c'),C('ali',{ok:'ali'}))); await no(setDoc(doc(db('ali'),'comments/c'),C('ali',{to:'sara'})));
+  await yes(cmt('ali','comments/a',C('ali'))); await yes(cmt('ali','comments/b',C('ali',{exp:'e3'}))); await yes(cmt('ali','comments/r',ans('ali')));
+  await no(setDoc(doc(db('ali',false),'comments/c'),C('ali'))); await no(cmt('ali','comments/c',C('sara'))); await no(cmt('ali','comments/c',C('ali',{tch:true}))); await yes(cmt('tch','comments/t',ans('tch',{tch:true})));
+  await no(cmt('ali','comments/c',ans('ali',{to:'zed'}))); await no(cmt('ali','comments/c',ans('ali',{parent:'none'}))); await no(cmt('ali','comments/c',ans('ali',{parent:'r',to:'ali'}))); await no(cmt('ali','comments/c',C('ali',{ok:'ali'}))); await no(cmt('ali','comments/c',C('ali',{to:'sara'})));
   await no(updateDoc(doc(db('ali'),'comments/r'),{text:'changed'})); await no(deleteDoc(doc(db('sara'),'comments/r'))); await yes(deleteDoc(doc(db('ali'),'comments/r')));
+});
+test('One comment every 20 seconds per account; nobody writes another person\'s pace',async()=>{
+  const d=db('ali'),one=id=>{const b=writeBatch(d);b.set(doc(d,'comments/'+id),C('ali'));b.set(doc(d,'pace/ali'),{at:now()});return b.commit()};
+  await no(setDoc(doc(d,'comments/p0'),C('ali')));                                   // without the pace record
+  await yes(one('p1')); await no(one('p2'));                                          // a second one at once
+  await raw('pace/ali',{at:new Date(Date.now()-21000)}); await yes(one('p3'));        // after 20 seconds
+  await raw('pace/ali',{at:new Date(Date.now()-60000)});
+  await no(setDoc(doc(db('sara'),'pace/ali'),{at:now()})); await no(setDoc(doc(d,'pace/ali'),{at:now(),n:1})); await no(setDoc(doc(d,'pace/ali'),{at:new Date()}));
+  await yes(getDoc(doc(d,'pace/ali'))); await no(getDoc(doc(db('sara'),'pace/ali')));
 });
 test('Taking part counts once per question and at most 6 times a day',async()=>{
   const id='q1_ali',t={...Z,n:1,d:D(),c:1,last:id};
@@ -26,7 +38,7 @@ test('Taking part counts once per question and at most 6 times a day',async()=>{
   await yes(batch('ali',[['comments/'+id,ans('ali')],['talk/ali',t],['pings/sara',{k:'r',id,lab:'fund',name:'ali',at:now()}]]));
   await no(setDoc(doc(db('ali'),'talk/ali'),{...t,n:2,c:2}));
   for(let i=2;i<=6;i++)await yes(batch('ali',[['comments/n'+i,C('ali')],['talk/ali',{...t,n:i,c:i,last:'n'+i}]]));
-  await no(batch('ali',[['comments/n7',C('ali')],['talk/ali',{...t,n:7,c:7,last:'n7'}]])); await no(batch('ali',[['comments/n7',C('ali')],['talk/ali',{...t,n:7,c:1,last:'n7'}]])); await yes(setDoc(doc(db('ali'),'comments/n7'),C('ali')));
+  await no(batch('ali',[['comments/n7',C('ali')],['talk/ali',{...t,n:7,c:7,last:'n7'}]])); await no(batch('ali',[['comments/n7',C('ali')],['talk/ali',{...t,n:7,c:1,last:'n7'}]])); await yes(cmt('ali','comments/n7',C('ali')));
   await raw('talk/ali',{...t,n:6,c:6,d:D()-1}); await yes(batch('ali',[['comments/n8',C('ali')],['talk/ali',{...t,n:7,c:1,last:'n8'}]]));
   await yes(getDoc(doc(db('sara'),'pings/sara'))); await no(getDoc(doc(db('ali'),'pings/sara'))); await no(setDoc(doc(db('zed'),'pings/sara'),{k:'r',id,lab:'fund',name:'zed',at:now()}));
 });

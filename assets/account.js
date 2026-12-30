@@ -539,11 +539,14 @@ const ERR = {
   "auth/unauthorized-domain": ["هذا العنوان غير مسموح له بتسجيل الدخول.", "This address isn't allowed to sign in."],
   "auth/user-disabled": ["هذا الحساب موقوف.", "This account is disabled."],
   "auth/network-request-failed": ["تحقق من اتصال الإنترنت.", "Check your internet connection."],
+  "too-fast": ["انتظر قليلاً: يُنشر تعليق واحد كل 20 ثانية.", "Please wait: one comment every 20 seconds."],
   "permission-denied": ["لا تملك صلاحية لهذا الإجراء. تأكد من تأكيد بريدك.", "You don't have permission. Make sure your email is verified."],
   "unavailable": ["الخدمة غير متاحة الآن. حاول بعد قليل.", "The service is unavailable right now. Try again shortly."],
 };
 const errMsg = x => { if (x && x.code) HELP("err:" + x.code); const m = ERR[x && x.code]; return m ? bi(m[0], m[1]) : bi("حدث خطأ: ", "Error: ") + esc(x && (x.code || x.message)); };
-const nextUrl = () => { const n = new URLSearchParams(location.search).get("next"); return n && n.startsWith("/") && !n.startsWith("//") ? n : "/account.html"; };
+// the page to return to after signing in: only a page of this portal. "/\\x.com" passes a "/"-but-not-"//" test yet the browser
+// reads it as "//x.com", so the address is resolved first and its origin compared
+const nextUrl = () => { const n = new URLSearchParams(location.search).get("next") || ""; try { const u = new URL(n, location.origin); if (n.startsWith("/") && !/[\\\s]/.test(n) && u.origin === location.origin) return u.pathname + u.search + u.hash; } catch (e) {} return "/account.html"; };
 const loginHref = () => "/login.html?next=" + encodeURIComponent(location.pathname + location.hash);
 
 /* ---------- top bar ---------- */
@@ -929,16 +932,21 @@ function labPage() {
   const T0 = {n: 0, d: 0, c: 0, h: 0, hd: 0, hc: 0, last: "", okid: ""}, day = () => Math.floor(Date.now() / 864e5), denied = x => x && x.code === "permission-denied";
   const talk = async id => ({...T0, ...((await db.collection("talk").doc(id).get()).data() || {})});
   // write a question or an answer; the first answer to a question, and any question, counts toward the level up to 6 a day
+  let lastPost = 0;
   async function post(text, q) {
     if (navigator.onLine === false) throw {code: "unavailable"};
     const C = db.collection("comments"), base = {lab, uid: user.uid, name: nameOf(user).slice(0, 60), text: text.slice(0, 2000), admin: isAdmin(user), created: TS()}, c = {...base};
     if (tch() && !c.admin) c.tch = true; if (q) { c.parent = q.id; c.to = q.uid; } else if (sel.value) c.exp = sel.value;
     const once = q && q.uid !== user.uid && !all.some(x => x.id === q.id + "_" + user.uid) ? q.id + "_" + user.uid : null, ref = once ? C.doc(once) : C.doc();
-    const put = async count => { const b = db.batch(); b.set(ref, c); if (count) b.set(db.collection("talk").doc(user.uid), count); if (q && q.uid !== user.uid) b.set(db.collection("pings").doc(q.uid), {k: "r", id: ref.id, lab, name: base.name, at: TS()}); await b.commit(); };
+    const put = async (count, pace = true) => { const b = db.batch(); b.set(ref, c); if (pace) b.set(db.collection("pace").doc(user.uid), {at: TS()}); if (count) b.set(db.collection("talk").doc(user.uid), count); if (q && q.uid !== user.uid) b.set(db.collection("pings").doc(q.uid), {k: "r", id: ref.id, lab, name: base.name, at: TS()}); await b.commit(); };
     let count = null; if (text.length >= 15 && (!q || once)) { try { const t = await talk(user.uid), d = day(), n = t.d === d ? t.c + 1 : 1; if (n <= 6) count = {...t, n: t.n + 1, d, c: n, last: ref.id}; } catch (x) {} }
-    try { await put(count); partsDrop(user.uid); } catch (x) { if (!denied(x)) throw x;
-      if (count) try { await put(null); return; } catch (y) { if (!denied(y)) throw y; }
-      if (q) throw x; await C.add(base); }   // the rules before this feature take a plain comment only
+    // one comment every 20 seconds per account (pace/{uid}, checked by the rules), so no one account can flood a lab's comments
+    if (Date.now() - lastPost < 20000) throw {code: "too-fast"};
+    try { await put(count); partsDrop(user.uid); lastPost = Date.now(); return; } catch (x) { if (!denied(x)) throw x; }
+    // rules published before the pace record take the comment without it
+    try { await put(count, false); partsDrop(user.uid); lastPost = Date.now(); return; } catch (x) { if (!denied(x)) throw x;
+      if (count) try { await put(null, false); lastPost = Date.now(); return; } catch (y) { if (!denied(y)) throw y; }
+      if (q) throw x; await C.add(base); lastPost = Date.now(); }   // the rules before this feature take a plain comment only
   }
   async function helpful(id) {
     const c = all.find(x => x.id === id); if (!c) return; const mark = async count => { const b = db.batch(); b.update(db.collection("comments").doc(id), {ok: user.uid}); if (count) b.set(db.collection("talk").doc(c.uid), count); b.set(db.collection("pings").doc(c.uid), {k: "ok", id, lab, name: nameOf(user).slice(0, 60), at: TS()}); await b.commit(); };

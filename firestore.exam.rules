@@ -386,9 +386,21 @@ service cloud.firestore {
           && (!leave(d.kind) || (d.from is timestamp && d.to is timestamp))
           && d.n is string && d.n.size() <= 80 && d.text is string && d.text.size() <= 1000 && d.at == request.time;
       }
+      // The student's daily count of requests to the coordinator: at most 10 a day, so no one student can flood the list.
+      // It goes in one batch with the request (last = the request's id), and the request needs it.
+      match /casePace/{em} {
+        function cp() { return request.resource.data; }
+        function cday() { return request.time.toMillis() / 86400000; }
+        allow read: if verified() && em == email();
+        allow create, update: if student() && em == email() && cp().keys().hasOnly(['d', 'c', 'last'])
+          && cp().d == cday() && cp().c == (resource == null || resource.data.d != cday() ? 1 : resource.data.c + 1) && cp().c <= 10
+          && cp().last is string && !exists(/databases/$(database)/documents/depts/$(did)/cases/$(cp().last))
+          && getAfter(/databases/$(database)/documents/depts/$(did)/cases/$(cp().last)).data.em == em;
+      }
       match /cases/{id} {
         allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
         allow create: if student() && caseOk(request.resource.data) && request.resource.data.status == 'new'
+          && getAfter(/databases/$(database)/documents/depts/$(did)/casePace/$(email())).data.last == id
           && request.resource.data.uid == request.auth.uid && request.resource.data.em == email()
           && !request.resource.data.keys().hasAny(['reply', 'by', 'doneAt', 'lg'])
           // an objection to a mark: only to one's own released result, before its last day
