@@ -277,6 +277,19 @@ test('Automatic student verification respects settings; teachers must be manuall
   await assertSucceeds(setDoc(doc(dbFor(exam,'developer',ownerEmail),'settings/verify'),{stu:{on:false,until:Timestamp.now()}},{merge:true}));
 });
 
+test('An official Wasit email verifies a complete student request at once; teachers still wait for review',async()=>{
+  await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'settings/verify'),{stu:{on:false,until:Timestamp.now()},tch:{on:false,until:Timestamp.now()}}));
+  const S={name:'زيد سالم جابر',univ:'جامعة واسط',college:'الهندسة',dept:'الكهرباء',spec:'قدرة',stage:'الأولى',section:'أ',shift:'صباحي'};
+  const stu=(u,em,x={})=>{const db=dbFor(exam,u,em),b=writeBatch(db),r={...S,...x};b.set(doc(db,'studentRequests/'+em),{...r,email:em,status:'auto',to:'',at:serverTimestamp()});b.set(doc(db,'approved/'+em),{...r,by:'auto',via:'auto',at:serverTimestamp()});return b.commit();};
+  await assertSucceeds(stu('of1','of1@uowasit.edu.iq'));
+  await assertSucceeds(stu('of2','of2@eng.uowasit.edu.iq'));
+  await assertFails(stu('of3','of3@uowasit.edu.iq',{name:'زيد'}));
+  await assertFails(stu('of4','of4@uowasit.edu.iq.evil.com'));await assertFails(stu('of5','of5@fakeuowasit.edu.iq'));await assertFails(stu('of6','of6@gmail.com'));
+  const D={name:'زيد سالم جابر',title:'مدرس',inst:'جامعة واسط',college:'الهندسة',dept:'الكهرباء',spec:'قدرة',examSubj:'القياسات'};
+  const db=dbFor(exam,'of7','of7@uowasit.edu.iq'),b=writeBatch(db);b.set(doc(db,'teacherRequests/of7@uowasit.edu.iq'),{...D,email:'of7@uowasit.edu.iq',status:'auto',at:serverTimestamp()});b.set(doc(db,'teachers/of7@uowasit.edu.iq'),{...D,banks:[],by:'auto',via:'auto',at:serverTimestamp()});
+  await assertFails(b.commit());
+});
+
 test('Exam: ordinary directory searches capped; teacher/admin can list; guests denied',async()=>{
   await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'profiles/directory-test'),profile('directory@example.test')));
   await exam.withSecurityRulesDisabled(async c=>{const d=c.firestore();
@@ -284,11 +297,17 @@ test('Exam: ordinary directory searches capped; teacher/admin can list; guests d
     await setDoc(doc(d,'approved/directory-reader@example.test'),{name:'r'});
     await setDoc(doc(d,'profiles/chat-mate'),profile('mate@example.test'));
     await setDoc(doc(d,'chats/chat-mate_outsider'),{members:['chat-mate','outsider']});});
-  // an approved student searches the directory, eight at a time
+  // an approved student searches the directory, eight at a time, within their own year only
+  await exam.withSecurityRulesDisabled(async c=>{const d=c.firestore();
+    await setDoc(doc(d,'profiles/directory-reader'),{...profile('directory-reader@example.test'),stage:'الأولى'});
+    await setDoc(doc(d,'profiles/y2-student'),{...profile('y2@example.test'),stage:'الثانية'});});
   const db=dbFor(exam,'directory-reader');
   await assertFails(getDocs(collection(db,'profiles')));
-  await assertFails(getDocs(query(collection(db,'profiles'),limit(9))));
-  await assertSucceeds(getDocs(query(collection(db,'profiles'),limit(8))));
+  await assertFails(getDocs(query(collection(db,'profiles'),limit(8))));
+  await assertFails(getDocs(query(collection(db,'profiles'),where('stage','==','الثانية'),limit(8))));
+  await assertFails(getDocs(query(collection(db,'profiles'),where('stage','==','الأولى'),limit(9))));
+  await assertSucceeds(getDocs(query(collection(db,'profiles'),where('stage','==','الأولى'),limit(8))));
+  await assertSucceeds(getDocs(query(collection(db,'profiles'),where('role','==','tch'),limit(8))));
   await assertSucceeds(getDoc(doc(db,'profiles/directory-test')));
   await assertSucceeds(getDocs(collection(dbFor(exam,'developer',ownerEmail),'profiles')));
   // an outside Google account (not approved): teachers and its own chat partners only, never the student directory

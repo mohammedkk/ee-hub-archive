@@ -13,7 +13,11 @@ const derive=(pass,salt)=>scryptSync(pass,salt,32,{N:65536,r:8,p:1,maxmem:128*10
 const int=(v,min,max)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw Error('Invalid limit');return n};
 const inside=(parent,child)=>{const p=relative(parent,child);return p===''||(!p.startsWith('..'+(process.platform==='win32'?'\\':'/'))&&p!=='..'&&!isAbsolute(p))};
 async function writeAll(f,b){for(let i=0;i<b.length;){const {bytesWritten}=await f.write(b,i,b.length-i,null);if(!bytesWritten)throw Error('File write failed');i+=bytesWritten}}
+// Scheduled backup (the private site-backup repository's workflow): the passphrase and a short-lived access token come from its
+// secrets through the environment, only when EEHUB_BACKUP_CI=1; everything else (checks, encryption, verify) is the same.
+const CI=process.env.EEHUB_BACKUP_CI==='1';
 async function password(confirm){
+  if(CI){const p=process.env.EEHUB_BACKUP_PASSPHRASE||'';if([...p].length<16)throw Error('Passphrase too short');return p}
   if(!process.stdin.isTTY)throw Error('A local interactive terminal is required');
   const silent=new Writable({write(_chunk,_encoding,done){done()}});
   const cli=createInterface({input:process.stdin,output:silent,terminal:true});
@@ -26,6 +30,7 @@ async function password(confirm){
   } finally {cli.close()}
 }
 function accessToken(){
+  if(CI){const t=process.env.GCP_ACCESS_TOKEN||'';if(!t)throw Error('No access token');return t}
   const a=['auth','application-default','print-access-token'];
   const x=process.platform==='win32'?execFileSync('cmd.exe',['/d','/c','gcloud',...a],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:30000}):execFileSync('gcloud',a,{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:30000});
   const token=x.trim();if(!token||/\s/.test(token))throw Error('Unable to obtain local ADC token');return token;

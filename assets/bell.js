@@ -286,7 +286,10 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
      once, on the person's own page (the rules check it again) or, failing that, by the developer's open page. Any other request waits for him.
      The student check is about completeness (real full name, every field). A teacher also needs a university email. */
   const UNI = /^[^@\s]+@(?:[a-z0-9-]+\.)+(?:edu|ac)(?:\.[a-z]{2})?$/, STUMAIL = /@(?:st|std|stu|stud|student|students)\./;
+  // an official email of the University of Wasit proves who the person is (firestore.exam.rules officialMail): a complete student request is accepted at once
+  const OFFICIAL = /^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)*uowasit\.edu\.iq$/;
   const V = window.MHKVerify = {
+    official: em => OFFICIAL.test(low(em)),
     cfg: null,
     on: k => { if (k !== "stu") return false; const c = V.cfg && V.cfg[k]; return !!c && (c.mode === "auto" || (c.mode === "temp" && +c.until > Date.now())); },
     load: async () => { try { const d = await firebase.firestore().collection("config").doc("verify").get(); V.cfg = d.exists ? d.data() : {}; } catch (e) { V.cfg = V.cfg || {}; } return V.cfg; },
@@ -304,13 +307,13 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     TK: ["name", "title", "inst", "college", "dept", "gen", "spec", "subjects", "examSubj", "stage", "phone", "note"],
     dir: t => ({name: t.name || "", title: t.title || "", inst: t.inst || "", college: t.college || "", dept: t.dept || "", spec: t.spec || "", examSubj: t.examSubj || ""}),
     // the person's own page: true when the account became verified at once; false = send the request as usual
-    self: async (k, db, em, o) => { await V.load(); if (!V.on(k) || (k === "stu" && o.to) || V.why(k, o, em).length) return false;
+    self: async (k, db, em, o) => { await V.load(); if (!(V.on(k) || (k === "stu" && V.official(em))) || (k === "stu" && o.to) || V.why(k, o, em).length) return false;
       const at = firebase.firestore.FieldValue.serverTimestamp(), b = db.batch();
       try {
         if (k === "stu") { b.set(db.collection("studentRequests").doc(em), {...o, status: "auto"}); b.set(db.collection("approved").doc(em), {...V.pick(o, V.SK), by: "auto", via: "auto", at}); }
         else { b.set(db.collection("teacherRequests").doc(em), {...o, status: "auto"}); b.set(db.collection("teachers").doc(em), {...V.pick(o, V.TK), banks: [], by: "auto", via: "auto", at}); b.set(db.collection("teacherDir").doc(em), V.dir(o)); }
         await b.commit(); } catch (e) { return false; }
-      await roleCard(db, em, k); if (window.MHKA) window.MHKA.send("auto", (k === "stu" ? "طالب موثّق: " : "أستاذ موثّق: ") + o.name, {name: o.name, force: 1});
+      await roleCard(db, em, k); if (window.MHKA) window.MHKA.send("auto", (k === "stu" ? (V.official(em) && !V.on(k) ? "طالب موثّق ببريد رسمي: " : "طالب موثّق: ") : "أستاذ موثّق: ") + o.name, {name: o.name, force: 1});
       return true; }
   };
   // the developer or a teacher accepts one request
@@ -616,9 +619,17 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
             (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" && /أجورك المسائية/.test(x.t || "") ? "/exam/dept.html#pay" : role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
           // the coming exams of the published timetables: a student's own (year and study), or a teacher's invigilation turns with their own hall
           if (a && b) { const q = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("exams").where("pub", "==", true).get().catch(() => null), d0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10), was = ls.get(K, null), hallIn = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1];
+            // a turn is mine by my linked email, or by my name while the coordinator has not linked it yet (the same reading as CRD.isTch in exam/crd-core.js)
+            const nm = x => { const t = String(x || "").replace(/\([^)]*\)/g, "").replace(/^.*[:：]/, "").replace(/^\s*(?:[أام]\s*\.\s*)*(?:[دمأا]\s*[.\s]\s*)?/, ""); return norm(t).replace(/(^| )(عبد|ابو|بو) (?=\S)/g, "$1$2").split(" ").map(y => y.replace(/^(عبد|ابو)ال(?=\S{2})/, "$1")).filter(Boolean); }, W = nm(p.name);
+            const nameIs = n => String(n || "").replace(/\([^)]*\)/g, "").split(/\+|،|\n/).some(one => { const w = nm(one); return W.length && w[0] === W[0] && ((w.length > 1 && w.every(y => W.includes(y))) || (W.length > 1 && W.every(y => w.includes(y)))); });
+            const mineV = v => low(v.e) === em || (!v.e && nameIs(v.n));
             const pr = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({})), my = pr.stage ? pr : p;
-            c.V = !q ? (was || {}).V || [] : q.docs.flatMap(d => (d.data().rows || []).filter(r => r.date >= d0 && (role === "tch" ? (r.inv || []).some(v => low(v.e) === em) : my.stage && r.stage === my.stage && (!r.shift || r.shift === my.shift))).map(r => { const h = role === "tch" ? (r.inv || []).filter(v => low(v.e) === em).map(v => hallIn(v.n)).filter(Boolean) : ((pr.seats || {})[d.id] || {}).h ? [pr.seats[d.id].h] : []; return {x: d.id, st: r.stage || "", date: r.date, from: r.from, to: r.to, c: r.c, h: (h.length ? [...new Set(h)] : r.halls || []).join("، "), s: role === "stu" && ((pr.seats || {})[d.id] || {}).s || ""}; }));
+            c.V = !q ? (was || {}).V || [] : q.docs.flatMap(d => (d.data().rows || []).filter(r => r.date >= d0 && (role === "tch" ? (r.inv || []).some(mineV) : my.stage && r.stage === my.stage && (!r.shift || r.shift === my.shift))).map(r => { const h = role === "tch" ? (r.inv || []).filter(mineV).map(v => hallIn(v.n)).filter(Boolean) : ((pr.seats || {})[d.id] || {}).h ? [pr.seats[d.id].h] : []; return {x: d.id, st: r.stage || "", date: r.date, from: r.from, to: r.to, c: r.c, h: (h.length ? [...new Set(h)] : r.halls || []).join("، "), s: role === "stu" && ((pr.seats || {})[d.id] || {}).s || ""}; }));
             // an exam I already knew of, now on another day, at another time or in another hall: told once, and kept for a week
+            // a teacher's new invigilation turns, told once when they first appear (all of them in one word the first time), kept for a week
+            const tk = v => [v.x, v.date, v.from, v.c].join("|"); c.N = ((was || {}).N || []).filter(g => Date.now() - g.at < 7 * 864e5);
+            if (q && role === "tch") { const had = new Set(((was || {}).V || []).map(tk)), nw = c.V.filter(v => !had.has(tk(v)));
+              if (nw.length && was && was.V) nw.forEach(v => c.N.push({at: Date.now(), v})); else if (nw.length && !(was || {}).N0) c.N.push({at: Date.now(), n: nw.length, v: nw[0]}); c.N0 = 1; }
             c.G = ((was || {}).G || []).filter(g => Date.now() - g.at < 7 * 864e5); if (q && was && was.V) c.V.forEach(n => { const o = was.V.filter(v => v.x === n.x && v.st === n.st && v.c === n.c), f = o.length === 1 && c.V.filter(v => v.x === n.x && v.st === n.st && v.c === n.c).length === 1 ? o[0] : null; if (f && (f.date !== n.date || f.from !== n.from || f.h && f.h !== n.h)) c.G.push({at: Date.now(), c: n.c, a: f, b: n}); }); }
           ls.set(K, c); }
         const dn = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10);   // reminded the day before, and again on the day
@@ -627,6 +638,8 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
         (c.V || []).filter(r => (r.date === dn(0) || r.date === dn(1)) && !over(r)).forEach(r => { const k = r.date + r.from + (stu ? r.c : ""), o = one.get(k); one.set(k, o ? {...o, c: o.c + " + " + r.c} : r); });
         per.a = c.L.concat([...one.values()].map(r => { const td = r.date === dn(0), w = en() ? (td ? "today" : "tomorrow") : td ? "اليوم" : "غداً"; return {key: (stu ? "xm:" : "iv:") + r.date + r.from + (stu ? r.c : "") + (td ? ":0" : ":1"), at: Date.parse(dn(0) + "T00:00:00+03:00"), em: stu ? "📝" : "🧑‍🏫", title: stu ? (en() ? `Your exam ${w} at ${r.from}: ${r.c}` : `امتحانك ${w} الساعة ${r.from}: ${r.c}`) : en() ? `Invigilation ${w} at ${r.from}` : `مراقبة امتحانية ${w} الساعة ${r.from}`,
           body: [!stu && r.c, hl(r.h), stu && r.s && (en() ? "Seat " : "مقعد ") + r.s, r.from + "–" + r.to].filter(Boolean).join(" · "), url: "/exam/dept.html#" + (stu ? "exams" : "inv")}; }),
+          (c.N || []).filter(g => !over(g.v)).map(g => ({key: "xn:" + g.at + g.v.date + g.v.from, at: g.at, em: "🧑‍🏫", title: g.n > 1 ? (en() ? `You have ${g.n} invigilation turns in the published timetable` : `أُسندت إليك ${g.n} من المراقبات الامتحانية في الجدول المنشور`) : en() ? `New invigilation turn: ${g.v.c}` : `أُسندت إليك مراقبة امتحانية: ${g.v.c}`,
+            body: g.n > 1 ? (en() ? "The first: " : "أولها: ") + [g.v.c, dd(g.v.date, g.v.from), hl(g.v.h)].filter(Boolean).join(" · ") : [dd(g.v.date, g.v.from), g.v.from + "–" + g.v.to, hl(g.v.h)].filter(Boolean).join(" · "), url: "/exam/dept.html#inv"})),
           (c.G || []).filter(g => !over(g.b)).map(g => ({key: "xg:" + g.at + g.c, at: g.at, em: "🔁", title: stu ? (en() ? `Your exam changed: ${g.c}` : `تغيّر امتحانك: ${g.c}`) : en() ? `Your invigilation changed: ${g.c}` : `تغيّرت مراقبتك: ${g.c}`, body: (en() ? "Now: " : "الآن: ") + [dd(g.b.date, g.b.from), g.b.from + "–" + g.b.to, hl(g.b.h)].filter(Boolean).join(" · "), url: "/exam/dept.html#" + (stu ? "exams" : "inv")}))); put(); };
       pull().catch(() => {}); const iv = setInterval(() => { if (!document.hidden) pull().catch(() => {}); }, 31 * 60e3); un.push(() => clearInterval(iv));
     } catch (e) {} })();
