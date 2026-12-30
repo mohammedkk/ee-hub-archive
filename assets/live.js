@@ -25,8 +25,10 @@
 
   /* ---------- look ---------- */
   const css = document.createElement("style");
+  /* the host answers a raised hand with one press; the student sees the answer in the live bar */
+  const HA = [["ok", "✔ تمّت الإجابة", "✔ Answered"], ["re", "🔁 سأعيد الشرح الآن", "🔁 I will explain it again now"], ["wt", "⏳ سأجيبك بعد قليل", "⏳ I will answer you shortly"], ["mt", "🎧 تابع الصوت في الاجتماع", "🎧 Follow the voice in the meeting"]];
   const HQ = [["n", "❓ لم أفهم الخطوة الحالية", "❓ I did not follow this step"], ["r", "🔁 أعد الشرح من فضلك", "🔁 Please explain again"], ["s", "🐢 أبطأ قليلاً من فضلك", "🐢 A little slower, please"], ["v", "🔇 الصوت أو الشاشة لا تصلني", "🔇 Voice or screen is not reaching me"], ["d", "✅ أكملت الخطوة", "✅ I finished the step"]];
-  css.textContent = `.mhl-hq{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}.mhl-hq button{font:inherit;font-size:13px}.mhl-bar{position:fixed;inset-inline:0;bottom:10px;margin:auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  css.textContent = `.mhl-ans{flex-basis:100%;padding:6px 8px;border-radius:8px;background:rgba(58,208,122,.18);font-size:14px}.mhl-hq{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}.mhl-hq button{font:inherit;font-size:13px}.mhl-bar{position:fixed;inset-inline:0;bottom:10px;margin:auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
     padding:7px 10px;border-radius:14px;background:#12212b;color:#fff;box-shadow:0 6px 22px #0007;font:600 14px/1.3 "IBM Plex Sans Arabic","IBM Plex Sans",Tahoma,sans-serif}
   .mhl-bar b.dot{width:10px;height:10px;border-radius:50%;background:#e5372c;box-shadow:0 0 0 0 #e5372c99;animation:mhlp 1.6s infinite}
   @keyframes mhlp{0%{box-shadow:0 0 0 0 #e5372c99}70%{box-shadow:0 0 0 9px #e5372c00}100%{box-shadow:0 0 0 0 #e5372c00}}
@@ -122,9 +124,9 @@
     let n = 0, hands = [], panel = null;
     const handsPanel = () => { if (panel) panel.remove(); panel = null; if (!hands.length) return;
       panel = document.createElement("div"); panel.className = "mhl-inv"; panel.innerHTML = `<h4>✋ ${bi("الأيدي المرفوعة", "Raised hands")} (${hands.length})</h4>` +
-        hands.map((x, i) => `<div style="padding:6px 0;border-top:1px solid #8883">${i + 1}. <b>${esc(x.name)}</b>${x.q ? `<div style="opacity:.85">${esc(x.q)}</div>` : ""}<div class="row"><button type="button" class="no" data-down="${esc(x.id)}">${bi("تمّت الإجابة", "Answered")}</button></div></div>`).join("");
+        hands.map((x, i) => `<div style="padding:6px 0;border-top:1px solid #8883">${i + 1}. <b>${esc(x.name)}</b>${x.q ? `<div style="opacity:.85">${esc(x.q)}</div>` : ""}<div class="row">${HA.map(([k, t, e]) => `<button type="button" class="${k === "ok" ? "no" : ""}" data-down="${esc(x.id)}" data-r="${k}">${bi(t, e)}</button>`).join("")}</div></div>`).join("");
       stack().appendChild(panel);
-      panel.onclick = e => { const b = e.target.closest("[data-down]"); if (b) ref.collection("joined").doc(b.dataset.down).update({hand: false}).catch(x => alert(x.code || x)); }; };
+      panel.onclick = e => { const b = e.target.closest("[data-down]"); if (!b) return; const r = HA.find(x => x[0] === b.dataset.r) || HA[0]; b.disabled = true; ref.collection("joined").doc(b.dataset.down).update({hand: false, a: r[1] + " | " + r[2] + " | " + Date.now().toString(36)}).catch(x => { b.disabled = false; alert(x.code || x); }); }; };
     const paint = () => putBar(`<b class="dot"></b><span class="t" title="${esc(d.title)}">${bi("جلستك المباشرة:", "Your live session:")} ${esc(d.title)}</span>
       <span>${bi("الرمز", "Code")}</span><span class="code">${esc(d.code)}</span>
       <button type="button" data-a="qr">📱 ${bi("الباركود", "QR")}</button>
@@ -203,7 +205,9 @@
         bar.appendChild(box); box.querySelector("button").focus(); return; }
       if (a.dataset.q) { const k = a.dataset.q, h = HQ.find(x => x[0] === k); let q = h ? h[1] : (prompt(ar() ? "سؤالك للأستاذ:" : "Your question:") || "").trim(); bar.querySelector(".mhl-hq")?.remove(); if (!h && !q) return; send(true, q); } };
     // the host lowers my hand once answered
-    folOff.push(ref.collection("joined").doc(EU.uid).onSnapshot(s => { const x = s.data(); if (x && !x.hand && j.hand) { j.hand = false; ss.set(KJ, j); paint(); } }, () => {}));
+    let lastA; folOff.push(ref.collection("joined").doc(EU.uid).onSnapshot(s => { const x = s.data(); const newA = x && x.a !== lastA && lastA !== undefined; if (x) lastA = x.a || "";
+      if (x && !x.hand && j.hand) { j.hand = false; ss.set(KJ, j); paint(); }
+      const t = newA ? String(x.a || "").split(" | ")[ar() ? 0 : 1] || "" : ""; if (t) { const n = document.createElement("div"); n.className = "mhl-ans"; n.setAttribute("role", "status"); n.textContent = (ar() ? "الأستاذ: " : "Host: ") + t; bar.appendChild(n); setTimeout(() => n.remove(), 9000); } }, () => {}));
     let lastSt = null, tries = 0;
     const apply = st => {
       if (!j.follow || !st || inExam()) return;

@@ -81,6 +81,10 @@ test('Raising a hand: the student himself while live; the host only lowers it',a
   await no(updateDoc(doc(db('sara'),'live/L0/joined/ali'),{hand:false}));
   await no(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:true}));
   await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false}));
+  await yes(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{hand:true,q:'again',qt:now()}));
+  await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{hand:false,a:'answered myself'}));   // only the host answers
+  await no(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false,a:'x'.repeat(161)}));
+  await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false,a:'✔ تمّت الإجابة | ✔ Answered | k1'}));
   await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'other'}));
 });
 test('the developer removes a join record',async()=>{await yes(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));await no(deleteDoc(doc(db('sara'),'live/L0/joined/ali')));await yes(deleteDoc(doc(db('own'),'live/L0/joined/ali')))});
