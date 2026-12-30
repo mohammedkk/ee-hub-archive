@@ -7,7 +7,7 @@
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
 (() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=67623c62"; s.async = true; document.head.appendChild(s); })();
 // live sessions (assets/live.js): invitations, the host's bar and following the host's page; the build stamps its version
-(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=74ccd563"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=c64ffe4c"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
 (() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=5d03362f"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
@@ -998,7 +998,14 @@ function accountPage() {
   const LABS = window.LABS || [];
   auth.onAuthStateChanged(async u => {
     $("a-out").hidden = !!u; $("a-in").hidden = !u; if ($("a-wait")) $("a-wait").hidden = true;
-    if (!u) { const l = $("a-out").querySelector("a.tbtn"); if (l) l.href = loginHref0(); return; }   // back to the same page after signing in (someone's QR: ?id=)
+    if (!u) { const l = $("a-out").querySelector("a.tbtn"); if (l) l.href = loginHref0();
+      // someone's shared link or QR (?u=username, ?id=): say whose page it is, instead of "my page"
+      const q = new URLSearchParams(location.search), h = String(q.get("u") || "").replace(/^@/, "").replace(/[^A-Za-z0-9_.]/g, "").slice(0, 30), o = $("a-out");
+      if ((h || q.get("id")) && o && !o.dataset.who) { o.dataset.who = 1; const t = o.querySelector("h1"), d = o.querySelector("p");
+        if (t) t.innerHTML = h ? bi("ملف المستخدم", "User profile") + ` <bdi dir="ltr">@${esc(h)}</bdi>` : bi("ملف مستخدم في البوابة", "A portal user's profile");
+        if (d) d.innerHTML = bi("فتحت رابط ملف شخصي شاركه صاحبه. سجّل دخولك بحسابك في البوابة لعرضه، وستعود إلى الملف نفسه بعد الدخول.", "You opened a profile link its owner shared. Sign in with your portal account to view it; you will come back to the same profile.");
+        if (l) l.innerHTML = bi("تسجيل الدخول لعرض الملف", "Sign in to view the profile"); }
+      return; }   // back to the same page after signing in (someone's QR: ?id=)
     $("a-name").textContent = nameOf(u); $("a-mail").textContent = u.email || "";
     const av = $("a-av"); if (av) { av.textContent = ""; if (u.photoURL) { const im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = u.photoURL; av.appendChild(im); } else av.textContent = (nameOf(u)[0] || "?").toUpperCase(); }
     roleCard(u);
@@ -1075,6 +1082,8 @@ async function linkedCard(u) {
       try { await u.linkWithPopup(LINKP[id][2]()); await u.reload().catch(() => {}); u = auth.currentUser || u;
         draw(bi(`✅ تم ربط ${n}. من الآن تدخل بأيٍّ من حساباتك، وتستطيع أخذ الاسم والصورة من ${n} في «تعديل الملف».`, `✅ ${n} linked. You can sign in with any of your accounts, and take the name and photo from ${n} in “Edit profile”.`), true); }
       catch (x) { const k = x && x.code;
+        // a phone browser or an app's built-in browser that blocks the window: the same linking by moving to the provider's page and back
+        if (k === "auth/popup-blocked" || k === "auth/operation-not-supported-in-this-environment") { try { await u.linkWithRedirect(LINKP[id][2]()); return; } catch (y) { draw(errMsg(y)); return; } }
         draw(k === "auth/credential-already-in-use" || k === "auth/email-already-in-use" ? bi(`حساب ${n} هذا مربوط بحساب آخر في البوابة. ادخل بذلك الحساب وفكّ الربط منه أولاً.`, `This ${n} account belongs to another portal account. Sign in with that one and unlink it first.`)
           : k === "auth/operation-not-allowed" ? bi(`الربط بـ ${n} غير مفعّل بعد.`, `${n} isn't switched on yet.`)
           : k === "auth/popup-closed-by-user" || k === "auth/cancelled-popup-request" ? bi("أُغلقت النافذة قبل الإكمال.", "The window was closed.")
