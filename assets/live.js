@@ -81,6 +81,7 @@
     const o = {t: Date.now(), em, own, tch: !!tc, crd: cr ? {did: cr.did || "", name: cr.deptName || cr.dept || ""} : null, stu: !!ap, cls, did, reps};
     ss.set(KM, o); return o;
   }
+  const dept = m => !!m && (m.own || m.tch || m.crd || m.stu), open = m => { const q = DB.collection("live").where("state", "==", "live"); return dept(m) ? q : q.where("kind", "==", "all"); };   // as the rules allow
   const mayHost = m => m && (m.own || m.tch || m.crd);
   const meantFor = (d, m) => d.state === "live" && ms(d.until) > Date.now() && d.host !== m.em
     && (d.kind === "all" || (d.kind === "dept" && d.did && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c))) || m.own);
@@ -206,8 +207,6 @@
     if (to && new URL(to, location.origin).pathname !== location.pathname) location.assign(to); else startFollow(j);
     return j;
   }
-  // what this account may read: the department's people every live session, another account only those open to everyone (firestore.exam.rules)
-  const open = m => { const q = DB.collection("live").where("state", "==", "live"); return m.own || m.tch || m.stu ? q : q.where("kind", "==", "all"); };
   async function byCode(code) {
     const q = await open(await me()).where("code", "==", String(code).trim()).limit(1).get();
     if (q.empty) throw new Error(ar() ? "لا توجد جلسة مباشرة بهذا الرمز الآن." : "No live session with this code now.");

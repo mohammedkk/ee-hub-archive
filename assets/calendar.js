@@ -2,7 +2,8 @@
    - any month: the arrows, a swipe, the arrow keys, or a choice of month and year from the heading; «اليوم» returns;
    - each day shows its Hijri date (Umm al-Qura, so it can differ by a day from the sighting in Iraq: such holidays are marked estimated);
    - holidays: the Official Holidays Law no. 12 of 2024. Other occasions, a holiday only when the Cabinet decides so, are shown as occasions;
-   - a person's own lectures and exams: exam/dept.js leaves them on this device (mhk-cal), shown only to the same signed-in email. */
+   - a person's own lectures and exams: exam/dept.js leaves them on this device (mhk-cal), shown only to the same signed-in email;
+   - the due dates of a student's assignments, left the same way by exam/tasks.js and assets/bell.js (mhk-cal-hw). */
 (() => {
 "use strict";
 const root = typeof window === "undefined" ? globalThis : window, C = root.MHKCal = {};
@@ -51,14 +52,15 @@ const ARW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 // the person's lectures on a day (weekly timetable, inside the semester when its dates are set, otherwise this month and the next) and exams
 function own(s) { if (!mine) return []; const d = noon(s), wk = (d.getDay() + 1) % 7, near = Math.abs(d - noon(C.today())) < 35 * 864e5;
   const L = C.off(s) ? [] : (mine.wk || []).filter(x => x.d === wk && ((x.in || []).length ? x.in.some(t => t[0] && s >= t[0] && (!t[1] || s <= t[1])) : near)).map(x => ({...x, k: "l"})), E = (mine.ex || []).filter(x => x.date === s).map(x => ({...x, k: "x"}));
-  return [...L, ...E].sort((a, b) => String(a.s).localeCompare(String(b.s))); }
+  const H = (mine.hw || []).filter(x => x.date === s).map(x => ({...x, k: "w"}));
+  return [...L, ...E, ...H].sort((a, b) => String(a.s).localeCompare(String(b.s))); }
 function info(s) { const H = C.days(s), W = own(s), li = H.map(h => `<li><i></i><div><b>${bi(h.ar, h.en)}</b><br><small>${h.k === "off" ? bi("عطلة رسمية", "Official holiday") + (h.est ? " · " + bi("التاريخ تقديري حسب رؤية الهلال", "estimated, depends on the moon sighting") : "") : bi("مناسبة، تُعطَّل بقرار من مجلس الوزراء", "Occasion; a holiday only by Cabinet decision")}</small></div></li>`)
-    .concat(W.map(x => `<li><i class="${x.k}"></i><div><b>${esc(x.c)}</b><br><small>${x.k === "x" ? bi("امتحان", "Exam") : bi("محاضرة", "Lecture")} · <bdi dir="ltr">${esc(x.s)}${x.e ? " – " + esc(x.e) : ""}</bdi>${x.h ? " · " + bi("قاعة", "Hall") + " " + esc(x.h) : ""}${x.g ? " · " + esc(x.g) : ""}</small></div></li>`)), g = noon(s).getDay();
+    .concat(W.map(x => `<li><i class="${x.k}"></i><div><b>${esc(x.c)}</b><br><small>${x.k === "x" ? bi("امتحان", "Exam") : x.k === "w" ? bi("آخر موعد لتسليم الواجب", "Assignment due") : bi("محاضرة", "Lecture")} · <bdi dir="ltr">${esc(x.s)}${x.e ? " – " + esc(x.e) : ""}</bdi>${x.h ? " · " + bi("قاعة", "Hall") + " " + esc(x.h) : ""}${x.g ? " · " + esc(x.g) : ""}</small></div></li>`)), g = noon(s).getDay();
   return li.length ? `<ul>${li.join("")}</ul>` : `<p>${g === 5 || g === 6 ? bi("عطلة نهاية الأسبوع", "Weekend") : bi("لا توجد عطلة أو مناسبة في هذا اليوم.", "No holiday or occasion on this day.")}</p>`; }
 function draw(focus) {
   const t = C.today(), d = noon(sel), first = new Date(Y, M, 1, 12), off = (first.getDay() + 1) % 7, n = new Date(Y, M + 1, 0).getDate(), cells = Math.ceil((off + n) / 7) * 7, last = new Date(Y, M, n, 12), h1 = hmon(first), h2 = hmon(last);
   let g = ""; for (let i = 0; i < cells; i++) { const x = new Date(Y, M, 1 - off + i, 12), s = iso(x), H = C.days(s), W = own(s), cl = [x.getMonth() !== M && "oth", (x.getDay() === 5 || x.getDay() === 6) && "k-we", H.some(q => q.k === "off") && "off", s === t && "now", s === sel && "sel"].filter(Boolean).join(" ");
-    const dots = [H.length && "<i></i>", W.some(q => q.k === "l") && '<i class="l"></i>', W.some(q => q.k === "x") && '<i class="x"></i>'].filter(Boolean).join("");
+    const dots = [H.length && "<i></i>", W.some(q => q.k === "l") && '<i class="l"></i>', W.some(q => q.k === "x" || q.k === "w") && '<i class="x"></i>'].filter(Boolean).join("");
     g += `<button type="button" class="k-d ${cl}" data-s="${s}" tabindex="${s === sel ? 0 : -1}" aria-pressed="${s === sel}"${s === t ? ' aria-current="date"' : ""} aria-label="${esc([s, ...H.map(q => en() ? q.en : q.ar)].join(" "))}"><b>${x.getDate()}</b><small>${C.hijri(x).d || ""}</small>${dots ? `<span class="k-dots">${dots}</span>` : ""}</button>`; }
   box.innerHTML = `<div class="k-top"><div class="k-num">${d.getDate()}</div><div class="k-t"><b>${wd(d)}</b><span class="k-l">${full(d)}</span><span class="k-h">${hfull(d)}</span></div><button type="button" class="k-now" data-now${sel === t && Y === +t.slice(0, 4) && M === +t.slice(5, 7) - 1 ? " disabled" : ""}>${bi("اليوم", "Today")}</button></div>
     <div class="k-bar"><button type="button" class="k-ar" data-m="-1" aria-label="${en() ? "Previous" : "السابق"}">${ARW}</button><button type="button" class="k-ttl" data-pick aria-expanded="${pick}"><b>${mon(first)} ${Y} ▾</b><small>${h1 === h2 ? h1 : h1 + " – " + h2}</small></button><button type="button" class="k-ar" data-m="1" aria-label="${en() ? "Next" : "التالي"}">${FLP}</button></div>
@@ -73,7 +75,7 @@ box.addEventListener("keydown", e => { if (!e.target.dataset.s) return; const r 
 let x0 = null, y0 = 0; box.addEventListener("touchstart", e => { const t = e.touches[0]; x0 = e.target.closest(".k-g") ? t.clientX : null; y0 = t.clientY; }, {passive: true});
 box.addEventListener("touchend", e => { if (x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0; x0 = null; if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(t.clientY - y0) * 1.5) return; go((dx > 0 ? 1 : -1) * (document.documentElement.dir === "ltr" ? -1 : 1)); draw(); }, {passive: true});
 draw();
-const watch = () => { try { firebase.auth().onAuthStateChanged(u => { let v = null; try { v = JSON.parse(localStorage.getItem("mhk-cal") || "null"); } catch (e) {} const m = u && v && v.em === String(u.email || "").toLowerCase() ? v : null; if (m || mine) { mine = m; draw(); } }); } catch (e) {} };
+const watch = () => { try { firebase.auth().onAuthStateChanged(u => { let v = null; try { v = JSON.parse(localStorage.getItem("mhk-cal") || "null"); } catch (e) {} const em = u ? String(u.email || "").toLowerCase() : ""; let w = null; try { w = JSON.parse(localStorage.getItem("mhk-cal-hw") || "null"); } catch (e) {} let m = u && v && v.em === em ? v : null; if (u && w && w.em === em && w.L.length) m = {...(m || {}), hw: w.L}; if (m || mine) { mine = m; draw(); } }); } catch (e) {} };
 document.readyState === "complete" ? watch() : addEventListener("load", watch);
 // past midnight, or back to a page left open: today moves on
 let was = C.today(); document.addEventListener("visibilitychange", () => { const t = C.today(); if (!document.hidden && t !== was) { if (sel === was) to(t); was = t; draw(); } });

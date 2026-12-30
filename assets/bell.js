@@ -395,7 +395,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     return r;
   };
   window.MHKJoin = {judge: joinJudge, label: classLabel};
-  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], srs: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
+  const SRC = {cqr: [], cqd: [], sys: [], chat: [], mark: [], cls: [], rank: [], grp: [], req: [], sim: [], upd: [], feed: [], inv: [], gm: [], creq: [], add: [], det: [], flt: [], prp: [], srs: [], hwt: [], vreq: [], preq: [], alr: [], phn: [], pls: [], pmr: [], pmd: [], png: [], dep: []};
   /* ---------- seen once, gone ----------
      Whatever the open panel showed is seen: the count goes to zero, and when the panel is closed the item does not come back, on this device
      or on the person's other devices (users/{uid}/bell/seen in the site project, short keys only). A newer message, request or mark
@@ -427,7 +427,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -522,6 +522,11 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       // the official lists sent by the department's coordinator go into my sections by themselves; asked at most every 30 minutes
       (async () => { const K = "mhk-offl:" + em; if (window.MHKV || Date.now() - ls.get(K, 0) < 30 * 60e3) return; const rec = (await tchRec()).data() || {}, key = MHKRoster.did(rec.inst, rec.dept); if (!key || cs.empty) return; ls.set(K, Date.now()); let n = 0;
         for (const c of cs.docs) { const C = {id: c.id, ...c.data()}; if (await MHKRoster.pull(db, C, key, em)) { n++; await MHKRoster.run(db, C, em, e => roleCard(db, e, "stu")); } } if (n) dispatchEvent(new Event("mhk-roster")); })().catch(e => console.warn("official", e.code || e));
+      // assignments handed in since the teacher last opened them (exam/secwork.js): only the new ones are read, at most every 30 minutes
+      (async () => { const K = "mhk-hwt:" + eu.uid; let k = ls.get(K, null); const fromMillis = firebase.firestore.Timestamp.fromMillis;
+        if (!k || Date.now() - k.t > 30 * 60e3) { const L = []; for (const c of cs.docs) for (const t of (await c.ref.collection("tasks").where("open", "==", true).get()).docs) { const q = await t.ref.collection("sub").where("at", ">", fromMillis(+ls.get("mhk-hwl:" + t.id, 0) || Date.now() - 14 * 864e5)).get(); if (q.empty) continue;
+            L.push({id: t.id, cid: c.id, n: q.size, at: Math.max(...q.docs.map(x => t0(x.data().at))), t: t.data().title, c: c.data().subjectName || c.data().name || ""}); } k = {t: Date.now(), L}; ls.set(K, k); }
+        SRC.hwt = k.L.filter(x => x.at > +ls.get("mhk-hwl:" + x.id, 0)).map(x => ({key: "hwt:" + x.id + ":" + x.at, nw: true, at: x.at, em: "📥", title: en() ? `Work handed in: ${x.n} · ${x.t}` : `تسليمات جديدة للواجب «${x.t}»: ${x.n}`, body: x.c, url: "/exam/section.html#c=" + x.cid + "&t=hw"})); merge("hwt"); })().catch(() => {});
       cs.docs.forEach(c => un.push(c.ref.collection("members").where("status", "==", "pending").live(q => {
         if (!q.empty) window.MHKRoster.run(db, {id: c.id, ...c.data()}, em, e => roleCard(db, e, "stu")).then(n => { if (n) dispatchEvent(new Event("mhk-roster")); }).catch(() => {});   // names in the section's list go in by themselves
         per[c.id] = q.docs.map(m => { const x = m.data();
@@ -634,11 +639,13 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           const b = await c.collection("rounds").doc(x.id).collection("by").doc(eu.uid).get(), v = b.exists ? b.data() : null, at = v && r.slots[v.k] ? t0(r.slots[v.k].s) : 0; if (v && (at < n0 || at > n0 + 864e5)) continue;
           const key = (v ? "bd:" : "bk:") + x.id, w = at ? new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(at)) : "";
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: v ? n0 : t0(r.at), em: v ? "⏰" : "🗓️", title: v ? (en() ? `Your lab booking: board ${v.b}` : `موعد حجزك في المختبر: اللوحة ${v.b}`) : (en() ? "Lab board booking is open" : "فُتح حجز لوحات المختبر"), body: [r.title, w].filter(Boolean).join(" · "), url: "/exam/booking.html"}); } } catch (e) {} }));
-      // an assignment not handed in yet and an unanswered course survey (exam/tasks.js)
+      // an assignment not handed in yet and an unanswered course survey (exam/tasks.js); the due dates also go to the calendar (assets/calendar.js)
+      const hw = []; let hwOk = true;
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, [T, V] = await Promise.all([c.collection("tasks").where("open", "==", true).get(), c.collection("svy").where("open", "==", true).get()]);
-        for (const x of T.docs) { const t = x.data(), due = t0(t.due); if (due < Date.now() || (await x.ref.collection("sub").doc(eu.uid).get()).exists) continue; const soon = due - Date.now() < 864e5, key = (soon ? "hwd:" : "hw:") + x.id;   // told when posted, and again on the last day
+        for (const x of T.docs) { const t = x.data(), due = t0(t.due); if (due < Date.now() || (await x.ref.collection("sub").doc(eu.uid).get()).exists) continue; { const z = new Date(due + 108e5).toISOString(); hw.push({date: z.slice(0, 10), s: z.slice(11, 16), c: t.title}); } const soon = due - Date.now() < 864e5, key = (soon ? "hwd:" : "hw:") + x.id;   // told when posted, and again on the last day
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: soon ? due - 864e5 : t0(t.at), em: soon ? "⏰" : "📝", title: soon ? (en() ? `Due within a day: ${t.title}` : `موعد التسليم خلال يوم: ${t.title}`) : (en() ? `New assignment: ${t.title}` : `واجب جديد: ${t.title}`), body: new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(due)), url: "/exam/tasks.html"}); }
-        for (const x of V.docs) { if ((await x.ref.collection("done").doc(eu.uid).get()).exists) continue; const key = "sv:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(x.data().at), em: "📊", title: en() ? "Your opinion of the course, without a name" : "رأيك في المادة دون اسم", body: x.data().title, url: "/exam/tasks.html"}); } } catch (e) {} }));
+        for (const x of V.docs) { if ((await x.ref.collection("done").doc(eu.uid).get()).exists) continue; const key = "sv:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(x.data().at), em: "📊", title: en() ? "Your opinion of the course, without a name" : "رأيك في المادة دون اسم", body: x.data().title, url: "/exam/tasks.html"}); } } catch (e) { hwOk = false; } }));
+      if (hwOk) ls.set("mhk-cal-hw", {em: low(eu.email), L: hw});
       // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
         for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
@@ -953,7 +960,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   }
   addEventListener("online", offBar); addEventListener("offline", offBar);
   // what a signed-in person's page keeps on the device (profile, marks, classes, approval) leaves with them on sign-out: lab computers are shared
-  const wipeKept = () => { try { Object.keys(localStorage).filter(k => /^mhk-(prof|marks|cls-html|appr|me|gwait|role|pname|groups)(:|$)/.test(k) || k.startsWith("exam-me") || k.startsWith("exam-adm:")).forEach(k => localStorage.removeItem(k)); Object.keys(sessionStorage).filter(k=>/^mhk-(prof|marks|cls-html|appr|me|gwait|role|pname|groups)(:|$)/.test(k)||k.startsWith("exam-me")||k.startsWith("exam-adm:")).forEach(k=>sessionStorage.removeItem(k)); } catch (e) {} };
+  const wipeKept = () => { try { Object.keys(localStorage).filter(k => /^mhk-(prof|marks|cls-html|appr|me|gwait|role|pname|groups|cal-hw|hwt)(:|$)/.test(k) || k.startsWith("exam-me") || k.startsWith("exam-adm:")).forEach(k => localStorage.removeItem(k)); Object.keys(sessionStorage).filter(k=>/^mhk-(prof|marks|cls-html|appr|me|gwait|role|pname|groups)(:|$)/.test(k)||k.startsWith("exam-me")||k.startsWith("exam-adm:")).forEach(k=>sessionStorage.removeItem(k)); } catch (e) {} };
 
   /* ---------- start ---------- */
   // not signed in to the exam section on this device: the site's copy of the role (roles/{email}) is followed live, so a promotion
@@ -993,7 +1000,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     offBar();
     auth.onAuthStateChanged(async u => {
       if (!u && was) wipeKept(); was = !!u;
-      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.srs = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
+      SU = u; LET = null; if (stop) { stop(); stop = null; } SRC.sys = []; SRC.chat = []; SRC.mark = []; SRC.cls = []; SRC.rank = []; SRC.grp = []; SRC.req = []; SRC.sim = []; SRC.upd = []; SRC.feed = []; SRC.inv = []; shown = []; SEEN = {}; OWNSEEN = ""; SRC.creq = []; SRC.vreq = []; SRC.preq = []; SRC.alr = []; SRC.add = []; SRC.gm = []; SRC.det = []; SRC.flt = []; SRC.prp = []; SRC.srs = []; SRC.hwt = []; SRC.pls = []; SRC.pmr = []; SRC.pmd = []; SRC.png = []; clearInterval(detT); detT = null; detR = ""; items = []; count = 0; linked = false; EU = null; Object.keys(PRIMED).forEach(k => delete PRIMED[k]);
       if (!u) { placeBell(); waitCard(); return; }
       const em = low(u.email); if (firebase.firestore) loadSeen(u);
       // self-test questions whose review day has come (assets/review.js): from this device's copy, no read, one item a day
