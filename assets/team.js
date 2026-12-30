@@ -276,17 +276,25 @@
       } catch (e) { b.disabled = false; alert(e.code || e); } });
   }
   // find people by @username, email or name (public profiles in the exam project), then invite by email
+  // where a search may look (firestore.exam.rules): staff everywhere; others the teachers and the students of their own year
+  async function scopes() {
+    const base = EX.collection("profiles"); let me = null;
+    try { const eu = firebase.app("exam").auth().currentUser; if (eu) me = (await EX.collection("profiles").doc(eu.uid).get()).data() || null; } catch (e) {}
+    if (me && (me.role === "own" || me.role === "tch")) return [base];
+    return [base.where("role", "==", "tch")].concat(me && me.stage ? [base.where("stage", "==", me.stage)] : []);
+  }
   async function findPeople(q) {
     q = String(q || "").trim(); if (q.length < 2) return [];
     const em = low(q), out = [];
     if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) {
-      if (EX) { try { (await EX.collection("profiles").where("email", "==", em).limit(1).get()).forEach(d => out.push(d.data())); } catch (e) {} }
+      if (EX) { const S = await scopes(); await Promise.all(S.map(b => b.where("email", "==", em).limit(1).get().then(r => r.forEach(d => { if (!out.some(o => o.email === d.data().email)) out.push(d.data()); })).catch(() => {}))); }
       return out.length ? out : [{email: em, name: em}];
     }
     if (!EX) return [];
     const h = low(q.replace(/^@/, ""));
     if (/^[a-z0-9_.]{3,20}$/.test(h)) { try { const d = await EX.collection("handles").doc(h).get(); if (d.exists) { const p = await EX.collection("profiles").doc(d.data().uid).get(); if (p.exists) out.push(p.data()); } } catch (e) {} }
-    try { const n = q.replace(/^@/, ""); (await EX.collection("profiles").orderBy("name").startAt(n).endAt(n + "\uf8ff").limit(8).get()).forEach(d => { const x = d.data(); if (!out.some(o => o.email === x.email)) out.push(x); }); } catch (e) {}
+    { const n = q.replace(/^@/, ""), S = await scopes();
+      await Promise.all(S.map(b => b.orderBy("name").startAt(n).endAt(n + "\uf8ff").limit(8).get().then(r => r.forEach(d => { const x = d.data(); if (!out.some(o => o.email === x.email)) out.push(x); })).catch(() => {}))); }
     return out.filter(x => x.email && low(x.email) !== low(U.email));
   }
   const ROLE_T = {stu: ["طالب", "Student"], tch: ["أستاذ", "Teacher"], own: ["المطور", "Developer"], sub: ["مستخدم", "User"]};

@@ -289,7 +289,8 @@
     }
     // a request already sent as teacher, coordinator or head of department
     const ASK = window.ROLE_ASK || [], tr = await db.collection("teacherRequests").doc(em).get().then(d => d.exists ? d.data() : null).catch(() => null), tw = tr && (ASK.find(x => x.k === (tr.want || "tch")) || {ar: "أستاذ", en: "Teacher"});
-    $("me-body").innerHTML = card(`<h2 style="margin-top:0">${bi("من أنت؟ اختر صفتك", "Who are you? Choose your role")}</h2>
+    const offi = window.MHKVerify && MHKVerify.official(em);   // an official Wasit email: the account counts as verified, and only the role is left
+    $("me-body").innerHTML = card(`${offi ? `<p class="msg ok" style="margin-top:0">✅ <b>${bi("تم توثيق حسابك", "Your account is verified")}</b>: ${bi(`بريدك الرسمي <b dir="ltr">${esc(em)}</b> من جامعة واسط يثبت هويتك. اختر الآن الصفة التي تدخل بها: صفة الطالب تُفعَّل فوراً بعد إكمال بياناتك، وصفة الأستاذ وبقية الصفات تُفتح بعد مراجعة الطلب.`, `Your official University of Wasit email proves who you are. Now choose the role you enter with: the student role opens at once once your details are complete; teacher and other roles open after review.`)}</p>` : ""}<h2 style="margin-top:0">${bi("من أنت؟ اختر صفتك", "Who are you? Choose your role")}</h2>
       ${tr && tr.status === "pending" ? `<p class="msg ok">⏳ ${bi(`طلبك بصفة «${tw.ar}» قيد المراجعة عند المطور. تستطيع فتحه وتعديله.`, `Your request as “${tw.en}” is under review. You can open and edit it.`)}</p>` : tr && tr.status === "rejected" ? `<p class="msg err">${bi(`لم تتم الموافقة على طلبك بصفة «${tw.ar}». تستطيع تعديله وإرساله من جديد.`, `Your request as “${tw.en}” was not approved. You can edit and send it again.`)}</p>` : ""}
       ${old && old.status === "rejected" ? `<p class="msg err">${bi("لم تتم الموافقة على طلبك السابق. تستطيع تعديله وإرساله من جديد.", "Your previous request was not approved. You can edit and send it again.")}</p>` : ""}
       <p class="lead">${bi("كل مستخدم للتطبيق يستفيد من محتواه. أما الصلاحيات الخاصة فتُفتح بعد الموافقة على طلب الصفة المناسبة لك.", "Every app user can use its content. Special permissions open once your request for the right role is approved.")}</p>
@@ -398,6 +399,7 @@
 
   function reqForm(old) {
     return `<form id="sr-f" style="margin-top:12px"><h3>${bi("طلب توثيق طالب", "Student status request")}</h3>
+      ${window.MHKVerify && MHKVerify.official(JOIN.em || "") ? `<p class="msg ok">✅ ${bi("بريدك رسمي، فيُفعَّل حسابك طالباً فور إرسال البيانات كاملة (الاسم الثلاثي وكل الحقول).", "Your email is official: the student role opens as soon as you send complete details (three-part name and every field).")}</p>` : ""}
       <p class="msg">${bi("يصل طلبك إلى مطور البرنامج، وإلى مقرر قسمك إن كان له حساب في البوابة، ولا حاجة إلى اختيار أستاذ. إن أعطاك أستاذك رمز شعبة فاستعمله في خانة «رمز الانضمام»، فيصل طلبك إليه.", "Your request goes to the app's developer, and to your department's coordinator if they have an account here; no teacher need be chosen. If your teacher gave you a class code, use it in the join code box and your request reaches them.")}</p>
       <div class="row" style="flex-wrap:wrap">${SR.map(([k, a, e, t, req]) => `<label style="min-width:220px;flex:1 1 220px"><span>${bi(a, e)}${req ? " *" : ""}</span>${
       t === "sel" ? `<select data-k="${k}"${req ? " required" : ""}>${k === "stage" ? "" : `<option value="">${ot("— اختر —", "— choose —")}</option>`}${REQ_OPTS[k].map(([x, y]) => `<option value="${esc(x)}"${old && old[k] === x ? " selected" : ""}>${ot(x, y)}</option>`).join("")}</select>`
@@ -415,6 +417,8 @@
       o.to = "";   // the developer; the coordinator of the department sees it as well (firestore.exam.rules)
       const m = $("sr-m"); m.hidden = false;
       const vr = await X.verifiedRole(db, em); if (vr) { $("me-body").innerHTML = card(X.verifiedMsg(vr) + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
+      const lack = window.MHKVerify && MHKVerify.official(em) ? MHKVerify.why("stu", o, em) : [];
+      if (lack.length) { m.className = "msg err"; m.innerHTML = bi("بريدك رسمي، ويُفعَّل حسابك فوراً حين تكتمل البيانات. ينقص: ", "Your email is official; the account opens once the details are complete. Missing: ") + esc(lack.map(x => ot(x[0], x[1])).join("، ")); return; }
       if (window.MHKVerify && await MHKVerify.self("stu", db, em, o)) { $("me-body").innerHTML = card(X.verifiedMsg("stu") + `<a class="btn" href="/account.html" onclick="location.reload();return false">${bi("عرض ملفي", "Show my profile")}</a>`); return; }
       try { await db.collection("studentRequests").doc(em).set(o); window.MHKA && MHKA.send("req", [o.name, o.univ, o.college, o.dept, o.stage, "→ المطور"].filter(Boolean).join(" · "), {name: o.name, force: 1}); m.className = "msg ok"; m.innerHTML = bi("✅ أُرسل طلبك. يبقى معلّقاً حتى الموافقة.", "✅ Sent. It stays pending until approved."); }
       catch (x) { m.className = "msg err"; m.innerHTML = esc(x.code || String(x)); } };

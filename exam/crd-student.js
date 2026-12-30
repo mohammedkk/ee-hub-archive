@@ -28,6 +28,16 @@ S.rename = async o => { if (!o.acc || !o.acc.uid) return false; const ref = o.db
   b.note(who, {name: n, ...(o.r ? {stage: o.r.stage, section: o.r.section, shift: o.r.shift} : {}), by: o.em, at: now()}, `✏️ صار اسمك في حسابك كما في القائمة الرسمية: ${n}. إن كان فيه خطأ فراسل مقرر القسم.`, FS.Timestamp.now());
   return b.commit().then(() => true, e => (console.warn("rename", e.code || e), false)); };
 
+/* The list decides the year, section and study too: a teacher choosing an exam's students by section reads them from the account. o as in rename,
+   o.quiet when the student has been told already. What the developer locked stays. → true, or false when nothing was (or may be) changed */
+S.placed = (p, r) => ["stage", "section", "shift"].filter(k => r[k] && r[k] !== "بدون شعبة" && String(p[k] || "") !== r[k] && !(p.lock || []).includes(k));
+S.place = async o => { if (!o.acc || !o.acc.uid || !o.r) return false; const ref = o.db.collection("profiles").doc(o.acc.uid), p = await ref.get().then(d => (d.exists ? d.data() : null)).catch(() => null);
+  if (!p || !/^(stu|sub)$/.test(p.role || "") || low(p.email) !== low(o.acc.email)) return false; const L = S.placed(p, o.r); if (!L.length) return false;
+  const b = C.wb(o.db, o.D), t = L.map(k => `${AR[k][0]}: ${p[k] || "—"} ← ${o.r[k]}`).join(" · "), lg = line(o.D, b, o.em, o.by, "acc", `مطابقة حساب ${p.name || low(p.email)} مع القائمة الرسمية: ${t}`), who = o.D.collection("people").doc(low(p.email));
+  b.update(ref, {...Object.fromEntries(L.map(k => [k, o.r[k]])), lg, ...(p.univ ? {} : {univ: o.info.univ}), ...(p.dept ? {} : {dept: o.info.dept})});
+  if (!o.quiet) b.note(who, {name: String(p.name || low(p.email)).slice(0, 80), stage: o.r.stage, section: o.r.section, shift: o.r.shift, by: o.em, at: now()}, `📋 صارت بيانات حسابك كما في القائمة الرسمية: ${C.rname(o.r)}. إن كان فيها خطأ فراسل مقرر القسم.`, FS.Timestamp.now());
+  return b.commit().then(() => true, e => (console.warn("place", e.code || e), false)); };
+
 /* ---------- a new account ---------- */
 /* The person is made on a second copy of the portal's Firebase app, so the coordinator stays signed in as themself. The random password is
    thrown away at once. o = {db, D, em, by, info, v: {name, email, college, spec, stage, section, shift}, ay} → "new" | "had" (this email already has an account) */
@@ -103,7 +113,8 @@ S.panel = async (box, o) => { const {db, p} = o, em = low(o.u.email); if (!/^(st
     on("cw-ok", async () => { const t = words($("cw-t").value); if (!t) return warn("اكتب نص الإنذار.", "Write the warning."); if (!confirm(tx(`تسجيل الإنذار وإرساله إلى ${k.x.n}؟`, `Record and send to ${k.x.n}?`))) return ""; await list(k, {...k.x, w: (k.x.w || 0) + 1}, `إنذار إلى ${k.x.n}: ${t}`, "⚠️ " + t); return bi("سُجّل الإنذار ووصل إلى الطالب.", "Recorded and sent."); });
     on("cm-ok", async () => { const to = R[$("cm-to").value], w = words($("cm-w").value); if (!to) return warn("اختر الشعبة أولاً.", "Choose the section first."); if (!confirm(tx(`نقل ${k.x.n} إلى ${C.rname(to)}؟`, `Move ${k.x.n} to ${C.rname(to, 1)}?`))) return "";
       const b = C.wb(db, D), lg = line(D, b, em, by, "move", `نقل ${k.x.n} من ${C.rname(k.r)} إلى ${C.rname(to)}${w ? " · " + w : ""}`), m = D.collection("moves").doc(), st = {...k.r.st}; delete st[k.sid];
-      b.set(m, stamp({sid: k.sid, n: k.x.n, from: k.r.id, to: to.id, kind: to.shift !== k.r.shift ? "shift" : "sec", why: w})); put(b, lg, k.r, st, m.id); put(b, lg, to, {...to.st, [k.sid]: k.x}); await tell(b, `🔁 نُقلت إلى: ${C.rname(to)}.`, {...k, r: to}); await b.commit(); return bi("نُفّذ النقل. اضغط «مطابقة الحساب مع القائمة» لتحديث بيانات الحساب.", "Moved. Press “Copy from the list” to update the account."); });
+      b.set(m, stamp({sid: k.sid, n: k.x.n, from: k.r.id, to: to.id, kind: to.shift !== k.r.shift ? "shift" : "sec", why: w})); put(b, lg, k.r, st, m.id); put(b, lg, to, {...to.st, [k.sid]: k.x}); await tell(b, `🔁 نُقلت إلى: ${C.rname(to)}.`, {...k, r: to}); await b.commit();
+      if (await S.place({db, D, em, by, info, acc: {uid: p.uid, email: p.email}, r: to, quiet: true})) { S.placed(p, to).forEach(f => { p[f] = to[f]; }); if (o.done) o.done(p); return bi("نُفّذ النقل، وحُدّثت شعبة الطالب في حسابه.", "Moved, and the account follows."); } return bi("نُفّذ النقل. لم تتغيّر بيانات الحساب لأنها مطابقة أو ثبّتها المطور.", "Moved. The account was left as it is: it matches already or is locked."); });
     on("cp-ok", async () => { if (!confirm(tx(`إرسال رابط كلمة السر إلى ${p.email}؟`, `Send a password link to ${p.email}?`))) return ""; await S.link(p.email); return bi("أُرسل الرابط إلى بريد الطالب.", "Sent to the student's email."); });
   };
   draw();
