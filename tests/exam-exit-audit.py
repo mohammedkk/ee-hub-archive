@@ -70,6 +70,18 @@ async def main():
         # 6. before the start: who scanned and has not registered
         p = await page(br, TCH, data("open", more={"exams/E1/in/s9": {"email": "s9@x.iq", "name": "كرار ماجد", "at": N}}), "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_timeout(1200)
         w = await p.inner_text("#s-watch"); ok("scanned but not registered: named before the start", "كرار ماجد" in w, w); await p.context.close()
+        # 8. a colleague as invigilator: named by the teacher, watches and ends on a page of their own, sees no marks
+        D = {"teacherDir/inv@x.iq": {"name": "رعد <img src=xq> جبار", "title": "م.م", "dept": "كهرباء"}, "teachers/inv@x.iq": {"name": "رعد جبار", "banks": []}}
+        run = {"started": N, "ids": ["q0", "q1", "q2", "q3"], "exits": 1, "ans": {"q0": "سر"}, "mark": 4.25}
+        p = await page(br, TCH, data(att=run, more=D), "/exam/teacher.html#s=E1", w=390, h=800); await p.click("#c-inv"); await p.fill("#iv-q", "رعد"); await p.check("#iv-l input"); await p.wait_for_timeout(100)
+        if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + ".inv.png")
+        await p.click("#iv-y"); await p.wait_for_timeout(400); e = await p.evaluate("__Sexam()['exams/E1']"); ok("the teacher names an invigilator from the list", e.get("inv") == ["inv@x.iq"] and "(1)" in await p.inner_text("#c-inv") and not p.errs, [e.get("inv"), p.errs]); await p.context.close()
+        s0 = data(att={**run, "ev": ev[:2]}, more=D); s0["exam"]["exams/E1"]["inv"] = ["inv@x.iq"]
+        p = await page(br, {"uid": "u7", "email": "inv@x.iq", "name": "رعد جبار"}, s0, "/exam/invigilator.html#e=E1", w=390, h=800); await p.wait_for_selector("[data-il]"); t = await p.inner_text("#inv-live")
+        if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + ".il.png")
+        ok("the invigilator sees who is out, no answer and no mark", "خارج شاشة الامتحان الآن (1)" in t and "4.25" not in t and "سر" not in t, t)
+        await p.click("[data-il]"); await p.check("#endx [value=phone]"); await p.click("#endx [data-y]"); await p.wait_for_timeout(500); a = await p.evaluate(ATT); ok("the invigilator ends the exam with a reason", a["done"] and a["forced"] == "teacher" and a["endBy"] == "inv@x.iq" and not p.errs, [a, p.errs])
+        await p.evaluate("EXA.firestore().collection('exams').doc('E1').update({status:'ended'})"); await p.wait_for_timeout(400); ok("the page closes with the exam", "انتهى الامتحان" in await p.inner_text("#inv-live") and not await vis(p, "#il-tb")); ok("invigilator page: no sideways scroll", await p.evaluate("document.documentElement.scrollWidth-innerWidth") <= 1); await p.context.close()
         # 7. without internet: the code expires, whoever registered may come back
         now = int(time.time() / 60); cfg = {"v": 1, "h": 0, "s": "OFF1", "b": "b", "k": "", "n": 4, "m": 10, "ty": "quiz", "w": 5, "x": 1, "t": {"ar": "أسس", "en": "Basics"}}
         def url(e): import base64; return "/exam/#o=" + base64.urlsafe_b64encode(json.dumps({**cfg, **({"e": e} if e else {})}).encode()).decode().rstrip("=")

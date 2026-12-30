@@ -161,6 +161,18 @@ test('Past the allowed exits a paper can only be handed in',async()=>{
   await yes(updateDoc(me,{ids:['q1'],started:now(),ans:{q1:'a'}})); await yes(updateDoc(me,{exits:1})); await yes(updateDoc(me,{ans:{q1:'b'}}));
   await yes(updateDoc(me,{exits:2})); await no(updateDoc(me,{ans:{q1:'c'}})); await yes(updateDoc(me,{done:true,doneAt:now(),forced:'exits',ids:['q1'],ans:{q1:'b'},exits:2}));
 });
+test('A named invigilator watches the exam while it runs and ends one attempt; no more than that',async()=>{
+  const X=x=>env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),E),x)),end=(x={})=>({done:true,forced:'teacher',endWhy:['talk'],endNote:'',endBy:mail('tch2'),doneAt:now(),...x}),mine2=u=>query(collection(db(u),'exams'),where('inv','array-contains',mail(u)));
+  await exam({lk:0,status:'running',startAt:Timestamp.now(),dur:10}); const t=doc(db('tch2'),A);
+  await no(getDocs(collection(db('tch2'),E+'/att'))); await no(updateDoc(t,end())); await no(updateDoc(doc(db('tch2'),E),{inv:[mail('tch2')]}));
+  await no(updateDoc(doc(db('tch'),E),{inv:Array.from({length:11},(_,i)=>'a'+i)})); await yes(updateDoc(doc(db('tch'),E),{inv:[mail('tch2'),mail('ali')]}));
+  await yes(getDocs(mine2('tch2'))); await no(getDocs(collection(db('ali'),E+'/att')));   // a student's name in the list gives nothing
+  await yes(getDocs(collection(db('tch2'),E+'/att'))); await no(getDoc(doc(db('tch2'),E+'/key/k'))); await no(getDocs(collection(db('tch2'),E+'/photo'))); await no(updateDoc(doc(db('tch2'),E),{status:'ended'}));
+  await no(updateDoc(t,end({ans:{q1:'z'}}))); await no(updateDoc(t,end({mark:0}))); await no(updateDoc(t,end({endBy:mail('tch')}))); await no(updateDoc(t,end({endWhy:[]}))); await no(updateDoc(t,{exits:5}));
+  await yes(updateDoc(t,end())); await no(updateDoc(t,{done:false})); await yes(updateDoc(doc(db('tch'),A),{done:false,forced:deleteField()}));
+  await X({status:'ended'}); await no(getDocs(collection(db('tch2'),E+'/att'))); await no(updateDoc(t,end()));
+  await X({status:'running',startAt:Timestamp.fromMillis(Date.now()-21*60000)}); await no(getDocs(collection(db('tch2'),E+'/att')));   // the time is over, the teacher forgot to end it
+});
 test('Device log: only ever added to, by its own student',async()=>{
   await exam({lk:0,status:'running',startAt:Timestamp.now()}); const r=doc(db('ali'),A);
   await yes(updateDoc(r,{ev:arrayUnion('1|start|abc')})); await yes(updateDoc(r,{ev:arrayUnion('2|out|')})); await yes(updateDoc(r,{exits:1,ans:{q1:'a'}}));

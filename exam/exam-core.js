@@ -127,6 +127,24 @@ X.END_WHY = {phone: ["استعمال تطبيق آخر أو موقع أثناء 
   person: ["دخول شخص آخر بدلاً عن الطالب", "Someone else sat in for the student"], place: ["مغادرة القاعة أو تغيير المقعد دون إذن", "Left the hall or changed seat without permission"], rules: ["عدم الالتزام بتعليمات المراقب", "Did not follow the invigilator's instructions"],
   health: ["ظرف صحي أو طارئ", "Health or emergency reason"], tech: ["خلل تقني في جهاز الطالب", "Technical fault in the student's device"], other: ["غير ذلك", "Other"]};
 X.endWhy = (r, en) => (Array.isArray(r.endWhy) ? r.endWhy : []).filter(k => X.END_WHY[k]).map(k => k === "other" && r.endNote ? String(r.endNote) : X.END_WHY[k][en ? 1 : 0]).join(en ? ", " : "، ");
+// the invigilator (the exam's teacher, or a colleague named in exam.inv) ends one student's exam, with one reason or more
+X.endDialog = (name, ref, by) => {
+  const ar = () => document.documentElement.dataset.lang !== "en", esc = X.esc, bi = X.bi, d = document.createElement("dialog"); d.className = "evd"; d.id = "endx";
+  d.innerHTML = `<h3 style="margin-top:0">⛔ ${bi("إنهاء امتحان الطالب", "End this student's exam")}: ${esc(name)}</h3><p>${bi("اختر سبباً أو أكثر. يُقفل الامتحان على هاتفه فوراً، ويظهر له السبب، وتُحفظ إجاباته حتى هذه اللحظة ليقرر أستاذ المادة درجته.", "Choose one reason or more. The exam closes on the student's phone at once and shows the reason; the answers so far are kept for the course teacher to decide the mark.")}</p>
+    <div style="display:grid;gap:4px">${Object.entries(X.END_WHY).map(([k, v]) => `<label style="display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer"><input type="checkbox" value="${k}" style="width:20px;height:20px;flex:none"><span>${bi(...v)}</span></label>`).join("")}</div>
+    <label data-o hidden style="display:block;margin-top:6px">${bi("اكتب السبب", "Write the reason")}<input type="text" maxlength="200" style="display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;padding:8px 12px"></label><p class="msg err" hidden></p>
+    <div class="row" style="margin-top:12px;position:sticky;bottom:-18px;background:var(--bg,#fff);padding:10px 0"><button class="btn red" type="button" data-y>⛔ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button><button class="btn ghost" type="button" data-n>${bi("إلغاء", "Cancel")}</button></div>`;
+  document.body.appendChild(d); const o = d.querySelector("[data-o]"), m = d.querySelector(".msg"), note = o.querySelector("input"), on = () => [...d.querySelectorAll("input:checked")].map(i => i.value), say = h => { m.hidden = false; m.innerHTML = h; };
+  d.querySelectorAll("[type=checkbox]").forEach(i => i.onchange = () => { o.hidden = !on().includes("other"); m.hidden = true; });
+  d.querySelector("[data-n]").onclick = () => d.close(); d.onclose = () => d.remove();
+  d.querySelector("[data-y]").onclick = async e => { const w = on(), n = note.value.trim(), b = e.currentTarget; if (!w.length) return say(bi("اختر سبباً واحداً على الأقل.", "Choose at least one reason.")); if (w.includes("other") && !n) return say(bi("اكتب السبب.", "Write the reason."));
+    b.disabled = true;
+    try { const a = (await ref.get()).data() || {}; if (a.done) { d.close(); return alert(ar() ? "سلّم الطالب امتحانه قبل الإنهاء." : "The student had already submitted."); }
+      await ref.update({done: true, forced: "teacher", endWhy: w, endNote: w.includes("other") ? n : "", endBy: by, doneAt: firebase.firestore.FieldValue.serverTimestamp()}); d.close(); }
+    catch (x) { say(esc(x.code || String(x))); b.disabled = false; } };
+  d.showModal();
+};
+X.beep = () => { try { const A = X.beep.a = X.beep.a || new (window.AudioContext || window.webkitAudioContext)(); A.resume(); [0, .22].forEach(t => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(A.destination); o.start(A.currentTime + t); o.stop(A.currentTime + t + .15); }); } catch (e) {} };
 X.endNote = r => r.forced === "teacher" ? `<br><small>⛔ ${bi("أنهى المراقب الامتحان. السبب: " + esc(X.endWhy(r)), "The invigilator ended the exam. Reason: " + esc(X.endWhy(r, 1)))}</small>` : r.forced === "exits" ? `<br><small>⛔ ${bi("سُلّم الامتحان تلقائياً لتجاوز عدد مرات الخروج المسموح.", "Submitted automatically: too many exits.")}</small>` : "";
 X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   if (!bank || !Array.isArray(bank.questions) || !Number.isInteger(cfg.n) || cfg.n < 1 || cfg.n > 200) return null;
