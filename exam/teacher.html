@@ -12,15 +12,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/assets/sub.css">
 <link rel="stylesheet" href="/exam/exam.css?v=02595c38">
-<link rel="stylesheet" href="/exam/desk.css?v=98807165">
+<link rel="stylesheet" href="/exam/desk.css?v=b42bf752">
 <script>(()=>{const r=document.documentElement;let l='ar',m='auto';try{l=localStorage.getItem('mhk-lang')||'ar';m=localStorage.getItem('mhk-mode')||'auto'}catch(e){}
 r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';
 const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',hour:'numeric',hour12:false}).format(new Date());
 r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</script>
 </head>
-<body>
+<body class="desk">
 <header class="top"><div class="w"><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="30" height="30"><span lang="ar">بوابة الهندسة الكهربائية</span><span lang="en">Electrical Engineering Hub</span></a>
-<div class="acts"><span id="acc"></span><button id="lng" type="button">English</button></div></div></header>
+<div class="acts"><span id="acc"></span><button id="lng" type="button">English</button></div></div></header><nav id="sitenav" class="snav"></nav>
 <main class="ex" style="max-width:1100px">
 <h1><span lang="ar">👨‍🏫 لوحة الأستاذ</span><span lang="en">👨‍🏫 Teacher dashboard</span></h1>
 <p class="lead"><span lang="ar">شعبك ومقرراتك وامتحاناتك ودرجات طلبتك في مكان واحد.</span><span lang="en">Your sections, courses, exams and marks in one place.</span></p>
@@ -336,7 +336,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <h2 id="sc-title"></h2><div class="qrbig" id="sc-qr"></div><p id="sc-sub"></p></div>
 
 <script src="/exam/lib/qrcode.min.js"></script>
-<script src="/exam/exam-core.js?v=74d59c71"></script>
+<script src="/exam/exam-core.js?v=11bfac97"></script>
 <script src="/exam/simtasks.js?v=3472b401"></script>
 <script src="/exam/sim-judge.js?v=fc4e1115"></script>
 <script src="/exam/sim-teacher.js?v=0541cdb5"></script>
@@ -345,19 +345,19 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=ae0ed3b8"></script>
 <script src="/assets/alerts.js?v=a114a750"></script>
 <script src="/assets/live.js?v=c64ffe4c"></script>
 <script src="/exam/exam-fb.js?v=85a462e4"></script>
-<script src="/exam/desk.js?v=4152c1d2"></script>
-<script src="/assets/bell.js?v=67623c62"></script>
+<script src="/exam/desk.js?v=fa53c03d"></script>
+<script src="/assets/bell.js?v=b77bad45"></script>
 <script src="/exam/courses.js?v=f1a02080"></script>
 <script src="/exam/profile-lists.js?v=a6136d3a"></script>
 <script src="/assets/combo.js?v=69f0fb30"></script>
-<script src="/exam/crd-core.js?v=6e95e2fd"></script>
+<script src="/exam/crd-core.js?v=0ae3cdb3"></script>
 <script src="/assets/merit.js"></script>
 <script src="/exam/autolists.js?v=a8f90d9a"></script>
-<script src="/exam/teacher.js?v=5e3d5d9f"></script>
+<script src="/exam/teacher.js?v=f6ced1ed"></script>
 <script src="/exam/decide.js?v=505007a2"></script>
 <script src="/exam/match-admin.js?v=d1a604c4"></script>
 <script src="/exam/role-perms.js?v=178eb422"></script>

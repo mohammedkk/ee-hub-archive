@@ -39,12 +39,13 @@ const speak = (text, rate) => { if (!window.speechSynthesis) return false; speec
 
 /* ---------- lesson list ---------- */
 /* the two parts of the page: dictation lessons, and the typing-speed test (assets/english-type.js) */
-const tabs = on => `<div class="en-tabs" role="tablist">${[["d", "🗣️", "الإملاء بالاستماع", "Dictation"], ["t", "⌨️", "اختبار سرعة الكتابة", "Typing speed test"]].map(([k, i, a, e]) =>
+const tabs = on => `<div class="en-tabs" role="tablist">${[["d", "🗣️", "الإملاء بالاستماع", "Dictation"], ["t", "⌨️", "اختبار سرعة الكتابة", "Typing speed test"], ["v", "📚", "المفردات الهندسية", "Engineering vocabulary"]].map(([k, i, a, e]) =>
   `<button type="button" role="tab" class="en-tab${on === k ? " on" : ""}" aria-selected="${on === k}" data-tab="${k}">${i} ${bi(a, e)}</button>`).join("")}</div>`;
 const bindTabs = () => root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ST.tab = b.dataset.tab; save(ST); window.speechSynthesis && speechSynthesis.cancel(); home(); });
 const CTX = {root, bi, esc, ar, speak, save, tabs, bindTabs, TOUCH, st: () => ST, home: () => home()};
 function home() {
   if (ST.tab === "t" && window.ENType) { window.ENType.open(CTX); return; }
+  if (ST.tab === "v" && window.ENVocab) { window.ENVocab.open(CTX); return; }
   const done = id => (ST.l[id] || {}).done || 0;
   const tn = Math.min(todayN(), GOAL), seg = (k, v, a, e) => `<button type="button" class="en-seg${(ST[k] || (k === "acc" ? "US" : "n")) === v ? " on" : ""}" data-k="${k}" data-v="${v}">${bi(a, e)}</button>`;
   root.innerHTML = tabs("d") + `<div class="en-stats"><span><b>⭐ ${ST.pts}</b> ${bi("نقطة", "points")}</span>
@@ -150,6 +151,7 @@ function lesson(X, k) {
   mark(); score(); setTimeout(() => { speak(en); inp.focus(); }, 250);
 }
 if (/[?&#]t(yping)?\b/.test(location.search + location.hash)) ST.tab = "t";
+if (/[?&#]v(ocab)?\b/.test(location.search + location.hash)) ST.tab = "v";
 const certId = new URLSearchParams(location.search).get("cert");
 if (certId && window.ENType) window.ENType.verify(CTX, certId); else home();
 })();

@@ -4,34 +4,32 @@ name: Page audit
 on:
   push:
   workflow_dispatch:
+# a newer push replaces the run of the one before it: the last state of a branch is the one that matters
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
+  # each check by itself, side by side: one after another they took more than the hour allowed, and the last ones never ran
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [ui-audit, signed-in-audit, two-editors, compare-decisions, one-body, exam-exit-audit, exam-sim-audit, exam-sim-tasks, update-e2e]
+    name: ${{ matrix.check }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install playwright==1.47.0 && python -m playwright install --with-deps chromium
-      - run: python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
-      - run: MAXB=25 python tests/ui-audit.py
-      - run: python tests/signed-in-audit.py
-      - run: python tests/two-editors.py
-      - run: python tests/compare-decisions.py
-      - run: python tests/one-body.py
-      - run: python tests/exam-exit-audit.py
-      - run: python tests/exam-sim-audit.py
+      - run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+          MAXB=25 python tests/${{ matrix.check }}.py
   # the same simulator exam on the iPhone's engine
-  sim-tasks:   # every simulator task earns its full mark; apart from the rest, so that neither holds the other up
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install playwright==1.47.0 && python -m playwright install --with-deps chromium
-      - run: python tests/exam-sim-tasks.py
   iphone:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -878,15 +878,17 @@ function bankEditor(em) {
   };
   $("be-save").onclick = async () => {
     if (!ensure()) return; if (!B.questions.length) return say(bi("أضف سؤالاً واحداً على الأقل.", "Add at least one question."));
-    try { const {key, pack} = await X.makePack(B); B.key = key;
+    // a bank whose pack is among the site's files would still be read from there: the changed bank is saved as a copy of its own
+    try { let copy = ""; if (T.banks[B.id] && await X.sitePack(B.id)) { copy = B.title.ar; delete B.key; B.id = "t" + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(3)), v => v.toString(16).padStart(2, "0")).join(""); if (Object.values(T.banks).some(k => k.title.ar === B.title.ar)) B.title = {ar: B.title.ar + " (نسخة معدّلة)", en: B.title.en + " (edited)"}; }
+      const {key, pack} = await X.makePack(B); B.key = key;
       await T.db.collection("examPacks").doc(B.id).set({...pack, ownerEmail: em, at: firebase.firestore.FieldValue.serverTimestamp()});
       await T.db.collection("examBanks").doc(B.id).set({json: JSON.stringify(B), title: B.title, count: B.questions.length, ownerEmail: em, subject: B.subject || "", updated: firebase.firestore.FieldValue.serverTimestamp()});
       T.banks[B.id] = JSON.parse(JSON.stringify(B)); if (T.allowed && !T.allowed.includes(B.id)) T.allowed.push(B.id); /* bank content is not persisted on the browser */
       drawBanks(); pick(); $("be-pick").value = B.id;
-      say(bi(`✅ حُفظ البنك (${B.questions.length} سؤالاً) وصار متاحاً في «امتحان جديد».`, `✅ Saved (${B.questions.length} questions); available in New exam.`), true);
+      say(bi(`✅ حُفظ البنك (${B.questions.length} سؤالاً) وصار متاحاً في «امتحان جديد».${copy ? ` حُفظ نسخةً مستقلة باسم «${esc(B.title.ar)}»، وبقي البنك الأصلي كما هو.` : ""}`, `✅ Saved (${B.questions.length} questions); available in New exam.`), true);
     } catch (e) { say(esc(e.code || e.message || String(e))); }
   };
-  pick(); load("");
+  pick(); load(""); T.bankPick = () => { const v = $("be-pick").value; pick(); $("be-pick").value = T.banks[v] ? v : ""; };   // a bank imported or deleted shows here at once
 }
 
 // ---------- banks ----------
@@ -961,10 +963,10 @@ $("b-file").onchange = async e => {
     if (!T.db || !T.user || !navigator.onLine) throw new Error("online-required");
     b.ownerEmail = lowE(T.user.email);
     // a bank whose encrypted pack is not among the site's files gets one in the database, or its students could not open the exam
-    if (!(await fetch(`/exam/banks/${encodeURIComponent(b.id)}.pack.json`, {method: "HEAD"}).then(r => r.ok, () => false))) {
+    if (!(await X.sitePack(b.id))) {
       const {pack} = await X.makePack(b); await T.db.collection("examPacks").doc(b.id).set({...pack, ownerEmail: b.ownerEmail, at: firebase.firestore.FieldValue.serverTimestamp()}); }
     await T.db.collection("examBanks").doc(b.id).set({json: JSON.stringify(b), title: b.title, count: b.questions.length, ownerEmail: b.ownerEmail, updated: firebase.firestore.FieldValue.serverTimestamp()});
-    T.banks[b.id] = b; if (T.allowed && !T.allowed.includes(b.id)) T.allowed.push(b.id); drawBanks();
+    T.banks[b.id] = b; if (T.allowed && !T.allowed.includes(b.id)) T.allowed.push(b.id); drawBanks(); if (T.bankPick) T.bankPick();
     m.className = "msg ok"; m.innerHTML = bi(`تم استيراد ${b.questions.length} سؤالاً.`, `Imported ${b.questions.length} questions.`);
   } catch (err) { m.className = "msg err"; m.innerHTML = bi("الملف ليس بنك أسئلة صالحاً (يجب أن يكون ملف teacher.json فيه الإجابات).", "Not a valid bank file (it must be the teacher.json file with answers)."); }
 };
@@ -1333,6 +1335,7 @@ $("f-new").onsubmit = async e => {
         await announce(sid, cfg);
       } catch (err) { cfg.hybOff = true; alert(ar() ? "لا يوجد إنترنت عندك الآن، لذلك سيعمل هذا الامتحان بالباركود فقط." : "No internet right now, so this exam will use result codes only."); }
     }
+    if (navigator.onLine && !(await X.sitePack(b.id))) alert(ar() ? "هذا البنك محفوظ في قاعدة البيانات، لا في ملفات التطبيق. لا يفتح دون إنترنت إلا عند من سبق أن دخل بهاتفه امتحاناً من البنك نفسه وهو متصل. لغيرهم اختر «بالإنترنت»." : "This bank is kept in the database, not in the app's files. Without internet it opens only for students whose phone has already opened an exam from it while online. For the others choose Online.");
     const s = {sid, cfg, created: Date.now(), results: {}};
     LS.set("exam-offsess-" + sid, s); const list = localSessions(); list.unshift(sid); LS.set("exam-offlist:" + T.user.uid, list);
     location.hash = "off=" + sid; openOffline(sid);

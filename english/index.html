@@ -24,7 +24,7 @@
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-SZJRTMWGZW');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/sub.css?v=e9b7772e">
+<link rel="stylesheet" href="/assets/sub.css?v=823156ac">
 <script>(()=>{const r=document.documentElement;let l='ar',m='auto';try{l=localStorage.getItem('mhk-lang')||'ar';m=localStorage.getItem('mhk-mode')||'auto'}catch(e){}
 r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';
 const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',hour:'numeric',hour12:false}).format(new Date());
@@ -32,7 +32,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 </head>
 <body>
 <header class="top"><div class="w"><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="30" height="30"><span lang="ar">بوابة الهندسة الكهربائية</span><span lang="en">Electrical Engineering Hub</span></a>
-<div class="acts"><button class="instb accb" type="button" hidden>📲 <span lang="ar">ثبّت التطبيق</span><span lang="en">Install app</span></button><a class="srch" href="/quiz.html" aria-label="Test yourself" title="اختبر نفسك">📝</a><a class="srch" href="/search.html" aria-label="Search">🔍</a><span id="acc"></span><button id="lng" type="button">English</button></div></div></header>
+<div class="acts"><button class="instb accb" type="button" hidden>📲 <span lang="ar">ثبّت التطبيق</span><span lang="en">Install app</span></button><a class="srch" href="/quiz.html" aria-label="Test yourself" title="اختبر نفسك">📝</a><a class="srch" href="/search.html" aria-label="Search">🔍</a><span id="acc"></span><button id="lng" type="button">English</button></div></div></header><nav id="sitenav" class="snav"></nav>
 <main>
 <nav class="crumb" aria-label="breadcrumb"><a href="/"><span lang="ar">الرئيسية</span><span lang="en">Home</span></a> › <span lang="ar">مدرّب اللغة الإنجليزية</span><span lang="en">English trainer</span></nav>
 <h1>🗣️ <span lang="ar">مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة</span><span lang="en">English trainer: dictation and typing speed</span></h1>
@@ -91,12 +91,21 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 .tc-v{display:flex;gap:8px;align-items:center;text-align:start}.tc-qr{width:22mm;height:22mm;display:inline-block}.tc-qr svg{width:100%;height:100%}
 .ty-ver{max-width:640px;margin:0 auto}.ty-vok{padding:16px;border-radius:16px;border:2px solid #2a9d8f;background:rgba(42,157,143,.08)}.ty-dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:12px 0 0}.ty-dl dt{opacity:.75}.ty-dl dd{margin:0;font-weight:600}
 .ty-pub{display:flex;gap:6px;align-items:center;flex-basis:100%}.ty-me td{background:rgba(42,157,143,.14)}
+.vo-card{position:relative;max-width:520px;min-height:230px;margin:14px auto;perspective:1200px;cursor:pointer;outline:none}
+.vo-front,.vo-back{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;border-radius:20px;backface-visibility:hidden;transition:transform .5s;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.18)}
+.vo-front{background:linear-gradient(150deg,#264653,#2a9d8f);color:#fff}.vo-front b{font:700 clamp(30px,6vw,44px)/1.1 Georgia,serif}.vo-front em{font-style:normal;opacity:.8;font-size:13px}.vo-front small{opacity:.8}
+.vo-back{background:linear-gradient(150deg,#fff8e7,#f1faee);color:#1d3557;transform:rotateY(180deg)}.vo-back b{font-size:30px}.vo-back p{margin:0;font:500 18px/1.5 Georgia,serif;color:#345}
+.vo-card.flip .vo-front{transform:rotateY(-180deg)}.vo-card.flip .vo-back{transform:rotateY(0)}.vo-card:focus-visible{box-shadow:0 0 0 3px #f4a261;border-radius:20px}
+.vo-ans{justify-content:center}.vo-no{background:#e63946!important}.vo-mid{background:#e9c46a!important;color:#222!important}.vo-yes{background:#2a9d8f!important}
+.vo-q{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px;margin:14px 0;border-radius:18px;background:rgba(127,127,127,.09)}.vo-q b{font-size:30px}
+.vo-say{border:0;background:none;cursor:pointer;font-size:16px;padding:0 2px}
 .ty-kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start}.ty-kpi div{padding:12px;border-radius:14px;background:rgba(127,127,127,.09);display:flex;flex-direction:column;gap:4px}.ty-kpi b{font-size:22px}.ty-kpi small{opacity:.75}
 </style>
 <div id="en-root"><p>…</p></div>
 <script defer src="/assets/english-data.js?v=9efa4b13"></script>
 <script defer src="/assets/english-type.js?v=fd4df3c9"></script>
-<script defer src="/assets/english.js?v=9e227b85"></script>
+<script defer src="/assets/english-vocab.js?v=c98cf316"></script>
+<script defer src="/assets/english.js?v=c1f903cc"></script>
 </main>
 <footer><span lang="ar">بوابة الهندسة الكهربائية · إعداد م. محمد حمزة خضر، قسم الهندسة الكهربائية، جامعة واسط</span><span lang="en">Electrical Engineering Hub · by Mohammed Hamzah Khudhur, Department of Electrical Engineering, University of Wasit</span></footer>
 <script src="/assets/app.js?v=972af2fb"></script>
@@ -109,7 +118,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=a5f71e6e"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=ae0ed3b8"></script>
+<script src="/assets/account.js?v=3de49ce3"></script>
 </body>
 </html>

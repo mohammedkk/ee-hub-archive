@@ -84,6 +84,13 @@ C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = C.j
 C.invHall = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1] || "";
 C.invOf = (r, em, name) => (r.inv || []).filter(v => (v.e && v.e === em) || (!v.e && C.isTch({t: v.n}, em, name)));
 // lectures of following hours joined: [{d, s, n hours, c, t, te, h, k, tm: [from, to]}]
+// every place a lecture can be held in: the department's halls and its laboratories. A laboratory saved in the list has lab: 1; until one is saved,
+// they are the ones the practical lectures of the timetable are named after («مختبر المكائن»…)
+C.isLab = c => /مختبر|ورشة/.test(String((c && c.c) || ""));
+C.places = (dept, tts) => { const H = ((dept || {}).halls || []).map(h => (!h.lab && C.isLab({c: h.n}) ? {...h, lab: 1} : h)); if (((dept || {}).halls || []).some(h => h.lab)) return H; const M = new Map(); (Array.isArray(tts) ? tts : Object.values(tts || {})).forEach(t => (t.cells || []).forEach(c => { const n = String(c.c || "").trim().slice(0, 40), k = C.norm(n); if (c.k === "عملي" && C.isLab(c) && !M.has(k) && !H.some(h => C.norm(h.n) === k)) M.set(k, {n, cap: 0, lab: 1}); }));
+  return H.concat([...M.values()].sort((a, b) => a.n.localeCompare(b.n, "ar"))); };
+// the ones that suit a lecture: laboratories for a practical one, its own first; halls for the others; everything when the kind is not known
+C.fit = (P, v) => { if (!v || !v.k) return P; const lab = v.k === "عملي", L = P.filter(h => !!h.lab === lab), own = h => C.norm(h.n) === C.norm(v.c); return !L.length ? P : lab ? [...L.filter(own), ...L.filter(h => !own(h))] : L; };
 C.blocks = (cells, slots) => { const out = [], ST = C.slotTimes(slots); [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = ST[c.s] || null; if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
 // the 15-lecture rows (assets/schedule.js) with the changes made on one date: a changed row keeps its own time in o, and st says what happened
 C.changes = (rows, L, c, hallOf, today) => { const n = s => String(s || "").trim().replace(/\s+/g, " "), room = h => { const q = h && hallOf(h); return h ? {hid: q ? q.id : "", room: q ? q.name : h} : {}; }, bare = r => { const {o, st, nt, ...x} = r; return o ? {...x, ...o} : x; }, old = new Date(Date.parse(today + "T12:00:00Z") - 120 * 864e5).toISOString().slice(0, 10);

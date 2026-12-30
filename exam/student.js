@@ -202,6 +202,8 @@ function waitRoom() {
   $("w-title").innerHTML = bi(esc(S.ex.title.ar), esc(S.ex.title.en));
   $("w-who").textContent = S.name + " · " + S.stage;
   readiness();
+  // the questions (encrypted) are fetched while waiting, so Start does not depend on the connection of that moment
+  const fetchPack = () => { if (!S.ex.bank || RD.pack) return; X.loadPack(S.ex.bank).then(() => { RD.pack = true; if (RD.draw) RD.draw(); }, () => { if (!S.paper) setTimeout(fetchPack, 5000); }); }; fetchPack();
   const gate = () => { if (S.paper) return; if (S.ex.status === "running" && !S.ranDraw) { S.ranDraw = 1; warmOff(); if (S.rdDraw) S.rdDraw(); } const run = S.ex.status === "running" && G.approved(); $("w-go").hidden = !run; if (run) $("w-wait").hidden = true; };
   G.room(gate);
   // the teacher may end this student's exam before it opens
@@ -267,6 +269,7 @@ async function readiness() {
   let store = false; try { localStorage.setItem("exam-t", "1"); store = localStorage.getItem("exam-t") === "1"; localStorage.removeItem("exam-t"); } catch (e) {}
   const draw = () => { const r = [], net = S.mode === "on" || (S.cfg && S.cfg.h);
     if (net) r.push(navigator.onLine ? row("ok", "الإنترنت متصل.", "Internet is connected.") : S.mode === "on" ? row("bad", "لا يوجد إنترنت. اتصل بالشبكة قبل البدء.", "No internet. Connect before the start.") : row("ok", "لا يوجد إنترنت: ستعرض باركود نتيجتك على الأستاذ.", "No internet: you will show your result code to the teacher."));
+    if (S.mode === "on") r.push(RD.pack ? row("ok", "الأسئلة محمّلة على جهازك، وتُفتح عند البدء.", "The questions are on your device and open at the start.") : row("ask", "جارٍ تحميل الأسئلة إلى جهازك…", "Loading the questions onto your device…"));
     r.push(awake ? row("ok", "الشاشة لن تنطفئ أثناء الامتحان.", "The screen will stay on during the exam.") : row("bad", "هاتفك قد يطفئ الشاشة. أطل مدة انطفاء الشاشة من الإعدادات قبل البدء، لأن انطفاءها يُحسب خروجاً.", "Your phone may turn the screen off, which counts as an exit. Set a longer screen timeout first."));
     if (bat) { const p = Math.round(bat.level * 100); r.push(bat.charging || p >= 20 ? row("ok", `البطارية ${p}%.`, `Battery ${p}%.`) : row("bad", `البطارية ${p}% فقط. اشحن هاتفك أو أخبر الأستاذ.`, `Battery only ${p}%. Charge the phone or tell the teacher.`)); }
     r.push(store ? row("ok", "إجاباتك تُحفظ على هاتفك أولاً بأول.", "Your answers are saved on your phone as you go.") : row("bad", "المتصفح يمنع الحفظ. أغلق وضع التصفح الخفي وافتح الصفحة من جديد.", "This browser blocks saving. Leave private browsing and open the page again."));
@@ -277,7 +280,7 @@ async function readiness() {
     el.innerHTML = `<h3>${bi("فحص الجاهزية", "Readiness check")}</h3><ul>${r.join("")}</ul>`;
     const ws = $("rd-sim"); if (ws) ws.onclick = () => { if (!warmX) warmX = X.simWarm(sm, () => { warmX = null; draw(); }); };
     const c = $("rd-cam"); if (c) c.onclick = async () => { c.disabled = true; try { const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false}); s.getTracks().forEach(t => t.stop()); RD.cam = true; } catch (e) { RD.cam = false; } draw(); }; };
-  S.rdDraw = draw; draw(); addEventListener("online", draw); addEventListener("offline", draw); if (bat) { bat.onlevelchange = draw; bat.onchargingchange = draw; }
+  S.rdDraw = RD.draw = draw; draw(); addEventListener("online", draw); addEventListener("offline", draw); if (bat) { bat.onlevelchange = draw; bat.onchargingchange = draw; }
 }
 
 // ---------- the exam ----------
