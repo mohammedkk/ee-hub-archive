@@ -297,12 +297,22 @@ function run(lab) {
     $('xgprog').style.width = (100 * gi / n) + '%';
     $('xprev').disabled = gi === 0; $('xnext').disabled = gi >= n;
   }
+  /* a "wait" step tells the student live whether its condition is met yet, and the Next button lights up the moment it is */
+  let cueWas = null;
+  function waitCue() {
+    const st = steps(), s = gi < st.length ? st[gi] : null, nb = $('xnext'); if (!nb) return;
+    let ok = null; if (s && s.wait) { try { ok = !!s.wait(S, R, X); } catch (e) { ok = null; } }
+    if (ok === cueWas) return; cueWas = ok;
+    nb.classList.toggle('xready', ok === true);
+    if (ok === true) { $('xnote2').textContent = tx(['✅ تحقق الشرط، اضغط التالي', '✅ Condition met: press Next']); SND.play && SND.play('ok'); }
+    else if (ok === false) $('xnote2').textContent = tx(['⏳ بانتظار تحقق الشرط… (المحاكاة تعمل)', '⏳ Waiting for the condition… (the simulation is running)']);
+  }
   function gNext() {
     const st = steps(); if (gi >= st.length) return; const s = st[gi];
     if (s.wait && !s.wait(S, R, X)) { $('xnote2').textContent = tx(['⏳ انتظر حتى يتحقق الشرط ثم اضغط التالي', '⏳ Wait for the condition, then press Next']); SND.play('warn'); HL = s.hl || []; hlUntil = performance.now() + 2500; return; }
     gsnap.push({S: clone(S), rows: clone(rows)});
     if (s.a) s.a(S, X); if (s.rec) record(); if (s.snd) SND.play(s.snd);
-    HL = s.hl || []; hlUntil = performance.now() + 2600; gi++; $('xnote2').textContent = ''; changed(); guide();
+    HL = s.hl || []; hlUntil = performance.now() + 2600; gi++; $('xnote2').textContent = ''; cueWas = null; changed(); guide();
   }
   function gPrev() { if (!gi) return; const z = gsnap.pop(); S = z.S; rows = z.rows; gi--; HL = []; changed(); table(); guide(); }
 
@@ -446,7 +456,7 @@ function run(lab) {
     for (let i = pulses.length - 1; i >= 0; i--) if (now >= pulses[i].t) { S[pulses[i].key] = false; pulses.splice(i, 1); dirty = true; }
     if (lab.tick) { const sub = (lab.sub || 1) * speed; for (let k = 0; k < sub; k++) R = lab.tick(S, R, dt / (lab.sub || 1), X) || R; dirty = true; }
     if (dirty && now - lastDraw > 45) { draw(); lastDraw = now; dirty = false; }
-    if (now - lastChk > 250) { chips(); checklist(); lastChk = now; if (lab.tick) save(); }
+    if (now - lastChk > 250) { chips(); checklist(); lastChk = now; if (lab.tick) save(); waitCue(); }
     if (now > hlUntil && HL.length) { HL = []; dirty = true; }
     requestAnimationFrame(frame);
   }
