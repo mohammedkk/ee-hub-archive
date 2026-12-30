@@ -59,20 +59,25 @@ const weak = () => Object.entries(cfg().k || {}).filter(([, e]) => e[0] >= 6 && 
 // a drill of real words from the passages that hold the weakest keys, about 30 words
 const drill = keys => { const words = [...new Set(T.flatMap(t => t.p.join(" ").toLowerCase().match(/[a-z']+/g) || []))].filter(w => w.length > 2 && keys.some(k => w.includes(k)));
   const out = []; for (let i = 0; i < 30 && words.length; i++) out.push(words[Math.floor(Math.random() * words.length)]); return out.join(" ") + "."; };
-const tpOf = id => T.find(t => t.id === id) || (id === "weak" ? {id: "weak", icon: "🎯", ar: "تدريب الحروف الضعيفة", en: "Weak keys drill"} : {icon: "", ar: "", en: ""});
+const OWN = {id: "own", icon: "✍️", ar: "نصّي الخاص", en: "My own text"};
+const tpOf = id => T.find(t => t.id === id) || (id === "weak" ? {id: "weak", icon: "🎯", ar: "تدريب الحروف الضعيفة", en: "Weak keys drill"} : id === "own" ? OWN : {icon: "", ar: "", en: ""});
+// a passage the student brings (a paragraph from a lecture or an article), cleaned to plain typeable English, up to 1200 characters
+const clean = t => String(t || "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/[^\x20-\x7e\n]/g, "").replace(/\s+/g, " ").trim().slice(0, 1200);
 const bestOf = (topic, m) => cfg().h.filter(r => (!topic || r.topic === topic) && (!m || r.m === m)).reduce((b, r) => Math.max(b, r.wpm), 0);
 
 /* ---------- choosing a test ---------- */
 function setup() {
   stop(); const bi = C.bi, esc = C.esc, y = cfg();
-  y.topic = T.some(t => t.id === y.topic) ? y.topic : "elec"; if (y.kb !== 0 && y.kb !== 1) y.kb = C.TOUCH ? 0 : 1; y.mode = y.mode === "l" ? "l" : "r"; y.d = DUR.some(d => d[0] === y.d) ? y.d : 60; y.lv = [0, 1, 2].includes(y.lv) ? y.lv : 1;
+  y.topic = T.some(t => t.id === y.topic) || y.topic === "own" ? y.topic : "elec"; if (y.kb !== 0 && y.kb !== 1) y.kb = C.TOUCH ? 0 : 1; y.mode = y.mode === "l" ? "l" : "r"; y.d = DUR.some(d => d[0] === y.d) ? y.d : 60; y.lv = [0, 1, 2].includes(y.lv) ? y.lv : 1;
   const seg = (k, v, a, e) => `<button type="button" class="en-seg${y[k] === v ? " on" : ""}" data-k="${k}" data-v="${v}">${bi(a, e)}</button>`;
   const best = bestOf("", "");
   C.root.innerHTML = C.tabs("t") + `<div class="ty-hero"><div><b>⌨️ ${bi("قِس سرعة كتابتك بالإنجليزية", "Measure your English typing speed")}</b>
       <p>${bi("اختر موضوعاً وطريقة: اقرأ النص وانسخه، أو استمع إليه واكتب ما تسمع. يبدأ الوقت مع أول حرف، وتظهر لك السرعة والدقة والتقدير في النهاية.", "Choose a topic and a way: read the passage and copy it, or listen and type what you hear. The clock starts with your first key; speed, accuracy and a grade come at the end.")}</p></div>
       ${best ? `<div class="ty-best"><small>${bi("أفضل سرعة لك", "Your best")}</small><b>${best}</b><small>${bi("كلمة/دقيقة", "WPM")}</small></div>` : ""}</div>
     <h3 class="ty-h">1. ${bi("الموضوع", "Topic")}</h3>
-    <div class="en-grid ty-topics">${T.map(t => { const b = bestOf(t.id, ""); return `<button type="button" class="en-card${y.topic === t.id ? " on" : ""}" data-topic="${t.id}"><span class="en-ic">${t.icon}</span><b>${bi(esc(t.ar), esc(t.en))}</b><small>${b ? bi(`أفضل سرعة: ${b} كلمة/دقيقة`, `Best: ${b} WPM`) : bi("لم تُختبر بعد", "Not tried yet")}</small></button>`; }).join("")}</div>
+    <div class="en-grid ty-topics">${T.map(t => { const b = bestOf(t.id, ""); return `<button type="button" class="en-card${y.topic === t.id ? " on" : ""}" data-topic="${t.id}"><span class="en-ic">${t.icon}</span><b>${bi(esc(t.ar), esc(t.en))}</b><small>${b ? bi(`أفضل سرعة: ${b} كلمة/دقيقة`, `Best: ${b} WPM`) : bi("لم تُختبر بعد", "Not tried yet")}</small></button>`; }).join("")}
+      <button type="button" class="en-card${y.topic === "own" ? " on" : ""}" data-topic="own"><span class="en-ic">✍️</span><b>${bi("نصّي الخاص", "My own text")}</b><small>${bi("الصق فقرة من محاضرة أو مقال وتدرّب عليها", "Paste a paragraph from a lecture or article")}</small></button></div>
+    ${y.topic === "own" ? `<textarea id="ty-own" class="ty-in" dir="ltr" rows="4" maxlength="1500" placeholder="Paste or write an English paragraph here (up to 1200 characters)…">${esc(y.own || "")}</textarea><small class="muted" id="ty-ownn"></small>` : ""}
     <h3 class="ty-h">2. ${bi("الطريقة والمدة", "Way and time")}</h3>
     <div class="en-set"><span>${bi("الطريقة", "Way")}:</span>${seg("mode", "r", "👁️ قراءة النص ونسخه", "👁️ Read and copy")}${seg("mode", "l", "🎧 الاستماع والكتابة", "🎧 Listen and type")}</div>
     <div class="en-set"><span>${bi("طول النص", "Length")}:</span>${LV.map((l, i) => seg("lv", i, l[0], l[1])).join("")}</div>
@@ -85,7 +90,9 @@ function setup() {
   C.bindTabs();
   C.root.querySelectorAll("[data-topic]").forEach(b => b.onclick = () => { y.topic = b.dataset.topic; C.save(ST); setup(); });
   C.root.querySelectorAll(".en-seg").forEach(b => b.onclick = () => { const k = b.dataset.k; y[k] = k === "mode" ? b.dataset.v : +b.dataset.v; C.save(ST); setup(); });
-  $("ty-go").onclick = () => run(T.find(t => t.id === y.topic), y.lv, y.mode, y.d);
+  const own = $("ty-own"); if (own) { const n = () => { $("ty-ownn").textContent = (C.ar() ? "عدد الحروف بعد التنظيف: " : "Characters after cleaning: ") + clean(own.value).length + " / 1200"; }; own.oninput = () => { y.own = own.value.slice(0, 1500); C.save(ST); n(); }; n(); }
+  $("ty-go").onclick = () => { if (y.topic === "own") { const t = clean(y.own); if (t.length < 20) { alert(C.ar() ? "اكتب أو الصق نصاً إنجليزياً من 20 حرفاً على الأقل." : "Write or paste an English text of at least 20 characters."); return; } return run({...OWN, p: [t]}, 0, y.mode, y.d); }
+    run(T.find(t => t.id === y.topic), y.lv, y.mode, y.d); };
   const wk = $("ty-weak"); if (wk) wk.onclick = () => { const k = weak().map(x => x[0]); run({...tpOf("weak"), p: [drill(k)]}, 0, "r", 0); };
   bindHistory();
 }
@@ -109,7 +116,7 @@ function history() {
   const bi = C.bi, h = cfg().h; if (!h.length) return "";
   return `<h3 class="ty-h">📊 ${bi("سجل نتائجي", "My results")}</h3>
     <div class="ty-f"><select id="ty-fm" aria-label="${C.ar() ? "الطريقة" : "Way"}"><option value="">${C.ar() ? "كل الطرق" : "Every way"}</option><option value="r">${C.ar() ? "القراءة" : "Reading"}</option><option value="l">${C.ar() ? "الاستماع" : "Listening"}</option></select>
-      <select id="ty-ft" aria-label="${C.ar() ? "الموضوع" : "Topic"}"><option value="">${C.ar() ? "كل المواضيع" : "Every topic"}</option>${T.concat([tpOf("weak")]).map(t => `<option value="${t.id}">${C.esc(C.ar() ? t.ar : t.en)}</option>`).join("")}</select>
+      <select id="ty-ft" aria-label="${C.ar() ? "الموضوع" : "Topic"}"><option value="">${C.ar() ? "كل المواضيع" : "Every topic"}</option>${T.concat([tpOf("weak"), OWN]).map(t => `<option value="${t.id}">${C.esc(C.ar() ? t.ar : t.en)}</option>`).join("")}</select>
       <select id="ty-fp" aria-label="${C.ar() ? "الفترة" : "Period"}">${[["", "كل الأوقات", "All time"], ["1", "آخر 24 ساعة", "Last 24 hours"], ["7", "آخر 7 أيام", "Last 7 days"], ["30", "آخر 30 يوماً", "Last 30 days"], ["o", "أقدم من 30 يوماً", "Older than 30 days"]].map(o => `<option value="${o[0]}">${C.ar() ? o[1] : o[2]}</option>`).join("")}</select>
       <select id="ty-fg" aria-label="${C.ar() ? "التقدير" : "Grade"}"><option value="">${C.ar() ? "كل التقديرات" : "Every grade"}</option>${GR.map(g => `<option value="${g[0]}">${g[3]} ${C.ar() ? g[1] : g[2]}</option>`).join("")}</select>
       <button type="button" class="tbtn ghost" id="ty-fc">✖ ${bi("مسح التصفية", "Clear")}</button> <small id="ty-fn"></small></div>
@@ -196,11 +203,16 @@ function run(tp, lv, mode, dur) {
       ${real ? "" : `<p class="en-warn">⚠️ ${bi("هذه السرعة أعلى مما يكتبه إنسان، فلم تُحفظ في سجلك.", "This speed is beyond human typing, so it was not saved.")}</p>`}
       ${rec && real ? `<p class="en-good">🎉 ${bi(`رقم قياسي جديد لك في هذا الموضوع! (السابق ${prev})`, `A new record for you on this topic! (was ${prev})`)}</p>` : ""}
       <p class="msg">💡 ${tip}</p>
+      ${real && dur >= 60 && s.sec >= 45 && s.wpm >= 15 && s.acc >= 85 ? `<div class="ty-certask">🎓 <b>${bi("تستحق شهادة سرعة الكتابة", "You earned a typing speed certificate")}</b>
+        <input id="ty-nm" maxlength="60" placeholder="${C.ar() ? "اسمك الثلاثي كما تريده في الشهادة" : "Your full name for the certificate"}" value="${esc(cfg().nm || "")}"><button type="button" class="tbtn" id="ty-cert">🖨️ ${bi("اطبع الشهادة أو احفظها PDF", "Print or save as PDF")}</button></div>`
+        : real ? `<p class="muted">🎓 ${bi("الشهادة تُمنح في الاختبار المحدد بوقت (دقيقة أو أكثر) لمدة 45 ثانية على الأقل بسرعة 15 كلمة/دقيقة ودقة 85% فأكثر.", "The certificate is given for a timed test (1 minute or more) of at least 45 seconds at 15 WPM and 85% accuracy or better.")}</p>` : ""}
       <h3 class="ty-h">${bi("النص وأخطاؤك", "The passage and your mistakes")}</h3><div class="ty-text ty-done" dir="ltr">${mark}</div>
       ${listen ? `<p class="muted" dir="ltr" style="text-align:left">${esc(raw)}</p>` : ""}
       <p class="ty-ctl"><button type="button" class="tbtn" id="ty-again">🔁 ${bi("أعِد الاختبار", "Try again")}</button><button type="button" class="tbtn ghost" id="ty-next">➡️ ${bi("نص آخر", "Another passage")}</button><button type="button" class="tbtn ghost" id="ty-home">📊 ${bi("الاختبارات والسجل", "Tests and history")}</button>${real ? `<button type="button" class="tbtn ghost" id="ty-share">📤 ${bi("شارك نتيجتك", "Share your result")}</button>` : ""}</p>`;
     $("ty-back").onclick = $("ty-home").onclick = () => setup(); C.root.scrollIntoView({block: "start"});
     $("ty-again").onclick = () => run(tp, lv, mode, dur);
+    const ce = $("ty-cert"); if (ce) ce.onclick = () => { const nm = $("ty-nm").value.trim(); if (nm.split(/\s+/).length < 2) { $("ty-nm").focus(); alert(C.ar() ? "اكتب اسمك الثلاثي أولاً." : "Write your full name first."); return; }
+      cfg().nm = nm; C.save(ST); cert({nm, s, g, tp, mode, dur}); };
     const sh = $("ty-share"); if (sh) sh.onclick = async () => { const url = "https://mohammedkk.github.io/english/?t", t = C.ar()
         ? `⌨️ سرعتي في الكتابة بالإنجليزية: ${s.wpm} كلمة في الدقيقة بدقة ${s.acc}% (${g[1]}). جرّب اختبار السرعة في بوابة الهندسة الكهربائية:`
         : `⌨️ My English typing speed: ${s.wpm} WPM at ${s.acc}% accuracy (${g[2]}). Try the typing test on the Electrical Engineering portal:`;
@@ -219,6 +231,19 @@ const kbShow = (c, ar) => { const kb = document.getElementById("ty-kb"); if (!kb
   if (c == null) return; const base = SHIFT[c] || c.toLowerCase(), shift = !!SHIFT[c] || (c !== c.toLowerCase());
   const el = kb.querySelector(`[data-k="${base === '"' ? "'" : base.replace(/["\\]/g, "\\$&")}"]`); if (el) el.classList.add("on"); if (shift) kb.querySelector('[data-k="shift"]').classList.add("on");
   const f = base === " " ? null : FING[base]; document.getElementById("ty-fn2").textContent = f == null ? (ar ? "الإبهام: زر المسافة" : "Thumb: space bar") : (ar ? "الإصبع: " + FN[f][0] : "Finger: " + FN[f][1]) + (shift ? (ar ? " مع Shift" : " with Shift") : ""); };
+/* the certificate: drawn into the page and printed alone (the print rules hide everything else); saving as PDF is the browser's own */
+function cert({nm, s, g, tp, mode, dur}) { const esc = C.esc, d = new Date(), id = ("TS-" + d.getFullYear() + (d.getMonth() + 1) + d.getDate() + "-" + Math.abs([...nm].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, s.wpm * 997 + s.acc)) % 1e6).toUpperCase();
+  let box = document.getElementById("ty-certp"); if (!box) { box = document.createElement("div"); box.id = "ty-certp"; document.body.append(box); }
+  box.innerHTML = `<div class="tc"><div class="tc-in"><div class="tc-top">⚡ بوابة الهندسة الكهربائية · Electrical Engineering Portal</div>
+    <h2>شهادة سرعة الكتابة باللغة الإنجليزية</h2><h3>English Typing Speed Certificate</h3>
+    <p class="tc-l">تشهد البوابة بأنّ · This certifies that</p><div class="tc-nm">${esc(nm)}</div>
+    <p class="tc-l">أتمّ اختبار سرعة الكتابة بالنتيجة الآتية · completed the typing speed test with</p>
+    <div class="tc-row"><div><b>${s.wpm}</b><small>كلمة/دقيقة · WPM</small></div><div><b>${s.acc}%</b><small>الدقة · Accuracy</small></div><div><b>${g[3]} ${g[1]}</b><small>${g[2]}</small></div></div>
+    <div class="tc-l"><div>الموضوع: ${esc(tp.ar)} — الطريقة: ${mode === "l" ? "الاستماع والكتابة" : "قراءة النص ونسخه"} — مدة الاختبار: ${["", "دقيقة واحدة", "دقيقتان", "ثلاث دقائق"][dur / 60] || dur / 60 + " دقائق"}</div>
+      <div dir="ltr">Topic: ${esc(tp.en)} — Way: ${mode === "l" ? "listen and type" : "read and copy"} — Test time: ${dur / 60} min</div></div>
+    <div class="tc-foot"><span>${d.toLocaleDateString("ar-IQ", {dateStyle: "long"})} · ${d.toLocaleDateString("en-GB", {dateStyle: "long"})}</span><span dir="ltr">${id}</span><span>mohammedkk.github.io/english</span></div></div></div>`;
+  document.body.classList.add("ty-printing"); const done = () => { document.body.classList.remove("ty-printing"); window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done); setTimeout(() => { window.print(); setTimeout(done, 1500); }, 100); }
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 window.ENType = {open(ctx) { C = ctx; ST = ctx.st(); setup(); }, topics: T, plain, grade};

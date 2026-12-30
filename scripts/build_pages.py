@@ -722,6 +722,15 @@ def english_page():
 .ty-weak{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px dashed rgba(231,111,81,.6);margin:14px 0}.ty-weak>div{display:flex;gap:6px;flex-wrap:wrap;flex:1}
 .ty-key{display:inline-flex;flex-direction:column;align-items:center;min-width:38px;padding:4px 8px;border-radius:9px;background:rgba(231,111,81,.18);font:700 18px/1.1 ui-monospace,monospace}.ty-key small{font:500 11px system-ui;opacity:.8}
 .ty-chart{width:100%;max-width:640px;height:auto;display:block}.ty-chart .ax{stroke:rgba(127,127,127,.4);fill:none}.ty-chart .ln{stroke:#2a9d8f;stroke-width:2.5;fill:none;stroke-linejoin:round}.ty-chart .ar{fill:rgba(42,157,143,.15)}.ty-chart circle{fill:#2a9d8f}.ty-chart text{fill:currentColor;font:700 13px system-ui}
+.ty-certask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-radius:14px;background:linear-gradient(90deg,rgba(233,196,106,.2),rgba(42,157,143,.12));margin:10px 0}.ty-certask input{flex:1;min-width:200px;padding:8px 10px;border-radius:9px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit}
+#ty-certp{display:none}
+@media print{@page{size:A4 landscape;margin:0}body.ty-printing>*:not(#ty-certp){display:none!important}body.ty-printing{background:#fff!important;margin:0}body.ty-printing #ty-certp{display:block}}
+.tc{width:297mm;height:209mm;box-sizing:border-box;padding:12mm;background:#fff;color:#1d2b33;font-family:'Segoe UI',Tahoma,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tc-in{height:100%;box-sizing:border-box;border:3px solid #2a9d8f;outline:8px solid #e9f5f3;outline-offset:-14px;border-radius:10px;padding:14mm 18mm;text-align:center;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(circle at 50% 0,rgba(42,157,143,.09),transparent 60%)}
+.tc-top{font-weight:700;color:#2a9d8f;letter-spacing:.5px}.tc h2{margin:6px 0 0;font-size:30px;border:0;padding:0}.tc h3{margin:2px 0 0;font-size:20px;color:#557;font-weight:500}.tc-l{margin:4px 0;color:#456}
+.tc-nm{font:700 38px/1.3 Georgia,'Times New Roman',serif;color:#264653;border-bottom:2px solid #e9c46a;display:inline-block;padding:0 30px 4px;margin:0 auto}
+.tc-row{display:flex;justify-content:center;gap:20mm}.tc-row div{display:flex;flex-direction:column}.tc-row b{font-size:34px;color:#2a9d8f}.tc-row small{color:#567}
+.tc-foot{display:flex;justify-content:space-between;font-size:12px;color:#678;border-top:1px solid #dde;padding-top:6px}
 .ty-kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start}.ty-kpi div{padding:12px;border-radius:14px;background:rgba(127,127,127,.09);display:flex;flex-direction:column;gap:4px}.ty-kpi b{font-size:22px}.ty-kpi small{opacity:.75}
 </style>"""
     body = f"""<h1>🗣️ <span lang="ar">مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة</span><span lang="en">English trainer: dictation and typing speed</span></h1>
