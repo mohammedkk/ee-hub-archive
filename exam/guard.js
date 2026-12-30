@@ -94,6 +94,7 @@ const teacher = {
     if (D.length > 1) h += `<br><span class="tag bad">${bi(`فُتح من ${D.length === 2 ? "جهازين" : D.length + " أجهزة"}`, `Opened on ${D.length} devices`)}</span>`;
     if (other.length) h += `<br><span class="tag bad">${bi("الجهاز نفسه مع: ", "Same device as: ")}${esc(other.map(x => x.name).join(tx("، ", ", ")))}</span>`;
     return h; },
+  outSince(r) { const l = parse(r.ev).filter(e => e.k === "out" || e.k === "back" || e.k === "start").pop(); return !r.done && r.ids && l && l.k === "out" ? l.t : 0; }, at: hm,
   // exits so far; someone out of the exam at this moment counts by the log too, as an old copy of the page adds the exit only on return
   exits(r) { const E = parse(r.ev), last = E.filter(e => e.k === "out" || e.k === "back" || e.k === "start").pop(); return Math.max(r.exits || 0, last && last.k === "out" ? E.filter(e => e.k === "out").length : 0); },
   logBtn: r => { const n = parse(r.ev).length; return n ? `<br><button class="btn ghost" type="button" data-ev="${esc(r.uid)}" style="min-height:34px;padding:3px 10px;margin-top:4px">📋 ${bi("سجل الجهاز", "Device log")} (${n})</button>` : ""; },

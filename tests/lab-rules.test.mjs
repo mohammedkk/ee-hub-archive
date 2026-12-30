@@ -156,6 +156,11 @@ test('The teacher ends one exam with a reason: closed for the student, who canno
   await yes(updateDoc(t,end)); await no(updateDoc(me,{ans:{q1:'a'}})); await no(updateDoc(me,{done:false})); await no(getDoc(doc(db('ali'),E+'/key/k'))); await yes(getDoc(me));
   await yes(updateDoc(t,{done:false,forced:deleteField(),back:now()})); await yes(updateDoc(me,{ans:{q1:'a'}})); await yes(getDoc(doc(db('ali'),E+'/key/k'))); await no(updateDoc(me,{back:now()}));
 });
+test('Past the allowed exits a paper can only be handed in',async()=>{
+  await exam({lk:0,status:'running',startAt:Timestamp.now(),maxExits:1}); const me=doc(db('ali'),A);
+  await yes(updateDoc(me,{ids:['q1'],started:now(),ans:{q1:'a'}})); await yes(updateDoc(me,{exits:1})); await yes(updateDoc(me,{ans:{q1:'b'}}));
+  await yes(updateDoc(me,{exits:2})); await no(updateDoc(me,{ans:{q1:'c'}})); await yes(updateDoc(me,{done:true,doneAt:now(),forced:'exits',ids:['q1'],ans:{q1:'b'},exits:2}));
+});
 test('Device log: only ever added to, by its own student',async()=>{
   await exam({lk:0,status:'running',startAt:Timestamp.now()}); const r=doc(db('ali'),A);
   await yes(updateDoc(r,{ev:arrayUnion('1|start|abc')})); await yes(updateDoc(r,{ev:arrayUnion('2|out|')})); await yes(updateDoc(r,{exits:1,ans:{q1:'a'}}));

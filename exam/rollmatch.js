@@ -5,7 +5,7 @@
 (function (root) {
 "use strict";
 const M = {}, AR = {"ب": "b", "پ": "b", "ت": "t", "ث": "t", "ج": "j", "چ": "j", "ح": "h", "خ": "x", "د": "d", "ذ": "d", "ر": "r", "ز": "z", "س": "s", "ش": "c", "ص": "s", "ض": "d", "ط": "t", "ظ": "d", "غ": "g", "ف": "f", "ق": "k", "ك": "k", "گ": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h"};
-const norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/[ىئ]/g, "ي").replace(/ؤ/g, "و").replace(/ة/g, "ه").replace(/ء/g, "").toLowerCase();
+const norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/[ىئ]/g, "ي").replace(/ؤ/g, "و").replace(/ة/g, "ه").replace(/ء/g, "").replace(/[گک]/g, "ك").replace(/چ/g, "ج").replace(/پ/g, "ب").replace(/ی/g, "ي").toLowerCase();
 const once = s => s.replace(/(.)\1+/g, "$1");
 // consonants of a word. z: كاظم is written Kadhim and Kazem, so d and z count as one sound here
 function bone(w) {
