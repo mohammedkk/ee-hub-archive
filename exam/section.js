@@ -49,36 +49,16 @@ async function pickClass(em, owner) {
   if (window.MHKCodes) MHKCodes.keep(db, q.docs.map(d => ({id: d.id, ...d.data()})));
   const L = q.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => String(a.subjectName || a.name).localeCompare(String(b.subjectName || b.name)));
   root.innerHTML = card(`<h2 style="margin-top:0">${bi("اختر الشعبة", "Choose a section")}</h2>${L.length ? L.map(c => `<p style="margin:6px 0"><a class="btn ghost" href="#c=${esc(c.id)}">📊 ${esc(label(c))}${owner ? ` <small class="muted">· ${esc(tname(c))}</small>` : ""}</a></p>`).join("") : `<p class="muted">${bi("لا توجد شعب بعد. أنشئها من «المقررات الدراسية والشُّعب» في لوحة الأستاذ.", "No sections yet. Create them from Courses and sections in the teacher dashboard.")}</p>`}`) + (L.length ? `<section class="card" id="sd-box"></section>` : "");
-  if (L.length) drawDist(em, owner);
+  if (L.length) SECPLACE.draw($("sd-box"), {db, em, owner});
 }
 
-/* ---------- each student in the section their own profile names (exam/secdist.js) ----------
-   Runs by itself once a day when the teacher opens a section, and by the button. A student is added only when the profile states the same
-   year, section and study; what is missing, different or refused before is listed for the teacher and never changed here. */
+/* ---------- each student in the section the official list names (exam/secplace.js) ----------
+   Runs by itself once a day when the teacher opens a section: only those on the official list (or, where none was sent, whose own page names the
+   section) are added. Everything else waits for a decision in «توزيع الطلبة على شعبهم» (exam/secplace.js). */
 let PLACED = [];
 const DIST = "mhk-secdist", distDue = () => { try { return Date.now() - +(localStorage.getItem(DIST) || 0) > 864e5; } catch (e) { return false; } };
-async function distribute(em, owner, only) {
-  const [cq, pq] = await Promise.all([(owner ? db.collection("classes") : db.collection("classes").where("ownerEmail", "==", em)).get(), db.collection("profiles").where("role", "==", "stu").get()]);
-  const K = cq.docs.map(d => ({id: d.id, ...d.data(), members: {}})), P = pq.docs.map(d => ({id: d.id, ...d.data()})), by = Object.fromEntries(K.map(c => [c.id, c])), done = [], unv = new Set();
-  await Promise.all(K.map(c => db.collection("classes").doc(c.id).collection("members").get().then(q => q.docs.forEach(d => { c.members[d.id] = d.data().status; }))));
-  if (!only && !window.MHKV) { const jobs = SECDIST.audit(P, K).filter(o => o.k === "ready").flatMap(o => o.to.filter(id => !by[id].members[o.p.id]).map(id => [o, by[id]])); let i = 0;
-    await Promise.all(Array.from({length: 5}, async () => { while (i < jobs.length) { const [o, c] = jobs[i++]; try { await db.collection("classes").doc(c.id).collection("members").doc(o.p.id).set({uid: o.p.id, email: low(o.p.email), name: String(o.p.name || "").slice(0, 80), status: "approved", at: FV.serverTimestamp()}); c.members[o.p.id] = "approved"; done.push({name: o.p.name, cid: c.id, uid: o.p.id}); } catch (e) { if (e.code === "permission-denied") unv.add(o.p.id); else throw e; } } }));
-    try { localStorage.setItem(DIST, String(Date.now())); localStorage.setItem(DIST + "-unv", JSON.stringify([...unv])); } catch (e) {} }
-  else try { JSON.parse(localStorage.getItem(DIST + "-unv") || "[]").forEach(x => unv.add(x)); } catch (e) {}
-  return {A: SECDIST.audit(P, K), by, done, unv};
-}
-const DK = {in: ["✅ في شعبته", "✅ In the right section"], ready: ["➡️ جاهز للإضافة", "➡️ Ready to add"], unv: ["🪪 حسابه غير موثّق بعد", "🪪 Account not verified yet"], pend: ["⏳ طلب انضمام ينتظر قرارك", "⏳ Asked to join, waits for you"], wrong: ["⚠️ مسجّل في شعبة غير المذكورة في ملفه", "⚠️ In another section than the profile's"], miss: ["✏️ بيانات ناقصة في ملفه", "✏️ Profile incomplete"], none: ["❔ لا توجد لديك هذه الشعبة", "❔ You have no such section"], rej: ["🚫 سبق أن رفضته", "🚫 You refused them before"]};
-async function drawDist(em, owner, run) {
-  const el = $("sd-box"); el.innerHTML = `<h2 style="margin-top:0">🧭 ${bi("توزيع الطلبة على شعبهم", "Students and their sections")}</h2><p>⏳ ${bi("جارٍ مطابقة ملفات الطلبة مع الشُّعب…", "Matching profiles with sections…")}</p>`;
-  let D; try { D = await distribute(em, owner, !run && !distDue()); } catch (e) { el.innerHTML = `<p class="msg err">${esc(e.code || e)}</p>`; return; }
-  const NE = {stage: ["المرحلة", "Year"], section: ["الشعبة", "Section"], shift: ["الدراسة (صباحي/مسائي)", "Study"]}, st = o => o.k === "ready" && D.unv.has(o.p.id) ? "unv" : o.k, sh = id => { const c = D.by[id]; return [c.stage && tx("المرحلة ", "Year ") + c.stage, c.section && tx("شعبة ", "Section ") + c.section, c.shift].filter(Boolean).join(" · "); }, n = k => D.A.filter(o => st(o) === k).length, ord = Object.keys(DK), A = D.A.slice().sort((a, b) => (st(a) === "in") - (st(b) === "in") || ord.indexOf(st(a)) - ord.indexOf(st(b)) || String(a.p.name).localeCompare(String(b.p.name), "ar"));
-  el.innerHTML = `<h2 style="margin-top:0">🧭 ${bi("توزيع الطلبة على شعبهم", "Students and their sections")}</h2><p class="muted">${bi("يُضاف الطالب تلقائياً إلى الشعبة التي كتبها في ملفه إذا طابقت المرحلة والشعبة والدراسة. من نقصت بياناته أو اختلفت يظهر هنا لتراجعه.", "A student joins the section named in their profile when the year, section and study all agree. Anyone with missing or different details is listed here.")}</p>
-    ${D.done.length ? `<p class="sec-w">✅ ${bi(`أُضيف الآن ${D.done.length} طالباً إلى شعبهم.`, `${D.done.length} students added to their sections now.`)}</p>` : ""}<div class="kpis">${ord.filter(n).map(k => `<div class="kpi"><b>${n(k)}</b>${bi(...DK[k])}</div>`).join("")}</div>
-    <div class="tw"><table><thead><tr><th>#</th><th>${bi("الطالب", "Student")}</th><th>${bi("الحالة", "State")}</th><th>${bi("المرحلة في ملفه", "Year in profile")}</th><th>${bi("الشعبة في ملفه", "Section in profile")}</th><th>${bi("الدراسة", "Study")}</th><th>${bi("الناقص", "Missing")}</th><th>${bi("شعبته الآن", "Section now")}</th><th></th></tr></thead><tbody>${A.map((o, i) => `<tr><td>${i + 1}</td><td>${esc(o.p.name || o.p.email)}</td><td>${bi(...DK[st(o)])}</td><td>${esc(o.r.stage || o.p.stage || "—")}</td><td>${esc(o.r.section || "—")}</td><td>${esc(o.r.shift || "—")}</td><td>${o.need.map(k => bi(...NE[k])).join("، ") || "—"}</td><td>${o.at.map(id => esc(sh(id))).join("<br>") || "—"}</td><td><a class="btn ghost" style="min-height:30px;padding:2px 10px" href="/exam/me.html#u=${esc(o.p.id)}">${bi("الملف", "Profile")}</a></td></tr>`).join("")}</tbody></table></div>
-    <p><button class="btn" type="button" id="sd-go">🔄 ${bi("مطابقة وتوزيع الآن", "Match and add now")}</button> <button class="btn ghost" type="button" id="sd-csv">⬇️ ${bi("تصدير (Excel)", "Export (Excel)")}</button></p>`;
-  $("sd-go").onclick = () => drawDist(em, owner, true);
-  $("sd-csv").onclick = () => X.csv([["#", tx("الطالب", "Student"), tx("البريد", "Email"), tx("الحالة", "State"), tx("المرحلة", "Year"), tx("الشعبة", "Section"), tx("الدراسة", "Study"), tx("الناقص", "Missing")], ...A.map((o, i) => [i + 1, o.p.name, o.p.email, tx(...DK[st(o)]), o.r.stage || o.p.stage, o.r.section, o.r.shift, o.need.map(k => tx(...NE[k])).join("، ")])], "students-sections.csv");
-}
+async function distribute(em, owner) { const W = await SECPLACE.load(db, em, owner), T = SECPLACE.plan(W.P, W.K, W.L).filter(o => o.k === "ready"), done = [];
+  if (!window.MHKV) { const {bad} = await SECPLACE.run(db, W, T), no = new Set(bad.map(b => b[0])); T.forEach(o => { if (!no.has(o)) done.push({name: o.name, cid: o.cid, uid: o.uid}); }); try { localStorage.setItem(DIST, String(Date.now())); } catch (e) {} } return {done}; }
 const tname = c => String(c.teacher || c.ownerEmail || "").replace(/^\s*(ال)?[اأ]ستاذ\s*:?\s*/, "");
 const label = c => [c.subjectName || c.name, c.stage && tx("المرحلة ", "Year ") + c.stage, c.section && tx("شعبة ", "Section ") + c.section, c.shift].filter(Boolean).join(" · ");
 
@@ -109,7 +89,7 @@ async function board(C, u, owner) {
   }));
   const meta = await cref.collection("meta").doc("roster").get().then(d => d.data() || null).catch(() => null);
   const Mr = meta || {labGroups: C.labGroups || {}, boards: C.boards || 10, roster: C.roster || []};   // earlier copies lived on the class doc
-  const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: new URLSearchParams(location.hash.slice(1)).get("t") === "hw" ? "hw" : "stu", oldOnClass: "roster" in C || "labGroups" in C};
+  const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: (/^(ov|stu|grp|sch|att|exp|mk|hw|svy|flw|cht)$/.exec(new URLSearchParams(location.hash.slice(1)).get("t") || "") || ["ov"])[0], oldOnClass: "roster" in C || "labGroups" in C};
   await Promise.all([SECMARKS.drafts(S, cref), cref.collection("meta").doc("extra").get().then(d => { S.extra = (d.data() || {}).m || {}; }).catch(() => {})]);
   // keep the roster students see on My page in step (names and lab groups only)
   syncRoster(S).catch(() => {});
@@ -140,14 +120,10 @@ function draw(S) {
   const hrs = S.ok.length ? Math.round(S.ok.reduce((a, m) => a + labMin(S, m), 0) / S.ok.length / 6) / 10 : 0;
   const many = S.ok.filter((m, i) => A[i].abs >= 3);
   const joinUrl = location.origin + "/account.html?class=" + encodeURIComponent(C.code || "");
-  root.innerHTML = card(`
-    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
-      <div style="flex:1;min-width:240px"><h2 style="margin:0">${esc(label(C))}</h2>
-        <p class="muted" style="margin:4px 0">${bi("الأستاذ", "Teacher")}: ${esc(tname(C))} · ${bi("الطلبة", "Students")}: <b>${S.ok.length}</b> · ${bi("المحاضرات المسجّلة في سجل الحضور", "Lectures in the register")}: <b>${S.L.length}</b> · ${bi("المحاضرات في الجدول", "Lectures in the timetable")}: <b>${dated(C).length}</b></p>${nextLec(C)}
-        ${C.code ? `<p style="margin:6px 0">${bi("رمز الانضمام", "Join code")}: <b dir="ltr" style="font-size:18px;letter-spacing:2px">${esc(C.code)}</b> <button class="btn ghost" type="button" id="sc-qr" style="min-height:32px;padding:2px 10px">📷 ${bi("باركود الانضمام", "Join QR")}</button></p><div id="sc-qrbox" hidden style="width:220px;background:#fff;border-radius:10px;padding:6px">${X.qr(joinUrl, 4)}</div>` : ""}
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="/exam/attendance.html#class=${esc(cid)}">🗓️ ${bi("سجل الحضور", "Attendance register")}</a><a class="btn ghost" href="/exam/teacher.html">${bi("لوحة الأستاذ", "Teacher dashboard")}</a></div>
-    </div>
+  // the first section holds everything about the section as a whole; above the menu stay its name and the next lecture only
+  const over = () => `<div class="cl-b"><a class="btn" href="/exam/my-section.html#c=${esc(cid)}">📢 ${bi("صفحة الشعبة ولوحة الإعلانات", "Section page and notice board")}</a><a class="btn" href="/exam/live.html?start=1&cls=${esc(cid)}">🔴 ${bi("بدء محاضرة مباشرة", "Start a live lecture")}</a><a class="btn ghost" href="/exam/attendance.html#class=${esc(cid)}">🗓️ ${bi("سجل الحضور", "Attendance register")}</a><a class="btn ghost" href="/exam/teacher.html">${bi("لوحة الأستاذ", "Teacher dashboard")}</a></div>
+    <p class="muted" style="margin:4px 0">${bi("الأستاذ", "Teacher")}: ${esc(tname(C))} · ${bi("الطلبة", "Students")}: <b>${S.ok.length}</b> · ${bi("المحاضرات المسجّلة في سجل الحضور", "Lectures in the register")}: <b>${S.L.length}</b> · ${bi("المحاضرات في الجدول", "Lectures in the timetable")}: <b>${dated(C).length}</b></p>
+    ${C.code ? `<p style="margin:6px 0">${bi("رمز الانضمام", "Join code")}: <b dir="ltr" style="font-size:18px;letter-spacing:2px">${esc(C.code)}</b> <button class="btn ghost" type="button" id="sc-qr" style="min-height:32px;padding:2px 10px">📷 ${bi("باركود الانضمام", "Join QR")}</button></p><div id="sc-qrbox" hidden style="width:220px;background:#fff;border-radius:10px;padding:6px">${X.qr(joinUrl, 4)}</div>` : ""}
     ${S.pend.length ? `<div class="sec-w" style="margin-top:10px"><b>⏳ ${bi(`طلبات انضمام تنتظر قرارك (${S.pend.length})`, `Join requests waiting (${S.pend.length})`)}</b>${S.pend.map(m => `<div style="margin:4px 0">${esc(m.name || m.email)} <span dir="ltr" class="muted">${esc(m.email || "")}</span> <button class="btn" type="button" data-acc="${esc(m.id)}" style="min-height:30px;padding:2px 10px">${bi("قبول", "Accept")}</button> <button class="btn ghost" type="button" data-rej="${esc(m.id)}" style="min-height:30px;padding:2px 10px">${bi("رفض", "Refuse")}</button></div>`).join("")}</div>` : ""}
     <div class="kpis">
       <div class="kpi"><b>${attPct == null ? "—" : attPct + "%"}</b>${bi("نسبة الحضور", "Attendance")}</div>
@@ -155,17 +131,20 @@ function draw(S) {
       <div class="kpi"><b>${lateRep}</b>${bi("طلبة متأخرون بالتقارير", "Students behind on reports")}</div>
       <div class="kpi"><b>${hrs}</b>${bi("متوسط ساعات المختبرات الافتراضية", "Avg. virtual-lab hours")}</div>
     </div>
-    ${(() => { const d = PLACED.filter(x => x.cid === cid); return d.length ? `<p class="sec-w">✅ ${bi(`أُضيف إلى الشعبة تلقائياً حسب ملفاتهم: ${esc(d.map(x => x.name).join("، "))}`, `Added from their profiles: ${esc(d.map(x => x.name).join(", "))}`)}</p>` : ""; })()}
+    ${(() => { const d = PLACED.filter(x => x.cid === cid); return d.length ? `<p class="sec-w">✅ ${bi(`أُضيف إلى الشعبة تلقائياً حسب القائمة الرسمية: ${esc(d.map(x => x.name).join("، "))}`, `Added from their profiles: ${esc(d.map(x => x.name).join(", "))}`)}</p>` : ""; })()}
     ${(() => { const o = off(S); return o.length ? `<p class="sec-w">⚠️ ${bi(`في ملفاتهم شعبة أو دراسة مختلفة أو ناقصة (${o.length})`, `Profile differs or is incomplete (${o.length})`)}: ${o.map(m => `<a href="/exam/me.html#u=${esc(m.id)}">${esc(S.nm(m))}</a>`).join("، ")} · <a href="/exam/section.html">${bi("كشف توزيع الطلبة", "Students and their sections")}</a></p>` : ""; })()}
     ${many.length ? `<p class="sec-w">⚠️ ${bi("غياب 3 مرات أو أكثر", "Absent 3 times or more")}: ${many.map(m => esc(S.nm(m)) + ` (${attOf(S, m).abs})`).join("، ")}</p>` : ""}
-    <div class="tabs" role="group">${[["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["hw", "الواجبات", "Assignments"], ["svy", "استبيان المادة", "Course survey"], ["flw", "متابعة الطلبة", "Students to follow"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}</button>`).join("")}</div>
+`;
+  root.innerHTML = card(`<h2 style="margin:0">${esc(label(C))}</h2>${nextLec(C)}
+    <div class="tabs" role="group">${[["ov", "نظرة عامة", "Overview"], ["stu", "الطلبة", "Students"], ["grp", "مجاميع المختبر", "Lab groups"], ["sch", "جدول المحاضرات", "Lecture timetable"], ["att", "الحضور", "Attendance"], ["exp", "التجارب والتقارير", "Experiments & reports"], ["mk", "الدرجات", "Marks"], ["hw", "الواجبات", "Assignments"], ["svy", "استبيان المادة", "Course survey"], ["flw", "متابعة الطلبة", "Students to follow"], ["cht", "محادثة الشعبة ومزاياها", "Section chat and tools"]].map(([k, a, e]) => `<button type="button" class="btn ${S.tab === k ? "" : "ghost"}" data-tab="${k}" aria-current="${S.tab === k}">${bi(a, e)}${k === "ov" && S.pend.length ? `<span class="cnt">${S.pend.length}</span>` : ""}</button>`).join("")}</div>
     <div id="sc-body"></div><p id="sc-msg" class="muted" role="status"></p>`);
+  if (S.tab === "ov") $("sc-body").innerHTML = over();
   const qb = $("sc-qr"); if (qb) qb.onclick = () => { $("sc-qrbox").hidden = !$("sc-qrbox").hidden; };
-  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return; S.tab = b.dataset.tab; draw(S); });
+  root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (S.sched && S.sched.dirty() && !confirm(tx("لديك تعديلات غير محفوظة في الجدول. هل تريد تركها؟", "Unsaved timetable changes. Leave them?"))) return; S.tab = b.dataset.tab; history.replaceState(null, "", `${location.pathname}${location.search}#c=${encodeURIComponent(cid)}&t=${S.tab}`); draw(S); });
   if (S.sched) { S.sched.off(); S.sched = null; }
   root.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => accept(S, b.dataset.acc, true));
   root.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => accept(S, b.dataset.rej, false));
-  ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, hw: (S, el) => SECWORK.tasks(S, el, workH(S)), svy: (S, el) => SECWORK.survey(S, el, workH(S)), flw: tabFollow, cht: tabChat})[S.tab](S, $("sc-body"));
+  if (S.tab !== "ov") ({stu: tabStudents, grp: tabGroups, sch: tabSched, att: tabAtt, exp: tabExp, mk: tabMarks, hw: (S, el) => SECWORK.tasks(S, el, workH(S)), svy: (S, el) => SECWORK.survey(S, el, workH(S)), flw: tabFollow, cht: tabChat})[S.tab](S, $("sc-body"));
 }
 const workH = S => ({db, FV, cid, say, fail, name: S.nm, label: label(S.C)});
 const say = (a, e, bad) => { const m = $("sc-msg"); if (m) { m.textContent = tx(a, e); m.style.color = bad ? "#d9692e" : ""; } };
@@ -202,11 +181,11 @@ function tabGroups(S, el) {
     const by = {}; S.ok.forEach(m => { const g = G[m.id] || 0; (by[g] = by[g] || []).push(m); });
     el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
         <label>${bi("عدد لوحات المختبر", "Lab boards")} <input type="number" id="sg-nb" min="1" max="30" value="${nb}" style="width:80px"></label>
-        <label>${bi("طريقة التوزيع", "How")} <select id="sg-how"><option value="abc">${bi("حسب الاسم", "By name")}</option><option value="rnd">${bi("عشوائي", "Random")}</option></select></label>
+        <label>${bi("طريقة التوزيع", "How")} <select id="sg-how"><option value="abc">${tx("حسب الاسم", "By name")}</option><option value="rnd">${tx("عشوائي", "Random")}</option></select></label>
         <button class="btn" type="button" id="sg-auto">${bi("وزّع تلقائياً", "Spread at once")}</button>
         <button class="btn" type="button" id="sg-save">💾 ${bi("حفظ المجاميع", "Save groups")}</button></div>
       <p class="muted">${bi("يرى كل طالب في صفحته رقم لوحته وأسماء زملائه في المجموعة والشعبة فقط، دون أي بيانات أخرى.", "Each student sees on My page their board number and the names of their group and section, nothing else.")}</p>
-      <div class="grp">${Object.keys(by).sort((a, b) => a - b).map(g => card(`<h3 style="margin:0 0 6px">${+g ? bi("لوحة " + g, "Board " + g) : bi("غير موزّعين", "Not placed")} <small class="muted">(${by[g].length})</small></h3>${by[g].map(m => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${lvName(S, m)}</span><select data-g="${esc(m.id)}">${[0, ...Array.from({length: +($("sg-nb") || {}).value || nb}, (_, i) => i + 1)].map(i => `<option value="${i}"${(G[m.id] || 0) === i ? " selected" : ""}>${i || "—"}</option>`).join("")}</select></div>`).join("")}`)).join("")}</div>`;
+      <div class="grp">${Object.keys(by).sort((a, b) => a - b).map(g => card(`<h3 style="margin:0 0 6px">${+g ? bi("لوحة " + g, "Board " + g) : bi("غير موزّعين", "Not placed")} <small class="muted">(${by[g].length})</small></h3>${by[g].map(m => `<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${lvName(S, m)}</span><select style="flex:none;width:84px;min-width:0" data-g="${esc(m.id)}">${[0, ...Array.from({length: +($("sg-nb") || {}).value || nb}, (_, i) => i + 1)].map(i => `<option value="${i}"${(G[m.id] || 0) === i ? " selected" : ""}>${i || "—"}</option>`).join("")}</select></div>`).join("")}`)).join("")}</div>`;
     el.querySelectorAll("[data-g]").forEach(s => s.onchange = () => { G[s.dataset.g] = +s.value; if (!G[s.dataset.g]) delete G[s.dataset.g]; draw2(); });
     $("sg-auto").onclick = () => { const n = Math.max(1, +$("sg-nb").value || nb), L = S.ok.slice(); if ($("sg-how").value === "rnd") L.sort(() => Math.random() - .5);
       L.forEach((m, i) => { G[m.id] = (i % n) + 1; }); draw2(); };

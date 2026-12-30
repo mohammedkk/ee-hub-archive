@@ -63,6 +63,9 @@ def full():
     e[D+'/ttx/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','by':'crd@x.iq','at':T(-1),'L':[{'i':'x%d'%n,'k':k,'d':(datetime.date.today()+datetime.timedelta(days=n)).isoformat(),'f':'08:30','e':'10:30','c':'x','t':'x','te':'crd@x.iq','h':'x','kd':'x','w':'x','nt':'x','ne':'','to':{'d':(datetime.date.today()+datetime.timedelta(days=n+1)).isoformat(),'f':'10:30','e':'12:30','h':'x'}} for n,k in enumerate(('off','move','hall','sub'))]}
     e['profiles/lockedperson1']={'email':'lk@x.iq','name':'x','handle':'lkd','bio':'x','role':'tch','univ':P,'college':P,'dept':P,'title':'x','lock':['name','title'],'joined':T(-5),'lastSeen':T(-1)}   # details the developer locked, and a request to change them
     e['fixReqs/lockedperson1']={'email':'lk@x.iq','name':'x','want':{'name':'x','title':'x'},'note':'x','st':'new','at':T(-1)}
+    e['classes/c1/board/b1']={'title':'x','text':'x','pin':True,'by':'crd@x.iq','byName':'x','at':T(-1)}; e[D+'/ann/a2']={'title':'x','text':'x','to':'all','src':'dean','byName':'x','by':'crd@x.iq','at':T(-1)}
+    e[D+'/repReqs/r9']={'rid':'الأولى_أ_صباحي','em':'s1@x.iq','byName':'x','kind':'sec','items':[],'text':'x','st':'ok','reply':'x','at':T(-1)}; e['classes/c1/meta/roster']={'roster':[],'labGroups':{'s1':1},'boards':2,'at':T(-1)}
+    e['problems/s1@x.iq~other']={'em':'s1@x.iq','name':'x','role':'stu','did':DID,'k':'other','text':'x','diag':[],'tch':'crd@x.iq','cls':'x','to':'own','st':'done','ask':'','done':[],'note':'','ans':'x','by':'s1@x.iq','byName':'x','upBy':'x','upName':'x','upAt':T(-1),'at':T(-2)}
     e['live/lv1']={'code':'123456','title':'x','host':'crd@x.iq','hostName':'x','kind':'cls','cls':['c1'],'clsNames':['x'],'did':'','meet':'https://meet.google.com/abc-defg-hij','page':'/vlab/motor/','state':'live','at':T(-0.01),'until':T(0.05)}
     e['live/lv1/joined/s1']={'name':'x','email':'s1@x.iq','at':T(-0.005)}
     e['liveReq/q1']={'cid':'c1','clsName':'x','teacher':'crd@x.iq','by':'s1@x.iq','byName':'x','kind':'ask','title':'x','when':0,'meet':'','note':'x','status':'pending','at':T(-0.01)}
@@ -89,18 +92,18 @@ CHECK = """()=>({raw:[...document.querySelectorAll('img[src="xq"]')].map(i=>i.pa
  txt:(document.body.innerText.match(/onerror=__x/g)||[]).length,ovf:document.documentElement.scrollWidth-innerWidth,ran:!!window.__x})"""
 own, crd, head, stu, new, lkd = [({"uid": u, "email": e, "name": P}, r) for u, e, r in [("o1", O, "own"), ("u1", "crd@x.iq", "tch"), ("h1", "hd@x.iq", "tch"), ("s1", "s1@x.iq", "stu"), ("s2", "s2@x.iq", "sub"), ("lockedperson1", "lk@x.iq", "tch")]]
 PAGES = [(own, "/exam/teacher.html?admin"), (own, "/account.html"), (own, "/account.html?id=lockedperson1"), (lkd, "/account.html#edit"), (own, "/team/"), (own, "/admin.html"), (own, "/exam/coordinator.html"), (crd, "/exam/coordinator.html"), (crd, "/exam/teacher.html"), (crd, "/account.html"), (crd, "/team/"), (crd, "/teachers/"),
-         (crd, "/exam/section.html#c=c1"), (crd, "/exam/dept.html"), (crd, "/timetable/"), (head, "/exam/coordinator.html"), (head, "/exam/dept.html"), (stu, "/account.html"), (stu, "/exam/dept.html"), (stu, "/exam/tasks.html"), (stu, "/exam/"), (stu, "/team/"),
-         (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html"), (crd, "/exam/live.html#s=lv1"), (stu, "/exam/live.html"), (own, "/exam/live.html")]
+         (crd, "/exam/section.html#c=c1"), (crd, "/exam/section.html"), (crd, "/exam/dept.html"), (crd, "/exam/invigilator.html"), (crd, "/timetable/"), (head, "/exam/coordinator.html"), (head, "/exam/dept.html"), (stu, "/account.html"), (stu, "/exam/dept.html"), (stu, "/exam/tasks.html"), (stu, "/exam/my-section.html"), (crd, "/exam/my-section.html"), (crd, "/exam/my-section.html#c=c1"), (own, "/exam/my-section.html#c=c1"), (stu, "/exam/"), (stu, "/team/"),
+         (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html"), (crd, "/exam/live.html#s=lv1"), (stu, "/exam/live.html"), (own, "/exam/live.html"), (head, "/exam/committee.html"), (crd, "/exam/tasks.html"), (crd, "/exam/booking.html"), (crd, "/exam/devices.html"), (stu, "/exam/safety.html")]
 async def main():
     bad = shown = 0
     async with async_playwright() as pw:
         br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"])
         for (u, role), url in PAGES:
             p = await page(br, u, full(), url, role=role, w=390, h=800); await p.wait_for_timeout(1200)
-            tabs = [None] + await p.evaluate("[...new Set([...document.querySelectorAll('main button[data-tab]')].filter(b=>b.offsetParent).map(b=>b.dataset.tab))]")
+            tabs = [None] + await p.evaluate("[...new Set([...document.querySelectorAll('main button[data-tab]')].filter(b=>b.offsetParent||b.closest('.dk-nav')).map(b=>b.dataset.tab))]")
             for t in tabs:
                 n = len(p.errs)
-                if t: await p.evaluate("t=>{const b=[...document.querySelectorAll('main button[data-tab]')].find(b=>b.dataset.tab===t&&b.offsetParent);b&&b.click()}", t); await p.wait_for_timeout(450)
+                if t: await p.evaluate("t=>{const b=[...document.querySelectorAll('main button[data-tab]')].find(b=>b.dataset.tab===t&&(b.offsetParent||b.closest('.dk-nav')));b&&b.click()}", t); await p.wait_for_timeout(450)
                 await p.evaluate("document.querySelectorAll('main details').forEach(d=>d.open=true)"); await p.wait_for_timeout(150)
                 r = await p.evaluate(CHECK); shown += r["txt"]; w = [k for k, v in (("HTML injected " + str(r["raw"][:2]), r["raw"]), ("javascript: link", r["js"]), ("injected script ran", r["ran"]), ("sideways scroll %s px" % r["ovf"], r["ovf"] > 1), ("script error " + str(p.errs[0 if not t else n:][:2]), p.errs[0 if not t else n:])) if v]
                 bad += bool(w); print("✗" if w else "✓", role, url, t or "", "; ".join(w), flush=True)

@@ -356,7 +356,8 @@
   const deptPost = p => { try { return JSON.parse(localStorage.getItem("mhk-post:" + low(p.email)) || "{}").k || ""; } catch (e) { return ""; } };
   function drawCard(el, p, mine) {
     // my own card carries my name and photo: the account card above keeps only email, badges and sign-out
-    if (mine) { const h = document.querySelector(".ahead"); if (h) h.classList.add("ahead-slim"); if ($("a-edit")) $("a-edit").hidden = true; document.body.classList.toggle("pf-tch", p.role === "tch"); }
+    if (mine) { const o = document.querySelector("#sh #pf-str"), o2 = document.querySelector("#sh #pf-sch"); if (o) o.remove(); if (o2) o2.remove();   // the parts moved to sections of their own
+      const h = document.querySelector(".ahead"); if (h) h.classList.add("ahead-slim"); if ($("a-edit")) $("a-edit").hidden = true; document.body.classList.toggle("pf-tch", p.role === "tch"); }
     el.innerHTML = `<div class="card"><div class="pf-head">${avatar(p, 92)}<div style="flex:1;min-width:200px">
       <h2 style="margin:0">${lvName(p)} ${badge(p.crd ? "crd" : p.role, p.email)}</h2>
       <div class="pf-h">@${esc(p.handle || "—")}</div>
@@ -510,7 +511,7 @@
       const list = $("ch-list"); if (!list) return;
       if (items.length) list.innerHTML = items.join("");
       list.querySelectorAll(".ch-it").forEach(it => it.onclick = () => openChatWith(it.dataset.u));
-      TOT = tot; logBtn(tot);
+      TOT = tot; logBtn(tot); if (window.MHKHM) MHKHM("chat", tot);
       $("ch-tot").innerHTML = tot ? `<span class="ch-n">${tot}</span>` : "";
       try { document.title = (tot ? `(${tot}) ` : "") + document.title.replace(/^\(\d+\) /, ""); } catch (e) {}
     }, e => console.warn("chats", e.code || e));
@@ -656,11 +657,15 @@
     for (const c of CHATS) { const o = c.members.find(x => x !== ME.uid), p = PCACHE[o] && await PCACHE[o];   // people I already talk to come first
       if (p && (low(p.name).includes(lq) || low(p.handle).startsWith(lq) || low(p.email) === lq)) add(o, p); }
     try {
-      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lq)) (await db.collection("profiles").where("email", "==", lq).limit(5).get()).forEach(x => add(x.id, x.data()));
+      // staff search everyone; anyone else searches the teachers and the students of their own year (firestore.exam.rules)
+      const staffMe = MYP && (MYP.role === "own" || MYP.role === "tch"), base = db.collection("profiles");
+      const scopes = staffMe ? [base] : [base.where("role", "==", "tch")].concat(MYP && MYP.stage ? [base.where("stage", "==", MYP.stage)] : []);
+      const run = q2 => q2.get().then(r => r.forEach(x => add(x.id, x.data()))).catch(() => {});
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lq)) await Promise.all(scopes.map(b => run(b.where("email", "==", lq).limit(5))));
       else {
         if (HANDLE.test(lq)) { const h = await db.collection("handles").doc(lq).get().catch(() => null); if (h && h.exists) add(h.data().uid, await profOf(h.data().uid)); }
         const n = q.replace(/^@/, "");
-        (await db.collection("profiles").orderBy("name").startAt(n).endAt(n + "\uf8ff").limit(8).get()).forEach(x => add(x.id, x.data()));
+        await Promise.all(scopes.map(b => run(b.orderBy("name").startAt(n).endAt(n + "\uf8ff").limit(8))));
       }
     } catch (e) {}
     return [...out.values()].slice(0, 10);

@@ -140,6 +140,7 @@ function startOnline(sid) {
     $("j-signin").hidden = true; $("j-form").hidden = false;
     const att = await S.db.collection("exams").doc(sid).collection("att").doc(u.uid).get().catch(() => null);
     if (att && att.exists) { const a = att.data(); if (a.done) { LS.set(draftKey(u.uid,S.sid),null); return finishedView(a); } S.name = a.name; S.stage = a.stage; S.extra = a.extra || 0; S.board = a.board || ""; const d=draft(); S.ans = {...(a.ans||{}),...(d?.ans||{})}; S.exits = Math.max(a.exits||0,d?.exits||0);
+      if (a.started && S.ex.status === "running" && elsewhere(a) && !d?.pending) return otherDevice();
       // opened again after the paper had started: the page was closed, reloaded or moved to another device. If that was not counted as it happened, it counts now
       if (a.started && !d?.pending && S.ex.status === "running") { S.ref = S.db.collection("exams").doc(S.sid).collection("att").doc(u.uid);
         if (!a.back && !d?.left && (d || !(a.exits > 0))) S.exits++;
@@ -187,6 +188,15 @@ $("j-form").onsubmit = async e => {
     if (S.ex.rot && e2.code === "permission-denied") return err("j-err", "انتهت صلاحية الباركود قبل التسجيل. امسح الباركود الظاهر الآن على شاشة المختبر." + rescan(), "The code expired before you registered. Scan the one on the lab screen now." + rescan());
     err("j-err", "تعذّر التسجيل: قد يكون الامتحان أُغلق.", "Could not register: the exam may be closed."); }
 };
+// one account, one phone: the first phone that opens the paper keeps it (att.dv, written once); another phone with the same account, even
+// a friend's at the same moment, sees no question until the teacher moves the exam to it. A browser that stores nothing is left out
+const kept = LS.get("exam-dev") === devId, elsewhere = a => kept && !!a.dv && a.dv !== devId;
+function otherDevice() {
+  const ref = S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid); S.done = true; S.unsub.forEach(f => f()); S.unsub = []; leaveExam(); show("join"); $("j-form").hidden = true; $("j-signin").hidden = false; let asked = false;
+  const draw = () => { $("j-signin").innerHTML = `<div class="card" id="j-dev"><p class="msg err" style="margin:0">📵 ${bi("امتحانك مفتوح على جهاز آخر بهذا الحساب، ولا يُفتح على جهازين. أكمله على الجهاز الأول.", "Your exam is open on another device with this account, and it cannot be open on two. Continue on the first one.")}</p>${asked ? `<p class="msg" role="status">${bi("وصل طلبك إلى الأستاذ. تُفتح الصفحة تلقائياً بعد موافقته.", "The teacher has your request. This page opens by itself once approved.")}</p>` : `<p>${bi("إذا تعطل جهازك الأول فاطلب من الأستاذ نقل الامتحان إلى هذا الجهاز.", "If the first device failed, ask the teacher to move the exam here.")}</p><button class="btn" type="button">${bi("طلب نقل الامتحان إلى هذا الجهاز", "Ask to move the exam to this device")}</button>`}</div>`;
+    const b = $("j-dev").querySelector("button"); if (b) b.onclick = () => { b.disabled = true; ref.update({dvq: devId}).then(() => { asked = true; draw(); }).catch(() => { b.disabled = false; alert(ar() ? "لم يُرسل الطلب. راجع الأستاذ." : "Not sent. See the teacher."); }); }; };
+  draw(); S.unsub.push(ref.onSnapshot(x => { const a = x.data(); if (!a) return; if (a.done) { S.unsub.forEach(f => f()); S.unsub = []; return finishedView(a); } if (a.dv === devId) return location.reload(); if ((a.dvq === devId) !== asked) { asked = a.dvq === devId; draw(); } }, () => {}));
+}
 function waitRoom() {
   show("wait");
   $("w-title").innerHTML = bi(esc(S.ex.title.ar), esc(S.ex.title.en));
@@ -195,16 +205,16 @@ function waitRoom() {
   const gate = () => { if (S.paper) return; const run = S.ex.status === "running" && G.approved(); $("w-go").hidden = !run; if (run) $("w-wait").hidden = true; };
   G.room(gate);
   // the teacher may end this student's exam before it opens
-  S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => { const a = d.data(); if (a && a.done && !S.done && !S.paper) { S.done = true; finishedView(a); } }, () => {}));
+  S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => { const a = d.data(); if (a && a.done && !S.done && !S.paper) { S.done = true; finishedView(a); } else if (a && a.started && !a.done && !S.done && !S.paper && elsewhere(a)) otherDevice(); }, () => {}));
   S.unsub.push(S.db.collection("exams").doc(S.sid).onSnapshot(d => {
     S.ex = d.data();
-    if (S.paper) { setEnd(); return; }
+    if (S.paper) { setEnd(); if (S.ex.status === "ended" && !S.done) { S.early = S.end && X.now() < S.end - 3000; submit("time"); } return; }   // the teacher ended it for everyone
     if (S.ex.status === "running") gate();
     else if (S.ex.status === "ended") { $("w-wait").hidden = true; err("w-err", "انتهى الامتحان.", "The exam has ended."); }
   }));
 }
 const setEnd = () => { if (S.mode === "on" && S.ex.startAt) S.end = S.ex.startAt.toMillis() + (S.ex.dur + (S.extra || 0)) * 60000;
-  if (S.ex && S.ex.qt && S.paper) { const own = (S.t0 || Date.now()) + (S.paper.reduce((t, q) => t + qSec(q), 0) + 120 + (S.extra || 0) * 60) * 1000; S.end = Math.max(S.end || 0, own); } };
+  if (S.ex && S.ex.qt && S.paper) { const own = (S.t0 || X.now()) + (S.paper.reduce((t, q) => t + qSec(q), 0) + 120 + (S.extra || 0) * 60) * 1000; S.end = Math.max(S.end || 0, own); } };
 
 // ---------- offline ----------
 async function startOffline(cfg) {
@@ -215,7 +225,7 @@ async function startOffline(cfg) {
   const prev = LS.get("exam-off-" + cfg.s);
   if (prev && prev.done) return offlineResult(prev);
   show("join");
-  S.late = () => cfg.e && Date.now() > cfg.e * 60000;   // the teacher's code is good for some minutes only; whoever registered on this phone may come back
+  S.late = () => cfg.e && X.now() > cfg.e * 60000;   // the teacher's code is good for some minutes only; whoever registered on this phone may come back
   if (!prev && S.late()) return err("j-err", ...OLDCODE);
   if (cfg.h && typeof EXA !== "undefined") EXA.auth().onAuthStateChanged(async u => { if (u) { const g = await X.examGate(u); S.gateOk = g.ok; if (g.ok) { $("j-signin").hidden = true; fromProfile(u); return; }
       $("j-signin").hidden = false; $("j-signin").innerHTML = `<div class="card"><p class="msg err" style="margin:0">${X.gateMsg(g)}<br>${bi("تستطيع دخول الامتحان، لكن نتيجتك ستُنقل بالباركود فقط.", "You can still sit the exam; your result will go by result code only.")}</p></div>`; return; }
@@ -269,16 +279,16 @@ $("b-start").onclick = async () => {
   if (!G.mayStart()) return; $("w-split").hidden = true;
   $("b-start").disabled = true; $("w-err").hidden = true;
   try {
-    let key, bank, filter, seed;
+    let key, bank, filter, seed, mine = null;
     if (S.mode === "on") {
-      key = (await S.db.collection("exams").doc(S.sid).collection("key").doc("k").get()).data().k;
+      if (S.ex.pp) mine = await myPaper(); else key = (await S.db.collection("exams").doc(S.sid).collection("key").doc("k").get()).data().k;
       bank = S.ex.bank; filter = S.ex.filter; seed = S.sid + ":" + S.user.uid; S.pr = S.ex.pr;
     } else { key = S.cfg.k; bank = S.cfg.b; filter = S.cfg.f; seed = S.cfg.s + ":" + S.name + ":" + devId; S.pr = S.cfg.r; }
     S.seed = seed; S.sp = X.pracSpec(S.prac, seed);
-    const pack = await X.loadPack(bank);
-    const qs = await X.decryptPack(pack, key);
-    S.paper = [...X.pracItems(S.prac, seed), ...X.makePaper(qs, S.ex.n, seed, filter, S.pr)];
-    S.t0 = (LS.get("exam-t0-" + S.sid) || (LS.set("exam-t0-" + S.sid, Date.now()), Date.now()));
+    if (S.mode === "on") await X.syncClock();
+    const qs = mine || X.makePaper(await X.decryptPack(await X.loadPack(bank), key), S.ex.n, seed, filter, S.pr);
+    S.paper = [...X.pracItems(S.prac, seed), ...qs];
+    S.t0 = (LS.get("exam-t0-" + S.sid) || (LS.set("exam-t0-" + S.sid, X.now()), X.now()));
     if (S.mode === "on") {
       setEnd();
       const ref = S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid);
@@ -288,12 +298,13 @@ $("b-start").onclick = async () => {
         if (!a.started) return ref.update(Object.assign({ids: S.paper.map(q => q.id), started: ST}, S.ex.qt || S.ex.nb ? {cur: 0, qAt: ST} : {}));
         if (!a.ids) return ref.update({ids: S.paper.map(q => q.id)}); }).catch(() => { if (tries < 8 && !S.done) setTimeout(() => stamp(tries + 1), 3000); });
       stamp(0);
+      if (kept) ref.get().then(d => { if (!(d.data() || {}).dv) return ref.update({dv: devId}); }).catch(() => {});   // on its own, so a refusal never touches the answers
       S.ref = ref;
-      S.unsub.push(ref.onSnapshot(d => { const a = d.data(); if (a && S.ex.qt && typeof a.cur === "number") { if (a.cur > S.cur) { S.cur = a.cur; LS.set("exam-cur-" + S.sid, S.cur); if (!S.done) render(); } if (a.cur === S.cur && a.qAt && a.qAt.toMillis) { S.qAt = a.qAt.toMillis(); S.qAtCur = a.cur; } } if (a && (a.extra || 0) !== (S.extra || 0)) { const more = (a.extra || 0) - (S.extra || 0); S.extra = a.extra || 0; setEnd(); if (more > 0 && !S.done) moreTime(more); } if (a && a.done && !S.done) { S.done = true; leaveExam(); finishedView(a); } }));
+      S.unsub.push(ref.onSnapshot(d => { const a = d.data(); if (a && !a.done && !S.done && elsewhere(a)) return otherDevice(); if (a && S.ex.qt && typeof a.cur === "number") { if (a.cur > S.cur) { S.cur = a.cur; LS.set("exam-cur-" + S.sid, S.cur); if (!S.done) render(); } if (a.cur === S.cur && a.qAt && a.qAt.toMillis) { S.qAt = a.qAt.toMillis(); S.qAtCur = a.cur; } } if (a && (a.extra || 0) !== (S.extra || 0)) { const more = (a.extra || 0) - (S.extra || 0); S.extra = a.extra || 0; setEnd(); if (more > 0 && !S.done) { moreHere(more); moreTime(more); } } if (a && a.done && !S.done) { S.done = true; leaveExam(); finishedView(a); } }));
     } else {
       const prev = LS.get("exam-off-" + S.sid);
       if (prev && prev.started && prev.name === S.name) { S.ans = prev.ans || {}; S.photo = prev.photo || null; S.exits = (prev.exits || 0) + (prev.left ? 0 : 1); S.end = prev.end; }
-      else { S.end = Date.now() + S.ex.dur * 60000; setEnd(); }
+      else { S.end = X.now() + S.ex.dur * 60000; setEnd(); }
       saveLocal({started: Date.now()});
     }
     enterExam();
@@ -302,7 +313,17 @@ $("b-start").onclick = async () => {
     err("w-err", "تعذّر تحميل الأسئلة. افتح التطبيق مرة واحدة وأنت متصل بالإنترنت قبل الامتحان ثم أعد المحاولة.", "Could not load the questions. Open the app once while online before the exam, then try again.");
   }
 };
+// this student's own questions, dealt by the teacher's dashboard at the start (exams/{sid}/paper/{uid}): the phone never holds the rest of the bank
+async function myPaper() { const r = S.db.collection("exams").doc(S.sid).collection("paper").doc(S.user.uid);
+  for (let i = 0; ; i++) { const d = await r.get().catch(e => { if (i >= 6) throw e; return null; }); if (d && d.exists) return JSON.parse(d.data().q); if (i >= 6) throw new Error("no paper"); await new Promise(ok => setTimeout(ok, 1500)); } }
 // the teacher gave this student more time
+// extra minutes also reach the clock of the question the student is on: a simulator task, or any question with a clock of its own
+const qxKey = () => "exam-qx-" + S.sid + "-" + S.cur;
+function moreHere(m) {
+  if (!S.paper) return; const q = S.paper[S.cur];
+  if (S.ex.qt) return LS.set(qxKey(), (LS.get(qxKey()) || 0) + m * 60000);
+  if (q && q.v2 && !S.ans[q.id]) { const k = simEndKey(q), e = LS.get(k); if (e) LS.set(k, Math.max(e, X.now()) + m * 60000); if (!SIM.q && e) render(); }
+}
 function moreTime(m) { const t = document.createElement("p"); t.className = "msg ok xmore"; t.setAttribute("role", "status"); t.innerHTML = bi(`⏱️ أضاف لك الأستاذ ${m} ${m > 10 ? "دقيقة" : "دقائق"}.`, `⏱️ The teacher gave you ${m} more minutes.`); $("exam").appendChild(t); setTimeout(() => t.remove(), 7000); }
 const saveLocal = extra => { const k = "exam-off-" + S.sid, o = LS.get(k) || {}; LS.set(k, {...o, name: S.name, stage: S.stage, board: S.board || "", ans: S.ans, exits: S.exits, end: S.end, ids: S.paper && S.paper.map(q => q.id), ...extra}); };
 
@@ -474,9 +495,9 @@ let keepT = null;
 const keepPush = () => { clearTimeout(keepT); keepT = null; if (S.mode === "on" && S.ref && !S.done) S.ref.update({ans: S.ans}).catch(() => {}); };
 const simKeep = (q, j) => { LS.set(simDraftKey(q), j); if (S.done || S.ans[q.id]) return; S.ans[X.simDraftId(q.id)] = j; if (S.mode === "on") { saveDraft({pending: false}); if (!keepT) keepT = setTimeout(keepPush, 25000); } };
 // work left on the simulator when its time ended, or when the paper is handed in, still counts
-const simSettle = all => (S.paper || []).forEach((q, i) => { if (!q.v2 || S.ans[q.id] || SIM.q === q) return; const d = simDraft(q), e = LS.get(simEndKey(q)); if (d && (all || (e && Date.now() >= e) || ((S.ex.nb || S.ex.qt) && i < S.cur))) simSend(q, d, "time"); });
+const simSettle = all => (S.paper || []).forEach((q, i) => { if (!q.v2 || S.ans[q.id] || SIM.q === q) return; const d = simDraft(q), e = LS.get(simEndKey(q)); if (d && (all || (e && X.now() >= e) || ((S.ex.nb || S.ex.qt) && i < S.cur))) simSend(q, d, "time"); });
 function simTaskBody(q, v, n) {
-  const a = X.simAns(v), d = simDraft(q), S0 = X.SIM[S.prac.sim.lab], end = LS.get(simEndKey(q)), out = end && !S.ex.qt && Date.now() >= end, idx = S.paper.indexOf(q) + 1;
+  const a = X.simAns(v), d = simDraft(q), S0 = X.SIM[S.prac.sim.lab], end = LS.get(simEndKey(q)), out = end && !S.ex.qt && X.now() >= end, idx = S.paper.indexOf(q) + 1;
   return `<div class="qn">${bi(`السؤال ${idx} من ${n} · عملي على المحاكي · يُحسب بـ ${X.nPts(q.pt)}`, `Question ${idx} of ${n} · practical on the simulator · ${q.pt} points`)}</div>
     <p class="qt" dir="${ar() ? "rtl" : "ltr"}">${ar() ? X.rtlHTML(q.t) : esc(q.te)}</p>
     ${a || out ? `<p class="msg ok">🔒 ${bi("أُرسلت نتائجك وقُفل المحاكي لهذا السؤال. انتقل إلى السؤال التالي.", "Your results are sent and the simulator is locked for this question. Go on to the next one.")}</p>` : `
@@ -486,16 +507,29 @@ function simTaskBody(q, v, n) {
 }
 function openSim(q) {
   if (SIM.q || S.done || S.ans[q.id]) return;
-  const k = simEndKey(q); if (!S.ex.qt && !LS.get(k)) LS.set(k, Date.now() + q.m * 60000);
-  SIM = {q, end: S.ex.qt ? qEnd : () => LS.get(k)};   // with a clock per question the server's stamp counts
+  const k = simEndKey(q);
+  SIM = {q, end: S.ex.qt ? qEnd : () => LS.get(k) || Infinity};   // the task's time starts when the bench is really on the screen (simLoad)
+    // with a clock per question the server's stamp counts
   window.MHKSIM = {q, state: simDraft(q), saved: j => { if (SIM.q === q) simKeep(q, j); }, away: () => { if (SIM.q && !document.hasFocus() && !document.hidden) exitEvent(); }};
   const d = document.createElement("div"); d.className = "simfull"; d.id = "simx";
   d.innerHTML = `<div class="xbar"><div class="who">🧪 ${bi("السؤال العملي على المحاكي", "Practical question on the simulator")}</div><div class="timer" id="sim-t">--:--</div><button class="btn green" type="button" id="sim-fin">✅ ${bi("إكمال وإرسال النتائج", "Finish and send")}</button></div>
     <div class="simq" id="sim-q" hidden role="alertdialog"></div><iframe src="/exam/sim.html" title="simulator"></iframe>`;
-  $("exam").appendChild(d);
+  $("exam").appendChild(d); simLoad(q, k);
   $("sim-fin").onclick = () => { const b = $("sim-q"), api = simApi(), n = api ? api.rows() : 0; if (!api) return;
     b.innerHTML = `<b>${n ? bi(`سجّلت ${n} قراءة. بعد الإرسال يُقفل المحاكي ولا تستطيع تعديل هذا السؤال.`, `${n} readings recorded. After sending, the simulator locks and this question cannot be changed.`) : bi("⚠️ لم تسجّل أي قراءة بعد. إذا أرسلت الآن تخسر درجة القراءات.", "⚠️ You have not recorded any reading. Sending now loses the readings mark.")}</b><div class="row"><button class="btn green" type="button" data-y>${bi("إرسال", "Send")}</button><button class="btn ghost" type="button" data-n>${bi("العودة إلى المحاكي", "Back to the simulator")}</button></div>`;
     b.hidden = false; b.querySelector("[data-y]").onclick = () => finishSim(""); b.querySelector("[data-n]").onclick = () => { b.hidden = true; }; };
+}
+// a connection that drops before the bench is loaded: say so and offer another try, instead of an empty frame with a running clock
+function simLoad(q, k) {
+  const t0 = Date.now(), fr = $("simx").querySelector("iframe"), box = $("sim-q");
+  const h = setInterval(() => {
+    if (SIM.q !== q || !fr.isConnected) return clearInterval(h);
+    if (simApi()) { clearInterval(h); if (box.dataset.load) { delete box.dataset.load; box.hidden = true; } if (!S.ex.qt && !LS.get(k)) LS.set(k, X.now() + q.m * 60000); return; }
+    if (Date.now() - t0 < 9000 || box.dataset.load) return;
+    clearInterval(h); box.dataset.load = 1; box.hidden = false;
+    box.innerHTML = `<b>📶 ${bi("لم يُفتح المحاكي، والسبب غالباً ضعف الإنترنت. إجاباتك محفوظة. تأكد من الاتصال ثم أعد المحاولة.", "The simulator did not open, most likely because of a weak connection. Your answers are safe. Check the connection and try again.")}${S.ex.qt || LS.get(k) ? "" : " " + bi("وقت المهمة لم يبدأ بعد.", "The task's time has not started.")}</b><div class="row"><button class="btn green" type="button" data-again>🔄 ${bi("إعادة المحاولة", "Try again")}</button></div>`;
+    box.querySelector("[data-again]").onclick = () => { delete box.dataset.load; box.hidden = true; const n = document.createElement("iframe"); n.title = "simulator"; n.src = "/exam/sim.html"; fr.replaceWith(n); simLoad(q, k); };
+  }, 250);
 }
 const simApi = () => { try { const w = $("simx").querySelector("iframe").contentWindow.MHKXM; return w && w.api ? w : null; } catch (e) { return null; } };
 // take the results, lock the question and close the bench
@@ -512,14 +546,15 @@ function finishSim(by) {
 // per-question time (S.ex.qt seconds for theory, four times that for practical); the deadline of each question
 // is kept on the device so leaving and coming back does not give a fresh clock
 const qSec = q => q.v2 ? q.m * 60 : (S.ex.qt || 0) * (((q.c || "p") === "p" || /^prac|^sim/.test(q.ty || "")) ? 4 : 1);
-const qEnd = () => { if (S.qAt && S.qAtCur === S.cur) return S.qAt + qSec(S.paper[S.cur]) * 1000;
-  const k = "exam-qend-" + S.sid + "-" + S.cur; let e = LS.get(k); if (!e) { e = Date.now() + qSec(S.paper[S.cur]) * 1000; LS.set(k, e); } return e; };
+const qEnd = () => qEnd0() + (LS.get(qxKey()) || 0);
+const qEnd0 = () => { if (S.qAt && S.qAtCur === S.cur) return S.qAt + qSec(S.paper[S.cur]) * 1000;
+  const k = "exam-qend-" + S.sid + "-" + S.cur; let e = LS.get(k); if (!e) { e = X.now() + qSec(S.paper[S.cur]) * 1000; LS.set(k, e); } return e; };
 function tick() {
   if (S.done) return;
-  const left = (S.end - Date.now()) / 1000;
-  if (SIM.q) { const sl = Math.min(SIM.end(), S.end || Infinity) - Date.now(); if (sl <= 0) finishSim("time"); else { const t = $("sim-t"); t.textContent = X.fmtTime(sl / 1000); t.classList.toggle("low", sl < 60000); } }
+  const left = (S.end - X.now()) / 1000;
+  if (SIM.q) { const sl = Math.min(SIM.end(), S.end || Infinity) - X.now(); if (sl <= 0) finishSim("time"); else { const t = $("sim-t"); t.textContent = X.fmtTime(sl / 1000); t.classList.toggle("low", sl < 60000); } }
   if (S.ex && S.ex.qt && S.paper) {
-    const ql = (qEnd() - Date.now()) / 1000;
+    const ql = (qEnd() - X.now()) / 1000;
     $("x-timer").textContent = (ar() ? "هذا السؤال " : "This question ") + X.fmtTime(Math.max(0, ql)); $("x-timer").classList.toggle("low", ql < 10);
     if (ql <= 0) {
       // a simulator task whose time ran out: ask the simulator for what the circuit reads now, then move on
@@ -623,7 +658,7 @@ addEventListener("online",()=>{const d=draft();if(S.mode==="on"&&d?.pending&&S.r
 function leaveExam() { wake(false); clearTimeout(keepT); keepT = null;
   if (SIM.q) { SIM = {q: null, end: null}; window.MHKSIM = null; } if ($("simx")) $("simx").remove();   // ended from outside with the bench open
   G.stop(); document.body.classList.remove("inexam"); $("exam").hidden = true; $("warn").hidden = true; try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
-function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
+function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" && S.early ? bi("أنهى الأستاذ الامتحان لجميع الطلاب، فسُلّمت إجاباتك تلقائياً.", "The teacher ended the exam for everyone, so your answers were submitted.") : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
 function finishedView(a) {
   show("done"); whyMsg(a.forced, a); G.doneNote();
   const paint = a2 => { if (a2 && a2.score != null) $("d-score").innerHTML = `<p class="big-n">${a2.score} / ${a2.total}</p>

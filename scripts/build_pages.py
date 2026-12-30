@@ -182,12 +182,13 @@ def sync_sitenav():
         t2 = re.sub(r"/assets/account\.js\?v=\w+", "/assets/account.js?v=" + ver("assets/account.js"), t2)
         if t2 != t: hp.write_text(t2, encoding="utf-8")
     # exam pages: every /exam/*.js they load carries its version, so the installed app gets a change at once
-    for f in ["exam/live.html", "exam/index.html", "exam/me.html", "exam/teacher.html", "exam/attendance.html", "exam/devices.html", "exam/safety.html", "exam/sim.html", "exam/booking.html", "exam/coordinator.html", "exam/committee.html", "exam/dept.html", "exam/role-request.html", "exam/invigilator.html", "exam/section.html", "exam/tasks.html", "exam/manual.html"]:
+    for f in ["exam/live.html", "exam/index.html", "exam/me.html", "exam/teacher.html", "exam/attendance.html", "exam/devices.html", "exam/safety.html", "exam/sim.html", "exam/booking.html", "exam/coordinator.html", "exam/committee.html", "exam/dept.html", "exam/role-request.html", "exam/invigilator.html", "exam/section.html", "exam/tasks.html", "exam/my-section.html", "exam/manual.html"]:
         p = ROOT / f
         if not p.exists(): continue
         t = p.read_text(encoding="utf-8")
         t2 = re.sub(r'src="/exam/([\w-]+\.js)(?:\?v=\w+)?"', lambda m: 'src="/exam/' + m.group(1) + "?v=" + ver("exam/" + m.group(1)) + '"', t)
         t2 = re.sub(r'href="/exam/exam\.css(?:\?v=\w+)?"', 'href="/exam/exam.css?v=' + ver("exam/exam.css") + '"', t2)
+        t2 = re.sub(r'href="/exam/desk\.css(?:\?v=\w+)?"', 'href="/exam/desk.css?v=' + ver("exam/desk.css") + '"', t2)
         t2 = re.sub(r'href="/exam/crd\.css(?:\?v=\w+)?"', 'href="/exam/crd.css?v=' + ver("exam/crd.css") + '"', t2)
         t2 = re.sub(r"/assets/alerts\.js\?v=\w+", "/assets/alerts.js?v=" + ver("assets/alerts.js"), t2)
         t2 = re.sub(r"/assets/bell\.js\?v=\w+", "/assets/bell.js?v=" + ver("assets/bell.js"), t2)
@@ -601,7 +602,10 @@ def login_page():
 def account_page(teach):
     labs = [{"id": t["id"], "ar": t["ar"], "en": t["en"], "n": len(t["x"])} for t in teach]
     body = f"""<div id="acct-root">
+<div id="a-wait" hidden><h1>{bi('صفحتي', 'My page')}</h1><p>⏳ {bi('جارٍ فتح حسابك…', 'Opening your account…')}</p></div>
 <div id="a-out"><h1>{bi('صفحتي', 'My page')}</h1><p>{bi('سجّل دخولك لترى تقدّمك وملاحظاتك.', 'Sign in to see your progress and notes.')}</p><a class="tbtn" href="/login.html?next=/account.html">{bi('دخول / اشتراك', 'Sign in / Join')}</a></div>
+<script>/* someone signed in on this device: show «opening your account» instead of the sign-in prompt until Firebase answers (assets/account.js) */
+(()=>{{try{{if(Object.keys(localStorage).some(k=>k.indexOf("firebase:authUser:")===0)){{const o=document.getElementById("a-out"),w=document.getElementById("a-wait");o.hidden=true;w.hidden=false;setTimeout(()=>{{if(!w.hidden){{w.hidden=true;if(document.getElementById("a-in").hidden)o.hidden=false;}}}},9000);}}}}catch(e){{}}}})();</script>
 <div id="a-in" hidden>
 <div class="card ahead own-only"><div class="aav" id="a-av"></div><div class="ahm"><div class="anm"><h1 id="a-name"></h1><span id="a-role"></span></div><p id="a-mail" dir="ltr"></p><div id="a-ver" style="display:inline"></div> <a class="tbtn" id="a-edit" href="/account.html#edit" style="margin:6px 0">✏️ {bi('تعديل الملف', 'Edit profile')}</a> <button class="chip lg-btn" type="button" id="a-lkb" hidden></button><div id="a-rolenote"></div></div>
 <button class="tbtn ghost aout" type="button" id="a-signout">{bi('تسجيل الخروج', 'Sign out')}</button></div>
@@ -613,7 +617,7 @@ def account_page(teach):
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
 <div id="dep-notes"></div>
 </div></div>
-<script>window.LABS={json.dumps(labs, ensure_ascii=False)};</script>
+<script>window.LABS={json.dumps(labs, ensure_ascii=False)};window.MHKHQ=[];window.MHKHM=(k,v)=>MHKHQ.push([k,v]);</script>
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
@@ -623,6 +627,7 @@ def account_page(teach):
 <script defer src="/exam/problems.js?v={ver('exam/problems.js')}"></script>
 <script defer src="/exam/rollmatch.js?v={ver('exam/rollmatch.js')}"></script>
 <script defer src="/exam/markstate.js?v={ver('exam/markstate.js')}"></script>
+<script defer src="/exam/student-home.js?v={ver('exam/student-home.js')}"></script>
 <script defer src="/exam/me.js?v={ver('exam/me.js')}"></script>
 <script defer src="/exam/profile-lists.js?v={ver('exam/profile-lists.js')}"></script>
 <script defer src="/assets/combo.js?v={ver('assets/combo.js')}"></script>
@@ -633,6 +638,7 @@ def account_page(teach):
     # one personal page: the old "My profile" (exam/me.html) now lives here, each section shown by the account's role
     head = f'''<meta name="robots" content="noindex">
 <link rel="stylesheet" href="/exam/exam.css?v={ver('exam/exam.css')}">
+<link rel="stylesheet" href="/exam/student-home.css?v={ver('exam/student-home.css')}">
 <style>#ex-acct{{display:none}}.ahead.ahead-slim #a-av,.ahead.ahead-slim .anm{{display:none}}.ahead.ahead-slim{{padding:12px 18px}}#me-wrap.ex{{max-width:none;margin:0;padding:0}}#acct-root .card{{background:var(--bg);margin:14px 0 0}}#me-wrap>div:not(:empty),#me-prof:not(:empty),#me-chat:not(:empty),#me-team:not(:empty){{margin-top:14px}}</style>
 '''
     return page("account.html", "صفحتي | My page – بوابة الهندسة الكهربائية", "Your page: profile, role, messages, classes, marks, lab progress and notes.", body, None,
@@ -671,6 +677,38 @@ def challenges_page():
 <script defer src="/assets/challenges.js?v={ver('assets/challenges.js')}"></script>"""
     return page("challenges/", "التحديات والجوائز | Challenges and prizes – بوابة الهندسة الكهربائية", "Open challenges, prizes and global problems in electrical and electronic engineering, checked daily.", body, None,
                 [("الرئيسية", "Home", "/"), ("التحديات والجوائز", "Challenges and prizes", None)], "")
+
+def english_page():
+    """The English dictation trainer (assets/english.js, lessons in assets/english-data.js)."""
+    css = """<style>
+.en-stats{margin:4px 0 12px;font-size:15px}.en-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.en-card{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:start;padding:14px;border-radius:14px;border:1px solid var(--line,rgba(127,127,127,.3));background:var(--card,rgba(127,127,127,.06));color:inherit;font:inherit;cursor:pointer}
+.en-card:hover{border-color:#2a9d8f}.en-ic{font-size:28px}.en-card small{opacity:.75}
+.en-bar{display:block;width:100%;height:6px;border-radius:9px;background:rgba(127,127,127,.25);overflow:hidden}.en-bar i{display:block;height:100%;background:#2a9d8f}.en-bar.big{height:8px;margin:8px 0 18px}
+.en-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.en-top b{flex:1}.en-n{opacity:.75}
+.en-sent{font:600 clamp(22px,4.6vw,34px)/1.9 Georgia,'Times New Roman',serif;text-align:left;min-height:2.2em;cursor:text;user-select:none;padding:6px 2px}
+.en-c{display:inline-block;min-width:.55em;line-height:1.05;text-align:center;border-bottom:2px solid rgba(127,127,127,.55);margin:0 1px}
+.en-c.cur{border-bottom-color:#f4a261}.en-c.ok,.en-c.hint{min-width:0;margin:0;border-bottom-color:transparent}.en-c.ok{color:inherit}.en-c.hint{color:#e9c46a}.en-c.was{color:#f4a261}.en-w{white-space:nowrap;display:inline-block;margin-inline-end:.3em}.en-sent.long{font-size:clamp(19px,3.6vw,30px)}.en-stats{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.en-goal{display:inline-flex;align-items:center;gap:6px}.en-goal .en-bar{width:80px;margin:0}.en-set{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 14px;font-size:.92em}.en-seg{border:1px solid rgba(127,127,127,.45);background:none;color:inherit;border-radius:999px;padding:3px 12px;cursor:pointer;font:inherit}.en-seg.on{background:#2a9d8f;border-color:#2a9d8f;color:#fff}.en-set span{margin-inline-start:6px;opacity:.8}.en-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.en-good{color:#2a9d8f;font-weight:700}
+.en-c.bad{color:#e63946;animation:enshake .35s}.en-sent.ok .en-c{border-bottom-color:transparent}
+@keyframes enshake{0%,100%{transform:none}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.en-in{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+@media (pointer:coarse){.en-in{position:static;opacity:1;pointer-events:auto;width:100%;height:auto;padding:10px;border-radius:10px;font-size:18px;margin:6px 0}}
+.en-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.en-score{margin-inline-start:auto;opacity:.85}
+.en-help{opacity:.75;font-size:14px}.en-tr{font-size:18px;color:#2a9d8f;margin:6px 0}.en-tip{padding:8px 12px;border-radius:10px;background:rgba(42,157,143,.12);margin:6px 0}
+.en-q{margin:14px 0 6px}.en-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}
+.en-o{padding:10px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:start}
+.en-o small{opacity:.6}.en-o.yes{border-color:#2a9d8f;background:rgba(42,157,143,.18)}.en-o.no{border-color:#e63946;background:rgba(230,57,70,.15)}.en-o.off{opacity:.5}
+.en-nav{display:flex;justify-content:space-between;margin-top:18px}.en-warn{color:#e76f51}
+</style>"""
+    body = f"""<h1>🗣️ <span lang="ar">مدرّب الإملاء الإنجليزي</span><span lang="en">English dictation trainer</span></h1>
+<p class="lead"><span lang="ar">يقرأ لك الموقع جملة إنجليزية فتكتبها حرفاً حرفاً: الحرف الصحيح يظهر في مكانه، والخطأ يُنبَّه إليه فوراً. اضغط على أي كلمة لتسمعها وترى معناها، وأعد الاستماع ببطء متى شئت، ثم اختبر نفسك في معنى الكلمة المهمة. دروس في الحياة الجامعية والسلامة في المختبر وأساسيات الكهرباء والتقنية والحياة اليومية ومقابلة العمل، ودروس بمصطلحات مختبرات القياسات والدوائر الإلكترونية والمكائن الكهربائية. الجمل التي تخطئ فيها تُجمع لك في «مراجعة أخطائي».</span><span lang="en">The site reads an English sentence and you type it letter by letter: a right letter takes its place and a wrong one is flagged at once. Tap any word to hear it and see its meaning, replay slowly when you like, then test yourself on the key word. Lessons on university life, lab safety, electricity basics, technology, daily life and job interviews, plus lessons with the terms of the measurements, electronic circuits and electrical machines labs. Sentences you get wrong are gathered in «Review my mistakes».</span></p>
+{css}
+<div id="en-root"><p>…</p></div>
+<script defer src="/assets/english-data.js?v={ver('assets/english-data.js')}"></script>
+<script defer src="/assets/english.js?v={ver('assets/english.js')}"></script>"""
+    ld = {"@context": "https://schema.org", "@type": "LearningResource", "name": "English dictation trainer", "inLanguage": ["en", "ar"], "educationalLevel": "University", "isAccessibleForFree": True}
+    return page("english/", "مدرّب الإملاء الإنجليزي | English dictation trainer – بوابة الهندسة الكهربائية", "Listen to an English sentence and type it letter by letter, with word meanings, slow replay and a quiz: free practice for engineering students.", body, ld,
+                [("الرئيسية", "Home", "/"), ("مدرّب الإملاء الإنجليزي", "English dictation trainer", None)], "")
 
 def writing_page():
     body = f"""<h1>✍️ <span lang="ar">دليل الكتابة العلمية</span><span lang="en">Scientific writing guide</span></h1>
@@ -1134,7 +1172,7 @@ def del003_page():
 
 def write_sw(teach):
     arts = load_articles()
-    pages = ["/", "/exam/live.html", "/privacy/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/writing/", "/exam/", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/tasks.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
+    pages = ["/", "/exam/live.html", "/privacy/", "/credit/", "/team/", "/teachers/", "/timetable/", "/challenges/", "/english/", "/writing/", "/exam/", "/exam/sim.html", "/exam/teacher.html", "/exam/me.html", "/exam/attendance.html", "/exam/devices.html", "/exam/safety.html", "/exam/booking.html", "/exam/tasks.html", "/exam/my-section.html", "/exam/coordinator.html", "/exam/committee.html", "/exam/dept.html", "/exam/role-request.html", "/exam/invigilator.html", "/vlab/", "/vlab/machines/", "/vlab/comm/", "/vlab/del003/", "/vlab/net/", "/vlab/fund/"] + [f"/vlab/{x[0]}/" for x in XLABS if x[1]] + ["/course/guide.html", "/articles/", "/library.html", "/curriculum.html"] + [f"/articles/{a['slug']}.html" for a in arts] + ["/app.html", "/quiz.html", "/search.html", "/login.html", "/account.html"] + [f"/labs/{t['id']}.html" for t in teach] + [f"/sim/{k}.html" for k in SIMS]
     assets = [f"/assets/review.js?v={ver('assets/review.js')}", f"/assets/credit.js?v={ver('assets/credit.js')}", f"/assets/sub.css?v={ver('assets/sub.css')}", f"/assets/account.js?v={ver('assets/account.js')}", f"/assets/bell.js?v={ver('assets/bell.js')}", f"/assets/link.js?v={ver('assets/link.js')}", f"/assets/db.js?v={ver('assets/db.js')}", f"/assets/helper.js?v={ver('assets/helper.js')}", f"/assets/alerts.js?v={ver('assets/alerts.js')}", f"/assets/app.js?v={ver('assets/app.js')}", "/assets/app.js", f"/assets/sitenav.js?v={ver('assets/sitenav.js')}", f"/assets/challenges.js?v={ver('assets/challenges.js')}", "/assets/challenges.json", f"/assets/writing-academic.js?v={ver('assets/writing-academic.js')}", f"/assets/writing-guide.js?v={ver('assets/writing-guide.js')}", f"/assets/vlab-engine.js?v={ver('assets/vlab-engine.js')}", f"/assets/vlab-logic.js?v={ver('assets/vlab-logic.js')}", f"/assets/mlab.js?v={ver('assets/mlab.js')}", f"/assets/clab.js?v={ver('assets/clab.js')}", f"/assets/dlab.js?v={ver('assets/dlab.js')}", f"/assets/flab.js?v={ver('assets/flab.js')}", f"/assets/nlab.js?v={ver('assets/nlab.js')}", f"/assets/xlab-core.js?v={ver('assets/xlab-core.js')}", f"/assets/xlab-report.js?v={ver('assets/xlab-report.js')}", f"/assets/schem.js?v={ver('assets/schem.js')}"] + [f"/assets/{x[1]}.js?v={ver('assets/' + x[1] + '.js')}" for x in XLABS if x[1]] + [
               f"/assets/search-index.json?v={ver('assets/search-index.json')}", "/manifest.webmanifest",
               "/icons/favicon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/qr-android.svg", "/icons/qr-ios.svg", FONT_CSS] + FB_SDK
@@ -1145,7 +1183,7 @@ def write_sw(teach):
     imgs += [u for u in ("/icons/favicon-48.png",) if (ROOT / u.lstrip("/")).exists()]
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
-    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/daychg.js", "/exam/owner-profile.js", "/exam/section.js", "/exam/secdist.js", "/exam/secmarks.js", "/exam/secwork.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/exam/settle.js", "/exam/board.js", "/exam/my-section.js", "/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/sim-judge.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/decide.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/daychg.js", "/exam/section.js", "/exam/secdist.js", "/exam/secmarks.js", "/exam/secwork.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")
@@ -1271,6 +1309,7 @@ def main():
     (ROOT / "404.html").write_text(notfound_page(), encoding="utf-8")
     (ROOT / "account.html").write_text(account_page(teach), encoding="utf-8")
     (ROOT / "challenges").mkdir(exist_ok=True); (ROOT / "challenges" / "index.html").write_text(challenges_page(), encoding="utf-8")
+    (ROOT / "english").mkdir(exist_ok=True); (ROOT / "english" / "index.html").write_text(english_page(), encoding="utf-8")
     (ROOT / "writing").mkdir(exist_ok=True); (ROOT / "writing" / "index.html").write_text(writing_page(), encoding="utf-8")
     (ROOT / "timetable").mkdir(exist_ok=True); (ROOT / "timetable" / "index.html").write_text(timetable_page(), encoding="utf-8")
     (ROOT / "credit").mkdir(exist_ok=True); (ROOT / "credit" / "index.html").write_text(credit_page(), encoding="utf-8")
@@ -1290,7 +1329,7 @@ def main():
     if (ROOT / "hub" / "index.html").exists():
         urls += [("hub/", "0.9", "weekly")] + [("hub/" + q.name + "/", "0.8", "weekly") for q in sorted((ROOT / "hub").iterdir()) if q.is_dir() and (q / "index.html").exists()]
     if (ROOT / "sim" / "advanced.html").exists(): urls.append(("sim/advanced.html", "0.7", "monthly"))
-    urls.append(("privacy/", "0.3", "yearly")); urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly"))
+    urls.append(("privacy/", "0.3", "yearly")); urls.append(("challenges/", "0.8", "daily")); urls.append(("writing/", "0.8", "monthly")); urls.append(("english/", "0.8", "monthly"))
     if (ROOT / "projects" / "index.html").exists(): urls.append(("projects/", "0.8", "weekly"))   # the project bank
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"  <url><loc>{SITE}/{u}</loc><lastmod>{TODAY}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n" for u, p, f in urls) + "</urlset>\n"

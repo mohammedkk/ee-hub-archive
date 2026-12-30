@@ -177,9 +177,13 @@ service cloud.firestore {
       match /repReqs/{id} {
         function rq() { return request.resource.data; }
         allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        // «طلب يخص الشعبة كلها»: its students (by the department's own record of their section) and the teachers of its list read it too
+        function sec() { let p = get(/databases/$(database)/documents/depts/$(did)/people/$(email())).data; return p.stage + '_' + p.section + '_' + p.shift; }
+        allow read: if verified() && resource.data.kind == 'sec' && resource.data.rid == sec();
+        allow read: if teacher() && resource.data.kind == 'sec' && email() in get(/databases/$(database)/documents/depts/$(did)/sent/$(resource.data.rid)).data.to;
         allow create: if verified() && rq().keys().hasOnly(['rid', 'em', 'byName', 'kind', 'items', 'text', 'st', 'at']) && rq().em == email() && rq().st == 'new' && rq().at == request.time
           && rq().rid is string && get(/databases/$(database)/documents/depts/$(did)/reps/$(rq().rid)).data.em == email() && rq().byName == get(/databases/$(database)/documents/depts/$(did)/reps/$(rq().rid)).data.n
-          && rq().kind in ['miss', 'add', 'move', 'fix', 'other'] && rq().items is list && rq().items.size() <= 30 && rq().text is string && rq().text.size() <= 500;
+          && rq().kind in ['miss', 'add', 'move', 'fix', 'other', 'sec'] && rq().items is list && rq().items.size() <= 30 && rq().text is string && rq().text.size() <= 500;
         allow update: if crdAt(did, 1) && logged() && resource.data.st == 'new' && rq().diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'by', 'doneAt', 'lg'])
           && rq().st in ['ok', 'no'] && rq().by == email() && rq().doneAt == request.time && rq().reply is string && rq().reply.size() <= 500;
         allow delete: if owner() || (verified() && resource.data.em == email() && resource.data.st == 'new');
@@ -344,7 +348,9 @@ service cloud.firestore {
       match /ann/{id} {
         allow read: if person() || crdAt(did, 1);
         allow create: if crdAt(did, 1)
-          && request.resource.data.keys().hasOnly(['title', 'text', 'to', 'stage', 'section', 'shift', 'url', 'by', 'byName', 'at'])
+          && request.resource.data.keys().hasOnly(['title', 'text', 'to', 'stage', 'section', 'shift', 'url', 'by', 'byName', 'at', 'src'])
+          // whose word it is: the coordinator writes for the head of the department, the deanship and the university too
+          && request.resource.data.get('src', 'crd') in ['crd', 'dept', 'dean', 'univ']
           && request.resource.data.to in ['all', 'stu', 'tch']
           && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000
@@ -429,6 +435,8 @@ service cloud.firestore {
       allow read: if owner();
       allow write: if owner();
     }
+    // an official email of the University of Wasit proves who the person is: a complete student request from it is accepted at once
+    function officialMail(e) { return e.matches('^[a-z0-9._%+-]+@([a-z0-9-]+[.])*uowasit[.]edu[.]iq$'); }
     function autoOn(k) { return get(/databases/$(database)/documents/settings/verify).data[k].on == true
       && request.time < get(/databases/$(database)/documents/settings/verify).data[k].until; }
     function filled(d, ks) { return d.keys().hasAll(ks); }
@@ -524,8 +532,8 @@ service cloud.firestore {
         && request.resource.data.by == claim(request.resource.data.code).by
         && request.resource.data.diff(claim(request.resource.data.code)).unchangedKeys().hasAll(['name', 'univ', 'college', 'dept', 'stage', 'section', 'shift', 'ay', 'by'])
         && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.code)).data.em == em;
-      // automatic: a complete request while the developer has it switched on, in one write with the request
-      allow create: if verified() && email() == em && unverifiedYet() && autoOn('stu')
+      // automatic: a complete request while the developer has it switched on, or from an official university email, in one write with the request
+      allow create: if verified() && email() == em && unverifiedYet() && (officialMail(em) || autoOn('stu'))
         && request.resource.data.keys().hasOnly(['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'ay', 'sno', 'phone', 'by', 'via', 'at'])
         && filled(request.resource.data, ['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift'])
         && fullName(request.resource.data.name) && txt(request.resource.data.univ) && txt(request.resource.data.college) && txt(request.resource.data.dept) && txt(request.resource.data.spec)
@@ -598,6 +606,14 @@ service cloud.firestore {
         && request.resource.data.to in ['tch', 'crd', 'own'] && request.resource.data.st in ['open', 'done'] && request.resource.data.ask in ['', 'verify', 'unblock']
         && request.resource.data.done is list && request.resource.data.done.size() <= 12 && short('note', 400) && short('ans', 400) && short('upName', 80)
         && request.resource.data.upBy == email() && request.resource.data.upAt == request.time;
+      // whoever removes the cause closes it, wherever it waits (exam/settle.js): the person, their teacher or their coordinator. A verification or
+      // an unblocking closes only when it is a fact
+      function subj() { return resource.data.get('who', '') != '' ? resource.data.who : resource.data.em; }
+      function settled() { return resource.data.ask == 'unblock' ? !exists(/databases/$(database)/documents/blocked/$(subj()))
+        : (resource.data.k == 'verify' || resource.data.ask == 'verify') ? exists(/databases/$(database)/documents/approved/$(subj())) : true; }
+      allow update: if verified() && (hand() || (own() && resource.data.k == 'verify')) && resource.data.st == 'open' && request.resource.data.st == 'done'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'ans', 'upBy', 'upName', 'upAt']) && short('ans', 400) && short('upName', 80)
+        && request.resource.data.upBy == email() && request.resource.data.upAt == request.time && settled();
       // a closed problem may be sent again by the same person
       allow delete: if owner() || (verified() && own() && resource.data.st == 'done');
     }
@@ -697,6 +713,16 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['roster', 'labGroups', 'boards', 'at'])
           && request.resource.data.roster is list && request.resource.data.roster.size() <= 300
           && request.resource.data.labGroups is map && request.resource.data.boards is int;
+        allow delete: if owner() || (teacher() && cl().ownerEmail == email());
+      }
+      // The section's notice board (exam/board.js): its teacher writes, its accepted students read
+      match /board/{id} {
+        allow read: if owner() || (teacher() && cl().ownerEmail == email()) || (verified() && classMember(cid, request.auth.uid));
+        allow create: if (owner() || (teacher() && cl().ownerEmail == email())) && request.resource.data.keys().hasOnly(['title', 'text', 'pin', 'by', 'byName', 'at'])
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000 && request.resource.data.pin is bool
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.by == email() && request.resource.data.at == request.time;
+        allow update: if (owner() || (teacher() && cl().ownerEmail == email())) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pin']) && request.resource.data.pin is bool;
         allow delete: if owner() || (teacher() && cl().ownerEmail == email());
       }
       match /reports/{uid} {
@@ -1038,10 +1064,14 @@ service cloud.firestore {
             get(/databases/$(database)/documents/approved/$(email())).data.by == ex().ownerEmail ||
             exists(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)))))); }
       // Teachers query their own sessions; students can fetch a known eligible session, not list all exams.
-      allow get: if mine() || classOk();
-      allow list: if owner() || (teacher() && resource.data.ownerEmail == email());
+      // A colleague the exam's teacher named as its invigilator (inv): sees the attempts while the exam is on, never after it, and may end one.
+      function invig() { return teacher() && email() in ex().get('inv', []) && (ex().status == 'open' || (ex().status == 'running'
+        && request.time < ex().startAt + duration.value(int(ex().dur) * 60 + 600 + int(ex().get('qtx', 0)), 's'))); }
+      allow get: if mine() || classOk() || (teacher() && email() in resource.data.get('inv', []));
+      allow list: if owner() || (teacher() && (resource.data.ownerEmail == email() || email() in resource.data.get('inv', [])));
       allow create: if permittedExam(request.resource.data);
-      allow update: if mine() && request.resource.data.ownerEmail == resource.data.ownerEmail
+      allow update: if mine() && request.resource.data.get('inv', []) is list && request.resource.data.get('inv', []).size() <= 10
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
         && request.resource.data.owner == resource.data.owner
         && request.resource.data.get('classId','') == resource.data.get('classId','')
         && request.resource.data.get('groupId','') == resource.data.get('groupId','')
@@ -1076,6 +1106,15 @@ service cloud.firestore {
         allow write: if mine();
       }
 
+      // One student's own questions, without answers, dealt by the teacher's dashboard at the start: no phone receives the whole bank.
+      match /paper/{uid} {
+        allow read: if mine() || (request.auth.uid == uid && classOk() && ex().status == 'running' &&
+          exists(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.done == false &&
+          (ex().get('lk', 0) != 2 || get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.get('lk', '') != ''));
+        allow write: if mine();
+      }
+
       // The changing code shown on the lab screen (the last few values); only the exam's teacher sees or writes it.
       match /gate/{g} {
         allow read, write: if mine();
@@ -1083,7 +1122,7 @@ service cloud.firestore {
 
       // Each student's attempt (online mode).
       match /att/{uid} {
-        allow read: if mine() || (classOk() && request.auth.uid == uid);
+        allow read: if mine() || (classOk() && request.auth.uid == uid) || invig();
         // registration ends when the teacher presses Start; whoever registered before it may come back
         allow create: if classOk() && request.auth.uid == uid && ex().status == 'open'
           && request.resource.data.keys().hasOnly(['uid', 'name', 'stage', 'joined', 'ans', 'exits', 'done', 'board', 'tk'])
@@ -1103,6 +1142,8 @@ service cloud.firestore {
           // with a clock per question each student's paper runs from their own start: qtx extra seconds on top
           && request.time < ex().startAt + duration.value((int(ex().dur) + int(resource.data.get('extra', 0))) * 60 + 600 + int(ex().get('qtx', 0)), 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans', 'exits', 'done', 'doneAt', 'ids', 'started', 'lastExit', 'forced', 'photo', 'cur', 'qAt', 'ev'])
+          // once the teacher has ended the exam a paper can only be handed in
+          && (ex().status == 'running' || request.resource.data.done == true)
           // past the allowed exits nothing more is answered: the paper can only be handed in
           && (resource.data.exits <= int(ex().get('maxExits', 100000)) || request.resource.data.done == true)
           // the device's log is only ever added to
@@ -1129,10 +1170,21 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['started']) || request.resource.data.started == request.time)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastExit']) || request.resource.data.lastExit == request.time)
           && (!request.resource.data.done || ('ids' in request.resource.data && request.resource.data.doneAt == request.time)));
+        // the invigilator ends one student's exam and says why; taking it back is the teacher's
+        allow update: if invig() && resource.data.done == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'forced', 'endWhy', 'endNote', 'endBy', 'doneAt'])
+          && request.resource.data.done == true && request.resource.data.forced == 'teacher' && request.resource.data.endBy == email()
+          && request.resource.data.endWhy is list && request.resource.data.endWhy.size() >= 1 && request.resource.data.endWhy.size() <= 12
+          && request.resource.data.endNote is string && request.resource.data.endNote.size() <= 200 && request.resource.data.doneAt == request.time;
         // before the paper opens: "my phone is secured" (the kind of phone and its number)
         allow update: if classOk() && request.auth.uid == uid && resource.data.done == false && ex().status in ['open', 'running']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph'])
           && request.resource.data.ph is string && request.resource.data.ph.matches('^(ios|android|pc):[a-z0-9]{1,16}$');
+        // the one device that holds the paper (dv): written once; another device may only ask (dvq), and the teacher moves the exam to it
+        allow update: if classOk() && request.auth.uid == uid && resource.data.done == false && ex().status == 'running'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dv', 'dvq'])
+          && (!('dv' in resource.data) || request.resource.data.get('dv', '') == resource.data.dv)
+          && request.resource.data.get('dv', 'a').matches('^[a-z0-9]{1,16}$') && request.resource.data.get('dvq', 'a').matches('^[a-z0-9]{1,16}$');
         allow delete: if mine();
       }
 
@@ -1264,8 +1316,12 @@ service cloud.firestore {
         return exists(/databases/$(database)/documents/chats/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid));
       }
       allow get: if verified() && (request.auth.uid == uid || staff() || student() || chatWith(uid) || resource.data.role in ['tch', 'own']);
-      allow list: if staff() || (student() && request.query.limit != null && request.query.limit <= 8)
-        || (verified() && request.query.limit != null && request.query.limit <= 8 && resource.data.role == 'own');
+      // Directory searches (eight at a time): staff search everyone; the department's approved students find the teachers and the
+      // students of their own year only (the query names that year); an outside account finds the developer's card alone.
+      function myStage() { return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('stage', ''); }
+      allow list: if staff()
+        || (verified() && request.query.limit != null && request.query.limit <= 8
+            && (resource.data.role == 'own' || (student() && (resource.data.role == 'tch' || (myStage() != '' && resource.data.stage == myStage())))));
       allow create, update: if verified() && request.auth.uid == uid
         && numberPreserved(uid)
         && request.resource.data.keys().hasOnly(['email', 'name', 'handle', 'bio', 'photo', 'role', 'joined', 'lastSeen',
@@ -1424,7 +1480,9 @@ service cloud.firestore {
     // live/{id}/s/now: the host's current page and simulator state; live/{id}/joined/{uid}: who joined (the host reads it).
     match /live/{id} {
       function lv(d) {
-        return d.keys().hasOnly(['code', 'title', 'host', 'hostName', 'kind', 'cls', 'clsNames', 'did', 'meet', 'page', 'state', 'at', 'until', 'ended', 'req'])
+        return d.keys().hasOnly(['code', 'title', 'host', 'hostName', 'kind', 'cls', 'clsNames', 'did', 'meet', 'page', 'state', 'at', 'until', 'ended', 'req', 'uids', 'grp'])
+          // one lab group of a section: the members invited (uids) and the group's name
+          && d.get('uids', []) is list && d.get('uids', []).size() <= 100 && d.get('grp', '') is string && d.get('grp', '').size() <= 80 && (d.get('uids', []).size() == 0 || d.kind == 'cls')
           && d.host == email() && d.code is string && d.code.matches('[0-9]{6}') && d.title is string && d.title.size() > 0 && d.title.size() <= 120
           && d.hostName is string && d.hostName.size() <= 80 && d.page is string && d.page.size() <= 200 && d.page.matches('/.*')
           && d.meet is string && d.meet.size() <= 300
