@@ -88,6 +88,12 @@
 
   /* ---------- the host ---------- */
   let hostOff = [];
+  /* the simple simulators (/sim/*) have no state object: their inputs, lists and switches are the state, sent by id (or place) and applied with the same events a hand would fire */
+  const formCtl = () => /^\/sim\//.test(location.pathname) ? [...document.querySelectorAll("main input, main select, main textarea")].filter(e => !e.closest(".mhl-bar,.mhl-stack,header,nav,form[role=search]") && e.type !== "file" && e.type !== "password" && e.type !== "hidden") : [];
+  const formGet = () => { const c = formCtl(); if (!c.length) return null; const o = {}; c.forEach((e, i) => { o[e.id || "#" + i] = (e.type === "checkbox" || e.type === "radio") ? (e.checked ? 1 : 0) : e.value; }); return o; };
+  const formSet = f => { formCtl().forEach((e, i) => { const k = e.id || "#" + i; if (!(k in f)) return; const v = f[k];
+    if (e.type === "checkbox" || e.type === "radio") { if (!!v === e.checked) return; e.checked = !!v; } else { if (e.value === String(v)) return; e.value = v; }
+    e.dispatchEvent(new Event("input", {bubbles: true})); e.dispatchEvent(new Event("change", {bubbles: true})); }); };
   async function startHost(h) {
     hostOff.forEach(f => f()); hostOff = [];
     const ref = DB.collection("live").doc(h.id);
@@ -123,6 +129,7 @@
       const o = {p: here(), y: Math.round(Math.min(1, scrollY / max) * 100) / 100};
       try { const c = window.XLAB && XLAB.cur; if (c && c.E) o.x = {e: c.E.id, s: JSON.stringify(c.S)}; } catch (e) {}
       try { if (!o.x && window.LIVESYNC) o.g = JSON.stringify(LIVESYNC.get()); } catch (e) {}   // the other labs (assets/flab.js, dlab.js)
+      try { if (!o.x && !o.g) { const f = formGet(); if (f) o.f = f; } } catch (e) {}
       return o; };
     const loop = setInterval(() => {
       const o = state(), k = JSON.stringify(o);
@@ -181,6 +188,7 @@
         if (Math.abs(scrollY / max - st.y) > 0.02) scrollTo({top: st.y * max, behavior: "smooth"}); }
       if (st.g) { if (!window.LIVESYNC) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
         try { const now = JSON.stringify(LIVESYNC.get()); if (now !== st.g) LIVESYNC.set(JSON.parse(st.g)); } catch (e) {} }
+      if (st.f) try { formSet(st.f); } catch (e) {}
       if (st.x) { const c = window.XLAB && XLAB.cur;
         if (!c) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
         try { if (!c.E || c.E.id !== st.x.e) { c.selectExp(st.x.e); const sel = document.getElementById("xexp"); if (sel) sel.value = st.x.e; } if (JSON.stringify(c.S) !== st.x.s) c.S = JSON.parse(st.x.s); } catch (e) {} }
