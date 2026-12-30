@@ -1,6 +1,5 @@
 // The department coordinator (المقرر) on the real rules: what each level opens, and what stays closed.
 import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {test,before,beforeEach,after} from 'node:test';
 import {initializeTestEnvironment,assertSucceeds as yes,assertFails as no} from '@firebase/rules-unit-testing';
@@ -218,7 +217,7 @@ test('the bell\'s questions: each asks only for what waits for them',async()=>{
   const Q=(u,...w)=>getDocs(query(collection(u===own?as(own):db(u),'problems'),where('st','==','open'),...w,limit(30)));await yes(Q(own,where('to','==','own')));await yes(Q('c1',where('did','==','w~ee')));await yes(Q('tch',where('tch','==',mail('tch'))));await no(Q('ali',where('to','==','own')));await no(Q('far',where('did','==','w~ee')));
   await yes(getDocs(query(collection(db('c1'),D,'repReqs'),where('st','==','new'),limit(30))));await no(getDocs(query(collection(db('ali'),D,'repReqs'),where('st','==','new'),limit(30))))});
 // The page's own saving code (exam/crd-core.js, C.wb) on the real database and rules: read, merge, write in one transaction.
-const W={document:{documentElement:{dataset:{}}},location:{origin:''}};W.window=W;vm.createContext(W);vm.runInContext(readFileSync('exam/crd-core.js','utf8'),W);const CW=W.CRD;
+const W={document:{documentElement:{dataset:{}}},location:{origin:''}};W.window=W;new Function('window','document','location',readFileSync('exam/crd-core.js','utf8'))(W,W.document,W.location);const CW=W.CRD;   // in this realm: Firestore refuses objects of another
 const WB=u=>{const d=db(u),b=CW.wb(d,d.doc(D)),l=d.collection(D+'/log').doc();b.set(l,{k:'roll',t:'x',by:mail(u),byName:u,at:now()});b.lg=l.id;b.d=d;return b},OPT=(u,b,o={})=>({ay:'2026-2027',stamp:v=>({...v,lg:b.lg,by:mail(u),at:now()}),sent:x=>({names:Object.values(x).map(q=>q.n),sids:Object.keys(x),lk:[],ems:[]}),rep:true,...o});
 const row=(id,o)=>({id,stage:o.stage,section:o.section,shift:o.shift,ay:o.ay,st:o.st});
 test('two coordinators save one list at the same moment: both changes stay, and the copies follow',async()=>{const X='الأولى_أ_صباحي',ST={a:s('ali',mail('ali')),b:s('b')};
