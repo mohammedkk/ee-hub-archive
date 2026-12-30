@@ -110,7 +110,7 @@
     ].filter(t => !EMBED || /^(new|past|banks)$/.test(t[0])).concat(owner || EMBED ? [] : [["req", ["🎓 طلبات الطلاب", "🎓 Student requests"], [C.inbox]]]);
     const all = Object.values(C).filter(Boolean);
     const nav = document.createElement("nav"); nav.className = "tnav";
-    nav.innerHTML = tabs.map(([id, t]) => `<button type="button" data-tab="${id}">${bi(...t)}</button>`).join("") + `<span class="sp"></span>`
+    nav.innerHTML = tabs.map(([id, t]) => `<button type="button" data-tab="${id}">${bi(...t)}</button>`).join("") + `<a href="/exam/dept.html#places">${bi("إشغال القاعات والمختبرات", "Halls and labs in use")}</a><span class="sp"></span>`
       + (owner && !EMBED ? (ADMIN ? `<a href="/exam/coordinator.html">🏛️ ${bi("لوحة مقرر القسم", "Coordinator dashboard")}</a><a href="/team/#all">🗂️ ${bi("كل المجاميع", "All groups")}</a><a href="${location.pathname}">👨‍🏫 ${bi("لوحة الأستاذ", "Teacher dashboard")}</a>` : `<a href="${location.pathname}?admin">🛡️ ${bi("لوحة المطور", "Developer dashboard")}</a>`) : "");
     home.prepend(nav);
     const show = id => { id = {tchs: "staff", roles: "stu"}[id] || id;   // names of earlier tabs in saved links
