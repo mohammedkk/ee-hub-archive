@@ -76,6 +76,7 @@ function solve(){const ones=[],dc=[];V.forEach((v,i)=>{if(v===1)ones.push(i);if(
   if(!best||bs<=0)break;cover.push(best);best.cells.forEach(c=>left.delete(c))}
  const term=m=>[...m].map((b,k)=>b==='-'?'':NAMES[k]+(b==='0'?'\u0305':'')).join('')||'1';
  cover.sort((a,b)=>a.m<b.m?-1:1);return{expr:cover.map(p=>term(p.m)).join(' + '),cover,term}}
+window.LIVESYNC={get:()=>({n,V:V.slice()}),set:s=>{if(!s)return;if(s.n)n=s.n;if(s.V)V=s.V.slice();$('nb').querySelectorAll('[data-n]').forEach(b=>b.className='tbtn'+(+b.dataset.n===n?'':' ghost'));draw()}};// live sessions follow this simulator (assets/live.js)
 function draw(){const {rv,cv}=layout(),R=1<<rv,C=1<<cv;const res=solve();const cellCol={};
  res.cover.forEach((p,i)=>p.cells.forEach(c=>{(cellCol[c]=cellCol[c]||[]).push(COLORS[i%COLORS.length])}));
  const rl=NAMES.slice(0,rv),cl=NAMES.slice(rv,rv+cv);
