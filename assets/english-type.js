@@ -53,12 +53,19 @@ let C, ST, timer = null;
 const $ = id => document.getElementById(id);
 const stop = () => { if (timer) clearInterval(timer); timer = null; window.speechSynthesis && speechSynthesis.cancel(); };
 const cfg = () => { ST.ty = ST.ty || {}; ST.ty.h = Array.isArray(ST.ty.h) ? ST.ty.h : []; return ST.ty; };
+/* every key the student was asked to type, and how often it went wrong, across all tests: the weakest keys get their own drill */
+const keyStat = (c, bad) => { c = String(c).toLowerCase(); if (!/[a-z0-9',.?!]/.test(c)) return; const k = cfg().k = cfg().k || {}, e = k[c] = k[c] || [0, 0]; e[0]++; if (bad) e[1]++; };
+const weak = () => Object.entries(cfg().k || {}).filter(([, e]) => e[0] >= 6 && e[1] >= 2).map(([c, e]) => [c, Math.round(e[1] / e[0] * 100)]).filter(x => x[1] >= 8).sort((a, b) => b[1] - a[1]).slice(0, 6);
+// a drill of real words from the passages that hold the weakest keys, about 30 words
+const drill = keys => { const words = [...new Set(T.flatMap(t => t.p.join(" ").toLowerCase().match(/[a-z']+/g) || []))].filter(w => w.length > 2 && keys.some(k => w.includes(k)));
+  const out = []; for (let i = 0; i < 30 && words.length; i++) out.push(words[Math.floor(Math.random() * words.length)]); return out.join(" ") + "."; };
+const tpOf = id => T.find(t => t.id === id) || (id === "weak" ? {id: "weak", icon: "🎯", ar: "تدريب الحروف الضعيفة", en: "Weak keys drill"} : {icon: "", ar: "", en: ""});
 const bestOf = (topic, m) => cfg().h.filter(r => (!topic || r.topic === topic) && (!m || r.m === m)).reduce((b, r) => Math.max(b, r.wpm), 0);
 
 /* ---------- choosing a test ---------- */
 function setup() {
   stop(); const bi = C.bi, esc = C.esc, y = cfg();
-  y.topic = T.some(t => t.id === y.topic) ? y.topic : "elec"; y.mode = y.mode === "l" ? "l" : "r"; y.d = DUR.some(d => d[0] === y.d) ? y.d : 60; y.lv = [0, 1, 2].includes(y.lv) ? y.lv : 1;
+  y.topic = T.some(t => t.id === y.topic) ? y.topic : "elec"; if (y.kb !== 0 && y.kb !== 1) y.kb = C.TOUCH ? 0 : 1; y.mode = y.mode === "l" ? "l" : "r"; y.d = DUR.some(d => d[0] === y.d) ? y.d : 60; y.lv = [0, 1, 2].includes(y.lv) ? y.lv : 1;
   const seg = (k, v, a, e) => `<button type="button" class="en-seg${y[k] === v ? " on" : ""}" data-k="${k}" data-v="${v}">${bi(a, e)}</button>`;
   const best = bestOf("", "");
   C.root.innerHTML = C.tabs("t") + `<div class="ty-hero"><div><b>⌨️ ${bi("قِس سرعة كتابتك بالإنجليزية", "Measure your English typing speed")}</b>
@@ -70,22 +77,39 @@ function setup() {
     <div class="en-set"><span>${bi("الطريقة", "Way")}:</span>${seg("mode", "r", "👁️ قراءة النص ونسخه", "👁️ Read and copy")}${seg("mode", "l", "🎧 الاستماع والكتابة", "🎧 Listen and type")}</div>
     <div class="en-set"><span>${bi("طول النص", "Length")}:</span>${LV.map((l, i) => seg("lv", i, l[0], l[1])).join("")}</div>
     <div class="en-set"><span>${bi("المدة", "Time")}:</span>${DUR.map(d => seg("d", d[0], d[1], d[2])).join("")}</div>
+    <div class="en-set"><span>${bi("دليل لوحة المفاتيح", "Keyboard guide")}:</span>${seg("kb", 1, "⌨️ يظهر الزر التالي", "⌨️ Show the next key")}${seg("kb", 0, "إخفاء", "Hide")}</div>
     <p><button type="button" class="tbtn" id="ty-go">▶️ ${bi("ابدأ الاختبار", "Start the test")}</button></p>
+    ${weakBox()}${chart()}
     ${y.mode === "l" && !window.speechSynthesis ? `<p class="en-warn">⚠️ ${bi("متصفحك لا يدعم النطق؛ استخدم طريقة القراءة أو افتح الصفحة في Chrome.", "Your browser cannot speak; use reading, or open the page in Chrome.")}</p>` : ""}
     ${history()}`;
   C.bindTabs();
   C.root.querySelectorAll("[data-topic]").forEach(b => b.onclick = () => { y.topic = b.dataset.topic; C.save(ST); setup(); });
   C.root.querySelectorAll(".en-seg").forEach(b => b.onclick = () => { const k = b.dataset.k; y[k] = k === "mode" ? b.dataset.v : +b.dataset.v; C.save(ST); setup(); });
   $("ty-go").onclick = () => run(T.find(t => t.id === y.topic), y.lv, y.mode, y.d);
+  const wk = $("ty-weak"); if (wk) wk.onclick = () => { const k = weak().map(x => x[0]); run({...tpOf("weak"), p: [drill(k)]}, 0, "r", 0); };
   bindHistory();
 }
+
+/* the weakest keys, with a drill made of them */
+function weakBox() { const w = weak(), bi = C.bi; if (!w.length) return "";
+  return `<div class="ty-weak"><b>🎯 ${bi("الحروف التي تخطئ فيها أكثر", "The keys you miss most")}</b><div>${w.map(([c, r]) => `<span class="ty-key">${C.esc(c)}<small>${r}%</small></span>`).join("")}</div>
+    <button type="button" class="tbtn" id="ty-weak">${bi("تدريب على هذه الحروف", "Drill these keys")}</button></div>`; }
+/* the speed of the last twenty results, as a line */
+function chart() { const h = cfg().h.slice(-20), bi = C.bi; if (h.length < 2) return "";
+  const W = 600, H = 120, mx = Math.max(40, ...h.map(r => r.wpm)) * 1.1, x = i => 20 + i * (W - 40) / (h.length - 1), yv = v => H - 18 - v / mx * (H - 36);
+  const pts = h.map((r, i) => `${x(i).toFixed(1)},${yv(r.wpm).toFixed(1)}`).join(" ");
+  return `<h3 class="ty-h">📈 ${bi("تطوّر سرعتك (آخر النتائج)", "Your speed over time (latest results)")}</h3>
+    <svg class="ty-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${C.ar() ? "منحني السرعة" : "Speed chart"}"><polyline points="20,${H - 18} ${W - 20},${H - 18}" class="ax"/>
+      <polygon points="${x(0)},${H - 18} ${pts} ${x(h.length - 1)},${H - 18}" class="ar"/><polyline points="${pts}" class="ln"/>
+      ${h.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${yv(r.wpm).toFixed(1)}" r="3.5"><title>${r.wpm} WPM · ${r.acc}%</title></circle>`).join("")}
+      <text x="${x(h.length - 1)}" y="${yv(h[h.length - 1].wpm) - 8}" text-anchor="middle">${h[h.length - 1].wpm}</text></svg>`; }
 
 /* ---------- the history of results: serial number, filters by way, topic and period, and how many are shown ---------- */
 function history() {
   const bi = C.bi, h = cfg().h; if (!h.length) return "";
   return `<h3 class="ty-h">📊 ${bi("سجل نتائجي", "My results")}</h3>
     <div class="ty-f"><select id="ty-fm" aria-label="${C.ar() ? "الطريقة" : "Way"}"><option value="">${C.ar() ? "كل الطرق" : "Every way"}</option><option value="r">${C.ar() ? "القراءة" : "Reading"}</option><option value="l">${C.ar() ? "الاستماع" : "Listening"}</option></select>
-      <select id="ty-ft" aria-label="${C.ar() ? "الموضوع" : "Topic"}"><option value="">${C.ar() ? "كل المواضيع" : "Every topic"}</option>${T.map(t => `<option value="${t.id}">${C.esc(C.ar() ? t.ar : t.en)}</option>`).join("")}</select>
+      <select id="ty-ft" aria-label="${C.ar() ? "الموضوع" : "Topic"}"><option value="">${C.ar() ? "كل المواضيع" : "Every topic"}</option>${T.concat([tpOf("weak")]).map(t => `<option value="${t.id}">${C.esc(C.ar() ? t.ar : t.en)}</option>`).join("")}</select>
       <select id="ty-fp" aria-label="${C.ar() ? "الفترة" : "Period"}">${[["", "كل الأوقات", "All time"], ["1", "آخر 24 ساعة", "Last 24 hours"], ["7", "آخر 7 أيام", "Last 7 days"], ["30", "آخر 30 يوماً", "Last 30 days"], ["o", "أقدم من 30 يوماً", "Older than 30 days"]].map(o => `<option value="${o[0]}">${C.ar() ? o[1] : o[2]}</option>`).join("")}</select>
       <select id="ty-fg" aria-label="${C.ar() ? "التقدير" : "Grade"}"><option value="">${C.ar() ? "كل التقديرات" : "Every grade"}</option>${GR.map(g => `<option value="${g[0]}">${g[3]} ${C.ar() ? g[1] : g[2]}</option>`).join("")}</select>
       <button type="button" class="tbtn ghost" id="ty-fc">✖ ${bi("مسح التصفية", "Clear")}</button> <small id="ty-fn"></small></div>
@@ -97,7 +121,7 @@ function bindHistory() {
   const draw = () => { const m = $("ty-fm").value, t = $("ty-ft").value, p = $("ty-fp").value, g = $("ty-fg").value, now = Date.now(), all = cfg().h.slice().reverse();
     const rows = all.filter(r => (!m || r.m === m) && (!t || r.topic === t) && (!g || grade(r.wpm)[0] === +g)
       && (!p || (p === "o" ? now - r.at > 30 * 864e5 : now - r.at <= +p * 864e5)));
-    $("ty-hb").innerHTML = rows.map((r, i) => { const tp = T.find(x => x.id === r.topic) || {}, gr = grade(r.wpm);
+    $("ty-hb").innerHTML = rows.map((r, i) => { const tp = tpOf(r.topic), gr = grade(r.wpm);
       return `<tr><td class="c">${i + 1}</td><td>${new Date(r.at).toLocaleString(C.ar() ? "ar-IQ" : "en-GB", {dateStyle: "short", timeStyle: "short"})}</td><td>${tp.icon || ""} ${C.esc(C.ar() ? tp.ar || "" : tp.en || "")}</td>
         <td>${r.m === "l" ? "🎧 " + (C.ar() ? "استماع" : "Listening") : "👁️ " + (C.ar() ? "قراءة" : "Reading")}</td><td><b>${r.wpm}</b></td><td>${r.acc}%</td><td>${gr[3]} ${C.ar() ? gr[1] : gr[2]}</td></tr>`; }).join("")
       || `<tr><td colspan="7" class="muted">${C.ar() ? "لا نتائج بهذه التصفية." : "No results with these filters."}</td></tr>`;
@@ -123,6 +147,7 @@ function run(tp, lv, mode, dur) {
     ${listen ? `<div class="ty-ctl"><button type="button" class="tbtn" id="ty-rep">🔊 ${bi("أعِد الجملة", "Repeat the sentence")}</button><button type="button" class="tbtn ghost" id="ty-slow">🐢 ${bi("ببطء", "Slowly")}</button>
         <small class="muted">${bi("الحروف الكبيرة وعلامات الترقيم لا تُحسب في الاستماع. Enter يعيد الجملة.", "Capitals and punctuation do not count when listening. Enter repeats the sentence.")}</small></div>`
       : `<div class="ty-text" id="ty-text" dir="ltr">${[...target].map((c, i) => `<span data-i="${i}">${esc(c)}</span>`).join("")}</div>`}
+    ${!listen && cfg().kb === 1 && !C.TOUCH ? kbHtml() : ""}
     <textarea id="ty-in" class="ty-in" dir="ltr" rows="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here" placeholder="${listen ? "Type what you hear…" : "Start typing here…"}"></textarea>
     <p class="muted">${bi(dur ? "يبدأ الوقت مع أول حرف، وينتهي الاختبار عند انتهاء الوقت أو النص." : "يبدأ الوقت مع أول حرف، وينتهي الاختبار حين تكمل النص.", dur ? "The clock starts with your first key; the test ends when time or the passage runs out." : "The clock starts with your first key; the test ends when you finish the passage.")}
       <button type="button" class="tbtn ghost" id="ty-end">⏹️ ${bi("إنهاء الآن", "Finish now")}</button></p>`;
@@ -134,14 +159,14 @@ function run(tp, lv, mode, dur) {
   const tickUI = () => { const s = stats(); $("ty-wpm").textContent = t0 ? s.wpm : 0; $("ty-acc").textContent = s.acc;
     $("ty-time").textContent = fmt(dur ? Math.max(0, dur - Math.floor(secs())) : Math.floor(secs())); $("ty-prog").style.width = Math.min(100, typed.length / target.length * 100) + "%";
     if (dur && secs() >= dur) finish(); };
-  const paint = () => { if (listen) return; spans.forEach((sp, i) => { sp.className = i < typed.length ? (typed[i] === target[i] ? "ok" : "bad") : i === typed.length ? "cur" : ""; });
+  const paint = () => { if (listen) return; kbShow(typed.length < target.length ? target[typed.length] : null, C.ar()); spans.forEach((sp, i) => { sp.className = i < typed.length ? (typed[i] === target[i] ? "ok" : "bad") : i === typed.length ? "cur" : ""; });
     const c = spans[typed.length]; if (c && c.scrollIntoView) { const box = $("ty-text"); if (c.offsetTop > box.scrollTop + box.clientHeight - 30 || c.offsetTop < box.scrollTop) box.scrollTop = c.offsetTop - 30; } };
   inp.addEventListener("paste", e => e.preventDefault()); inp.addEventListener("drop", e => e.preventDefault());
   inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (listen) say(); } });
   inp.addEventListener("input", () => { if (over) return;
     let v = inp.value.replace(/\n/g, " "); if (listen) v = v.toLowerCase(); if (v.length > target.length) v = v.slice(0, target.length);
     if (!t0 && v.length) { t0 = Date.now(); timer = setInterval(tickUI, 250); }
-    if (v.length > typed.length) { for (let i = typed.length; i < v.length; i++) { keys++; if (v[i] !== target[i]) slips++; } }   // mistakes made, even if corrected later
+    if (v.length > typed.length) { for (let i = typed.length; i < v.length; i++) { keys++; const bad = v[i] !== target[i]; if (bad) slips++; keyStat(target[i], bad); } }   // mistakes made, even if corrected later
     typed = v; if (inp.value !== v && !listen) inp.value = v;
     if (listen && cur < S.length - 1 && typed.length >= ends[cur] - 2) { cur++; $("ty-sn").textContent = cur + 1; say(); }
     paint(); tickUI(); if (typed.length >= target.length) finish(); });
@@ -173,12 +198,27 @@ function run(tp, lv, mode, dur) {
       <p class="msg">💡 ${tip}</p>
       <h3 class="ty-h">${bi("النص وأخطاؤك", "The passage and your mistakes")}</h3><div class="ty-text ty-done" dir="ltr">${mark}</div>
       ${listen ? `<p class="muted" dir="ltr" style="text-align:left">${esc(raw)}</p>` : ""}
-      <p class="ty-ctl"><button type="button" class="tbtn" id="ty-again">🔁 ${bi("أعِد الاختبار", "Try again")}</button><button type="button" class="tbtn ghost" id="ty-next">➡️ ${bi("نص آخر", "Another passage")}</button><button type="button" class="tbtn ghost" id="ty-home">📊 ${bi("الاختبارات والسجل", "Tests and history")}</button></p>`;
+      <p class="ty-ctl"><button type="button" class="tbtn" id="ty-again">🔁 ${bi("أعِد الاختبار", "Try again")}</button><button type="button" class="tbtn ghost" id="ty-next">➡️ ${bi("نص آخر", "Another passage")}</button><button type="button" class="tbtn ghost" id="ty-home">📊 ${bi("الاختبارات والسجل", "Tests and history")}</button>${real ? `<button type="button" class="tbtn ghost" id="ty-share">📤 ${bi("شارك نتيجتك", "Share your result")}</button>` : ""}</p>`;
     $("ty-back").onclick = $("ty-home").onclick = () => setup(); C.root.scrollIntoView({block: "start"});
     $("ty-again").onclick = () => run(tp, lv, mode, dur);
-    $("ty-next").onclick = () => run(tp, (lv + 1) % tp.p.length, mode, dur);
+    const sh = $("ty-share"); if (sh) sh.onclick = async () => { const url = "https://mohammedkk.github.io/english/?t", t = C.ar()
+        ? `⌨️ سرعتي في الكتابة بالإنجليزية: ${s.wpm} كلمة في الدقيقة بدقة ${s.acc}% (${g[1]}). جرّب اختبار السرعة في بوابة الهندسة الكهربائية:`
+        : `⌨️ My English typing speed: ${s.wpm} WPM at ${s.acc}% accuracy (${g[2]}). Try the typing test on the Electrical Engineering portal:`;
+      try { if (navigator.share) { await navigator.share({text: t, url}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+      window.open("https://wa.me/?text=" + encodeURIComponent(t + " " + url), "_blank", "noopener"); };
+    $("ty-next").onclick = () => tp.id === "weak" ? run({...tp, p: [drill(weak().map(x => x[0]).concat(["e"]))]}, 0, mode, dur) : run(tp, (lv + 1) % tp.p.length, mode, dur);
   }
 }
+/* the on-screen keyboard: the next key lights up, coloured by the finger that should press it (touch typing) */
+const ROWS = ["1234567890-=", "qwertyuiop[]", "asdfghjkl;'", "zxcvbnm,./"];
+const FING = {}; [["1qaz", 0], ["2wsx", 1], ["3edc", 2], ["45rtfgvb", 3], ["67yuhjnm", 4], ["8ik,", 5], ["9ol.", 6], ["0-=p[];'/", 7]].forEach(([k, f]) => [...k].forEach(c => FING[c] = f));
+const FN = [["خنصر اليسرى", "left little finger"], ["بنصر اليسرى", "left ring finger"], ["وسطى اليسرى", "left middle finger"], ["سبابة اليسرى", "left index finger"], ["سبابة اليمنى", "right index finger"], ["وسطى اليمنى", "right middle finger"], ["بنصر اليمنى", "right ring finger"], ["خنصر اليمنى", "right little finger"]];
+const SHIFT = {"?": "/", "!": "1", ":": ";", '"': "'", "(": "9", ")": "0"};
+const kbHtml = () => `<div class="ty-kb" id="ty-kb" dir="ltr" aria-hidden="true">${ROWS.map((r, i) => `<div class="r r${i}">${i === 3 ? `<span class="k w" data-k="shift">Shift</span>` : ""}${[...r].map(c => `<span class="k f${FING[c]}" data-k="${c}">${c === "'" ? "'" : c.toUpperCase()}</span>`).join("")}</div>`).join("")}<div class="r"><span class="k sp f8" data-k=" ">space</span></div><div class="ty-fn" id="ty-fn2"></div></div>`;
+const kbShow = (c, ar) => { const kb = document.getElementById("ty-kb"); if (!kb) return; kb.querySelectorAll(".on").forEach(e => e.classList.remove("on"));
+  if (c == null) return; const base = SHIFT[c] || c.toLowerCase(), shift = !!SHIFT[c] || (c !== c.toLowerCase());
+  const el = kb.querySelector(`[data-k="${base === '"' ? "'" : base.replace(/["\\]/g, "\\$&")}"]`); if (el) el.classList.add("on"); if (shift) kb.querySelector('[data-k="shift"]').classList.add("on");
+  const f = base === " " ? null : FING[base]; document.getElementById("ty-fn2").textContent = f == null ? (ar ? "الإبهام: زر المسافة" : "Thumb: space bar") : (ar ? "الإصبع: " + FN[f][0] : "Finger: " + FN[f][1]) + (shift ? (ar ? " مع Shift" : " with Shift") : ""); };
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 window.ENType = {open(ctx) { C = ctx; ST = ctx.st(); setup(); }, topics: T, plain, grade};

@@ -712,6 +712,16 @@ def english_page():
 .ty-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.ty-f{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}.ty-f select{padding:6px 8px;border-radius:8px;font:inherit}
 .ty-res{display:grid;grid-template-columns:minmax(170px,230px) 1fr;gap:16px;align-items:stretch;margin:12px 0}@media (max-width:640px){.ty-res{grid-template-columns:1fr}}
 .ty-big{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;border-radius:18px;background:linear-gradient(160deg,#2a9d8f,#264653);color:#fff}.ty-big>span{font-size:34px}.ty-big small{font-size:14px;opacity:.9}.ty-big b{font-size:56px;line-height:1}.ty-big em{font-style:normal;font-weight:700;margin-top:6px;padding:2px 12px;border-radius:99px;background:rgba(255,255,255,.18)}
+.ty-kb{margin:10px auto 2px;padding:10px;border-radius:14px;background:rgba(127,127,127,.08);width:fit-content;max-width:100%;user-select:none;font:600 13px/1 system-ui,sans-serif}
+.ty-kb .r{display:flex;gap:4px;justify-content:center;margin:4px 0}.ty-kb .r1{padding-left:18px}.ty-kb .r2{padding-left:30px}
+.ty-kb .k{min-width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;border-bottom:3px solid rgba(0,0,0,.25);opacity:.8;transition:transform .08s}
+.ty-kb .k.w{min-width:58px}.ty-kb .k.sp{min-width:250px}.ty-kb .k.on{opacity:1;transform:translateY(-2px) scale(1.12);box-shadow:0 0 0 3px #fff,0 0 14px 4px rgba(244,162,97,.9);color:#111}
+.ty-kb .f0,.ty-kb .f7{background:rgba(231,111,81,.35)}.ty-kb .f1,.ty-kb .f6{background:rgba(233,196,106,.35)}.ty-kb .f2,.ty-kb .f5{background:rgba(42,157,143,.35)}.ty-kb .f3,.ty-kb .f4{background:rgba(69,123,157,.4)}.ty-kb .f8,.ty-kb .w{background:rgba(127,127,127,.3)}
+.ty-kb .k.on.f0,.ty-kb .k.on.f7{background:#e76f51}.ty-kb .k.on.f1,.ty-kb .k.on.f6{background:#e9c46a}.ty-kb .k.on.f2,.ty-kb .k.on.f5{background:#2a9d8f}.ty-kb .k.on.f3,.ty-kb .k.on.f4{background:#7fb3d5}.ty-kb .k.on.f8,.ty-kb .k.on.w{background:#ddd}
+.ty-fn{text-align:center;margin-top:6px;font-weight:500;opacity:.85}
+.ty-weak{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;border:1px dashed rgba(231,111,81,.6);margin:14px 0}.ty-weak>div{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.ty-key{display:inline-flex;flex-direction:column;align-items:center;min-width:38px;padding:4px 8px;border-radius:9px;background:rgba(231,111,81,.18);font:700 18px/1.1 ui-monospace,monospace}.ty-key small{font:500 11px system-ui;opacity:.8}
+.ty-chart{width:100%;max-width:640px;height:auto;display:block}.ty-chart .ax{stroke:rgba(127,127,127,.4);fill:none}.ty-chart .ln{stroke:#2a9d8f;stroke-width:2.5;fill:none;stroke-linejoin:round}.ty-chart .ar{fill:rgba(42,157,143,.15)}.ty-chart circle{fill:#2a9d8f}.ty-chart text{fill:currentColor;font:700 13px system-ui}
 .ty-kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start}.ty-kpi div{padding:12px;border-radius:14px;background:rgba(127,127,127,.09);display:flex;flex-direction:column;gap:4px}.ty-kpi b{font-size:22px}.ty-kpi small{opacity:.75}
 </style>"""
     body = f"""<h1>🗣️ <span lang="ar">مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة</span><span lang="en">English trainer: dictation and typing speed</span></h1>
