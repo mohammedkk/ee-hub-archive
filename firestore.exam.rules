@@ -1568,12 +1568,14 @@ service cloud.firestore {
     }
 
     // English typing certificates (/english/, assets/english-type.js): anyone holding the code can check one (a get, never a list),
-    // the holder lists their own. Made only by its signed-in holder, under the name on their profile, with a score that can earn one:
+    // the holder lists their own, and the honour board lists those who agreed. Made only by its signed-in holder, under the name on their profile, with a score that can earn one:
     // a timed test of 1, 2 or 3 minutes, 15–200 words a minute, 85% accuracy or more. Never changed; the holder or the developer deletes it
     match /typingCerts/{id} {
       allow get: if id.matches('^[A-Z0-9]{10}$');
-      allow list: if verified() && (resource.data.uid == request.auth.uid || owner());
-      allow create: if verified() && id.matches('^[A-Z0-9]{10}$') && request.resource.data.keys().hasOnly(['uid', 'name', 'wpm', 'acc', 'grade', 'topic', 'mode', 'dur', 'at'])
+      // the honour board: a signed-in person sees the twenty best of those who chose to show their name (pub), no more
+      allow list: if verified() && (resource.data.uid == request.auth.uid || owner() || (resource.data.pub == true && request.query.limit != null && request.query.limit <= 20));
+      allow create: if verified() && id.matches('^[A-Z0-9]{10}$') && request.resource.data.keys().hasOnly(['uid', 'name', 'wpm', 'acc', 'grade', 'topic', 'mode', 'dur', 'at', 'pub'])
+        && request.resource.data.get('pub', false) is bool
         && request.resource.data.keys().hasAll(['uid', 'name', 'wpm', 'acc', 'grade', 'topic', 'mode', 'dur', 'at'])
         && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
         && request.resource.data.name == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('name', '') && request.resource.data.name.size() >= 5

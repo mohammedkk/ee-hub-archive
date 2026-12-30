@@ -93,7 +93,7 @@ function setup() {
     <div class="en-set"><span>${bi("المدة", "Time")}:</span>${DUR.map(d => seg("d", d[0], d[1], d[2])).join("")}</div>
     <div class="en-set"><span>${bi("دليل لوحة المفاتيح", "Keyboard guide")}:</span>${seg("kb", 1, "⌨️ يظهر الزر التالي", "⌨️ Show the next key")}${seg("kb", 0, "إخفاء", "Hide")}</div>
     <p><button type="button" class="tbtn" id="ty-go">▶️ ${bi("ابدأ الاختبار", "Start the test")}</button></p>
-    ${weakBox()}${chart()}
+    ${weakBox()}${chart()}<div id="ty-hon"></div>
     ${y.mode === "l" && !window.speechSynthesis ? `<p class="en-warn">⚠️ ${bi("متصفحك لا يدعم النطق؛ استخدم طريقة القراءة أو افتح الصفحة في Chrome.", "Your browser cannot speak; use reading, or open the page in Chrome.")}</p>` : ""}
     ${history()}`;
   C.bindTabs();
@@ -103,8 +103,29 @@ function setup() {
   $("ty-go").onclick = () => { if (y.topic === "own") { const t = clean(y.own); if (t.length < 20) { alert(C.ar() ? "اكتب أو الصق نصاً إنجليزياً من 20 حرفاً على الأقل." : "Write or paste an English text of at least 20 characters."); return; } return run({...OWN, p: [t]}, 0, y.mode, y.d); }
     run(T.find(t => t.id === y.topic), y.lv, y.mode, y.d); };
   const wk = $("ty-weak"); if (wk) wk.onclick = () => { const k = weak().map(x => x[0]); run({...tpOf("weak"), p: [drill(k)]}, 0, "r", 0); };
-  bindHistory();
+  bindHistory(); honour();
 }
+
+/* the honour board: the best certificates of those who chose to show their name, one line a person (their best), for signed-in people */
+async function honour() { const box = $("ty-hon"), bi = C.bi, esc = C.esc; if (!box) return; const ex = exApp(), u = await authUser(ex); if (!$("ty-hon")) return;
+  const head = `<h3 class="ty-h">🏆 ${bi("لوحة شرف اختبار السرعة", "Typing test honour board")}</h3>`;
+  if (!u) { box.innerHTML = head + `<p class="muted">${bi("سجّل الدخول لترى لوحة الشرف. يظهر فيها من نال شهادة موثّقة واختار عرض اسمه.", "Sign in to see the honour board: certified students who chose to show their name.")}</p>`; return; }
+  let L = []; try { const q = await ex.firestore().collection("typingCerts").where("pub", "==", true).orderBy("wpm", "desc").limit(20).get(); L = q.docs.map(d => d.data()); } catch (e) { box.innerHTML = ""; return; }
+  const seen = new Set(); L = L.filter(c => !seen.has(c.uid) && seen.add(c.uid));
+  if (!L.length) { box.innerHTML = head + `<p class="muted">${bi("لا أحد في اللوحة بعد. انل شهادة موثّقة واختر عرض اسمك لتكون الأول!", "Nobody yet. Earn a certified result and choose to show your name to be the first!")}</p>`; return; }
+  box.innerHTML = head + `<div class="ty-f"><select id="ty-hm"><option value="">${C.ar() ? "كل الطرق" : "Every way"}</option><option value="r">${C.ar() ? "القراءة" : "Reading"}</option><option value="l">${C.ar() ? "الاستماع" : "Listening"}</option></select>
+      <select id="ty-hp">${[["", "كل الأوقات", "All time"], ["7", "آخر 7 أيام", "Last 7 days"], ["30", "آخر 30 يوماً", "Last 30 days"], ["90", "آخر 3 أشهر", "Last 3 months"]].map(o => `<option value="${o[0]}">${C.ar() ? o[1] : o[2]}</option>`).join("")}</select>
+      <select id="ty-hg"><option value="">${C.ar() ? "كل التقديرات" : "Every grade"}</option>${GR.map(g => `<option value="${g[0]}">${g[3]} ${C.ar() ? g[1] : g[2]}</option>`).join("")}</select>
+      <button type="button" class="tbtn ghost" id="ty-hc">✖ ${bi("مسح التصفية", "Clear")}</button> <small id="ty-hn"></small></div>
+    <div class="tw"><table class="tbl own-f ty-tbl"><thead><tr><th>#</th><th>${bi("الاسم", "Name")}</th><th>${bi("السرعة (كلمة/دقيقة)", "Speed (WPM)")}</th><th>${bi("الدقة", "Accuracy")}</th><th>${bi("التقدير", "Grade")}</th><th>${bi("الموضوع والطريقة", "Topic and way")}</th><th>${bi("التاريخ", "Date")}</th></tr></thead><tbody id="ty-hb2"></tbody></table></div>`;
+  const draw = () => { const m = $("ty-hm").value, p = +$("ty-hp").value, g = $("ty-hg").value, now = Date.now();
+    const R = L.filter(c => (!m || c.mode === m) && (!g || grade(c.wpm)[0] === +g) && (!p || (c.at && c.at.toMillis && now - c.at.toMillis() <= p * 864e5)));
+    $("ty-hb2").innerHTML = R.map((c, i) => { const tp = tpOf(c.topic), gr = grade(c.wpm), mine = c.uid === u.uid;
+      return `<tr${mine ? ' class="ty-me"' : ""}><td class="c">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</td><td>${esc(c.name)}${mine ? ` <small>(${C.ar() ? "أنت" : "you"})</small>` : ""}</td><td><b>${c.wpm}</b></td><td>${c.acc}%</td><td>${gr[3]} ${C.ar() ? gr[1] : gr[2]}</td>
+        <td>${tp.icon || ""} ${esc(C.ar() ? tp.ar || "" : tp.en || "")} · ${c.mode === "l" ? "🎧" : "👁️"}</td><td>${c.at && c.at.toDate ? c.at.toDate().toLocaleDateString(C.ar() ? "ar-IQ" : "en-GB") : ""}</td></tr>`; }).join("")
+      || `<tr><td colspan="7" class="muted">${C.ar() ? "لا نتائج بهذه التصفية." : "No results with these filters."}</td></tr>`;
+    $("ty-hn").textContent = C.ar() ? `يُعرض ${R.length} من ${L.length}` : `Showing ${R.length} of ${L.length}`; };
+  ["ty-hm", "ty-hp", "ty-hg"].forEach(id => $(id).onchange = draw); $("ty-hc").onclick = () => { ["ty-hm", "ty-hp", "ty-hg"].forEach(id => $(id).value = ""); draw(); }; draw(); }
 
 /* the weakest keys, with a drill made of them */
 function weakBox() { const w = weak(), bi = C.bi; if (!w.length) return "";
@@ -213,7 +234,7 @@ function run(tp, lv, mode, dur) {
       ${rec && real ? `<p class="en-good">🎉 ${bi(`رقم قياسي جديد لك في هذا الموضوع! (السابق ${prev})`, `A new record for you on this topic! (was ${prev})`)}</p>` : ""}
       <p class="msg">💡 ${tip}</p>
       ${real && dur >= 60 && s.sec >= 45 && s.wpm >= 15 && s.acc >= 85 ? `<div class="ty-certask">🎓 <b>${bi("تستحق شهادة سرعة الكتابة", "You earned a typing speed certificate")}</b>
-        <span id="ty-cn" class="muted" style="flex-basis:100%"></span><input id="ty-nm" maxlength="60" placeholder="${C.ar() ? "اسمك الثلاثي كما تريده في الشهادة" : "Your full name for the certificate"}" value="${esc(cfg().nm || "")}"><button type="button" class="tbtn" id="ty-cert">🖨️ ${bi("اطبع الشهادة أو احفظها PDF", "Print or save as PDF")}</button></div>`
+        <span id="ty-cn" class="muted" style="flex-basis:100%"></span><input id="ty-nm" maxlength="60" placeholder="${C.ar() ? "اسمك الثلاثي كما تريده في الشهادة" : "Your full name for the certificate"}" value="${esc(cfg().nm || "")}"><label class="ty-pub" id="ty-publ" hidden><input type="checkbox" id="ty-pub"> ${bi("اعرض اسمي ونتيجتي في لوحة الشرف", "Show my name and result on the honour board")}</label><button type="button" class="tbtn" id="ty-cert">🖨️ ${bi("اطبع الشهادة أو احفظها PDF", "Print or save as PDF")}</button></div>`
         : real ? `<p class="muted">🎓 ${bi("الشهادة تُمنح في الاختبار المحدد بوقت (دقيقة أو أكثر) لمدة 45 ثانية على الأقل بسرعة 15 كلمة/دقيقة ودقة 85% فأكثر.", "The certificate is given for a timed test (1 minute or more) of at least 45 seconds at 15 WPM and 85% accuracy or better.")}</p>` : ""}
       <h3 class="ty-h">${bi("النص وأخطاؤك", "The passage and your mistakes")}</h3><div class="ty-text ty-done" dir="ltr">${mark}</div>
       ${listen ? `<p class="muted" dir="ltr" style="text-align:left">${esc(raw)}</p>` : ""}
@@ -223,10 +244,10 @@ function run(tp, lv, mode, dur) {
     const ce = $("ty-cert"); let who = null;   // {uid, name} when signed in with a name on the profile: the certificate is kept and can be checked
     if (ce) { (async () => { const ex = exApp(), u = await authUser(ex); if (!u) { $("ty-cn").innerHTML = bi("💡 <a href=\"/account.html\">سجّل الدخول</a> لتحصل على شهادة موثّقة باسم حسابك يمكن لأي جهة التحقق منها برمز QR.", "💡 <a href=\"/account.html\">Sign in</a> for a certificate under your account's name that anyone can check by QR code."); return; }
         try { const p = await ex.firestore().collection("profiles").doc(u.uid).get(), nm = p.exists && String(p.data().name || "").trim();
-          if (nm && nm.length >= 5) { who = {uid: u.uid, name: nm}; $("ty-nm").value = nm; $("ty-nm").readOnly = true; $("ty-cn").innerHTML = bi("✅ تُصدر الشهادة موثّقة باسم حسابك، برمز تحقق وQR.", "✅ The certificate is issued under your account's name, with a check code and QR."); } } catch (e) {} })();
+          if (nm && nm.length >= 5) { who = {uid: u.uid, name: nm}; $("ty-nm").value = nm; $("ty-nm").readOnly = true; $("ty-publ").hidden = false; $("ty-cn").innerHTML = bi("✅ تُصدر الشهادة موثّقة باسم حسابك، برمز تحقق وQR.", "✅ The certificate is issued under your account's name, with a check code and QR."); } } catch (e) {} })();
       ce.onclick = async () => { const nm = $("ty-nm").value.trim(); if (nm.split(/\s+/).length < 2) { $("ty-nm").focus(); alert(C.ar() ? "اكتب اسمك الثلاثي أولاً." : "Write your full name first."); return; }
         cfg().nm = nm; C.save(ST); ce.disabled = true; let id = "";
-        if (who) { const ex = exApp(); try { id = newId(); await ex.firestore().collection("typingCerts").doc(id).set({uid: who.uid, name: who.name, wpm: s.wpm, acc: s.acc, grade: g[2], topic: tp.id.slice(0, 12), mode, dur, at: firebase.firestore.FieldValue.serverTimestamp()}); } catch (e) { id = ""; console.warn(e); } }
+        if (who) { const ex = exApp(); try { id = newId(); await ex.firestore().collection("typingCerts").doc(id).set({uid: who.uid, name: who.name, wpm: s.wpm, acc: s.acc, grade: g[2], topic: tp.id.slice(0, 12), mode, dur, pub: !!$("ty-pub").checked, at: firebase.firestore.FieldValue.serverTimestamp()}); } catch (e) { id = ""; console.warn(e); } }
         await cert({nm: who && id ? who.name : nm, s, g, tp, mode, dur, id}); ce.disabled = false; }; }
     const sh = $("ty-share"); if (sh) sh.onclick = async () => { const url = "https://mohammedkk.github.io/english/?t", t = C.ar()
         ? `⌨️ سرعتي في الكتابة بالإنجليزية: ${s.wpm} كلمة في الدقيقة بدقة ${s.acc}% (${g[1]}). جرّب اختبار السرعة في بوابة الهندسة الكهربائية:`

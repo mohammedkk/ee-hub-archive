@@ -289,6 +289,11 @@ test('Typing certificates: made by the holder under the profile name with a fair
   await assertFails(getDocs(collection(exam.unauthenticatedContext().firestore(),'typingCerts')));
   await assertFails(getDocs(query(collection(dbFor(exam,'tc9','tc9@x.iq'),'typingCerts'),where('uid','==','tc1'))));
   await assertSucceeds(getDocs(query(collection(db,'typingCerts'),where('uid','==','tc1'))));
+  await assertSucceeds(mk('PUBLICAAAA',{pub:true}));await assertFails(mk('PUBLICAAAB',{pub:'yes'}));
+  const o=dbFor(exam,'tc9','tc9@x.iq');
+  await assertSucceeds(getDocs(query(collection(o,'typingCerts'),where('pub','==',true),limit(20))));
+  await assertFails(getDocs(query(collection(o,'typingCerts'),where('pub','==',true),limit(50))));
+  await assertFails(getDocs(query(collection(exam.unauthenticatedContext().firestore(),'typingCerts'),where('pub','==',true),limit(20))));
   await assertFails(deleteDoc(doc(dbFor(exam,'tc9','tc9@x.iq'),'typingCerts/ABCDEFGHJK')));await assertSucceeds(deleteDoc(doc(db,'typingCerts/ABCDEFGHJK')));
 });
 

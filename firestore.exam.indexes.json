@@ -1,7 +1,47 @@
 {
   "indexes": [
-    {"collectionGroup": "profiles", "queryScope": "COLLECTION", "fields": [{"fieldPath": "stage", "order": "ASCENDING"}, {"fieldPath": "name", "order": "ASCENDING"}]},
-    {"collectionGroup": "profiles", "queryScope": "COLLECTION", "fields": [{"fieldPath": "role", "order": "ASCENDING"}, {"fieldPath": "name", "order": "ASCENDING"}]}
+    {
+      "collectionGroup": "profiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "stage",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "name",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "profiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "role",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "name",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "typingCerts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pub",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "wpm",
+          "order": "DESCENDING"
+        }
+      ]
+    }
   ],
   "fieldOverrides": []
 }
