@@ -952,8 +952,12 @@ $("b-file").onchange = async e => {
     const b = JSON.parse(await f.text());
     if (!b.id || !b.key || !Array.isArray(b.questions) || !b.questions.every(q => q.id && "a" in q)) throw new Error("format");
     if (!T.db || !T.user || !navigator.onLine) throw new Error("online-required");
-    await T.db.collection("examBanks").doc(b.id).set({json: JSON.stringify(b), title: b.title, count: b.questions.length, ownerEmail: lowE(T.user.email), updated: firebase.firestore.FieldValue.serverTimestamp()});
-    T.banks[b.id] = b; drawBanks();
+    b.ownerEmail = lowE(T.user.email);
+    // a bank whose encrypted pack is not among the site's files gets one in the database, or its students could not open the exam
+    if (!(await fetch(`/exam/banks/${encodeURIComponent(b.id)}.pack.json`, {method: "HEAD"}).then(r => r.ok, () => false))) {
+      const {pack} = await X.makePack(b); await T.db.collection("examPacks").doc(b.id).set({...pack, ownerEmail: b.ownerEmail, at: firebase.firestore.FieldValue.serverTimestamp()}); }
+    await T.db.collection("examBanks").doc(b.id).set({json: JSON.stringify(b), title: b.title, count: b.questions.length, ownerEmail: b.ownerEmail, updated: firebase.firestore.FieldValue.serverTimestamp()});
+    T.banks[b.id] = b; if (T.allowed && !T.allowed.includes(b.id)) T.allowed.push(b.id); drawBanks();
     m.className = "msg ok"; m.innerHTML = bi(`تم استيراد ${b.questions.length} سؤالاً.`, `Imported ${b.questions.length} questions.`);
   } catch (err) { m.className = "msg err"; m.innerHTML = bi("الملف ليس بنك أسئلة صالحاً (يجب أن يكون ملف teacher.json فيه الإجابات).", "Not a valid bank file (it must be the teacher.json file with answers)."); }
 };

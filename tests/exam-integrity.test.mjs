@@ -58,3 +58,9 @@ test('digital simulator truth table tasks are reconstructed and strictly graded'
  const key=X.pracKey(cfg2.prac,seed,true), all={...ans,...Object.fromEntries(Object.entries(key).map(([id,q])=>[id,q.a]))};
  const g=X.assessPaper(bank,cfg2,seed,ids,all);assert.equal(g.matches,true);assert.equal(g.ok,9);assert.equal(X.gradeOne(key['sim-1'],key['sim-1'].a+'-'),0);
 });
+
+test('a large bank is packed, and opens again without its answers',async()=>{
+ const big={id:'big',title:{ar:'x',en:'x'},experiments:{},questions:Array.from({length:200},(_,i)=>({id:'q'+i,x:1,ty:'num',t:'س'.repeat(1000),a:i,tol:3,why:'w'}))};
+ const {key,pack}=await X.makePack(big);assert.ok(pack.ct.length>400000);
+ const qs=await X.decryptPack(pack,key);assert.equal(qs.length,200);assert.equal(qs[5].id,'q5');assert.equal(qs.some(q=>'a' in q||'tol' in q||'why' in q),false);
+});
