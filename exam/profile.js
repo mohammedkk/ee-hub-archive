@@ -204,7 +204,7 @@
   const phDue = () => !!(window.SiteNav && SiteNav.phoneDue && SiteNav.phoneDue());   // asked for from level 3 only
   function missing(p) {
     const m = [], need = (ok, ar, en) => { if (!ok) m.push([ar, en]); };
-    need(String(p.name || "").trim().split(/\s+/).length >= 3, "الاسم الثلاثي", "Full name (three parts)");
+    need(X.realName(p.name), "الاسم الثلاثي", "Full name (three parts)");
     need(p.handle && p.handle !== autoH(p.email) && !new RegExp("^" + autoH(p.email).slice(0, 15).replace(/\./g, "\\.") + "\\d{4}$").test(p.handle), "اسم المستخدم (يوزر) من اختيارك", "A username of your choice");
     need(p.univ || /^(خريج إعدادية|بلا مرحلة)$/.test(p.stage), p.role === "tch" ? "الجامعة أو المؤسسة" : "الجامعة", "University");
     need(p.dept || /^(خريج إعدادية|بلا مرحلة)$/.test(p.stage), "القسم", "Department"); need(p.spec || /^(خريج إعدادية|بلا مرحلة)$/.test(p.stage), "التخصص", "Specialisation");
@@ -444,6 +444,7 @@
     $("pf-save").onclick = async () => {
       const held = k => LK.includes(k), name = held("name") ? p.name : $("pf-name").value.trim().slice(0, 80), h = held("handle") ? low(p.handle) : low($("pf-handle").value), bio = held("bio") ? p.bio || "" : $("pf-bio").value.trim().slice(0, 300); if (held("photo")) photo = p.photo || "";
       if (!name) return say(bi("اكتب اسمك.", "Type your name."));
+      if (!held("name") && name !== p.name && !X.realName(name)) return say(bi("اكتب اسمك الثلاثي بالحروف (ثلاثة أجزاء على الأقل، كل جزء حرفان أو أكثر)، لا رموزاً.", "Type your full name in letters (three parts or more), not symbols."));
       if (h !== low(p.handle) && !HANDLE.test(h)) return say(bi("اسم المستخدم من 3 إلى 20: أحرف إنجليزية صغيرة وأرقام و _ و . فقط.", "Username: 3–20 of a–z, 0–9, _ and ."));
       const sb = $("pf-save"), sl = sb.innerHTML; sb.disabled = true; sb.innerHTML = `⏳ ${bi("جارٍ الحفظ…", "Saving…")}`;
       try {

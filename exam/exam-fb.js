@@ -80,7 +80,7 @@
     nosite: bi(`سجّل الدخول في التطبيق أولاً، ثم ارجع إلى هنا. <a class="btn" href="${loginHref()}">دخول التطبيق</a>`, `Sign in to the app first, then come back. <a class="btn" href="${loginHref()}">App sign-in</a>`),
     mismatch: bi(`يجب الدخول إلى الامتحانات بنفس بريدك في التطبيق: <b dir="ltr">${esc(g.site || "")}</b>`, `Use the same email as in the app: <b dir="ltr">${esc(g.site || "")}</b>`),
     verify: bi("بقي تأكيد بريدك مرة واحدة فقط، للبوابة والامتحانات معاً. افتح أحدث رسالة تأكيد في بريدك (وانظر في غير المرغوب) واضغط الرابط، ثم أعد تحميل هذه الصفحة. <button class=\"btn ghost\" type=\"button\" data-resend>أعد الإرسال</button>", "Confirm your email once, for both the portal and the exams. Tap the link in the newest confirmation email (check Spam), then reload this page. <button class=\"btn ghost\" type=\"button\" data-resend>Send again</button>"),
-    notapproved: bi(`حسابك ليس حساب طالب موثّق بعد. اطلب التوثيق من صفحة ملفي (الجامعة والقسم والمرحلة)، ثم انتظر الموافقة. <a class="btn" href="/exam/me.html">👤 ملفي</a>`, `You are not an approved student yet. Request it from your profile page. <a class="btn" href="/exam/me.html">👤 My profile</a>`)
+    notapproved: bi(`حسابك ليس حساب طالب موثّق بعد. اطلب التوثيق من «صفحتي» (الجامعة والقسم والمرحلة)، ثم انتظر الموافقة. <a class="btn" href="/account.html">👤 صفحتي</a>`, `You are not an approved student yet. Request it from My page. <a class="btn" href="/account.html">👤 My page</a>`)
   })[g.why] || "";
 
   const errMsg = e => {

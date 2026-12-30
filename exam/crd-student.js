@@ -63,7 +63,7 @@ S.form = (box, o) => { const v = o.v || {};
   const $ = id => box.querySelector("#" + id), say = (h, ok) => { const m = $("cn-m"); if (!m) return; m.hidden = false; m.className = "msg " + (ok ? "ok" : "err"); m.innerHTML = h; }; box.scrollIntoView({block: "center"});
   $("cn-x").onclick = () => { box.innerHTML = ""; };
   $("cn-ok").onclick = async ev => { const b = ev.currentTarget, w = {...v, name: words($("cn-n").value), email: low($("cn-e").value)}; if (!o.lock) ["stage", "section", "shift"].forEach(k => { w[k] = $("cn-" + k).value; });
-    if (w.name.split(" ").length < 3) return say(bi("اكتب الاسم الثلاثي على الأقل.", "Write at least three names.")); if (!S.mail(w.email)) return say(bi("البريد غير صحيح. تأكد من كتابته.", "The email is not right."));
+    if (!X.realName(w.name)) return say(bi("اكتب الاسم الثلاثي على الأقل.", "Write at least three names.")); if (!S.mail(w.email)) return say(bi("البريد غير صحيح. تأكد من كتابته.", "The email is not right."));
     if (!confirm(tx(`إنشاء حساب لـ ${w.name} وإرسال رابط كلمة السر إلى:\n${w.email}\n\nتأكد من البريد: من يملكه يدخل الحساب.`, `Create an account for ${w.name} and send the password link to:\n${w.email}\n\nCheck it: whoever owns this email opens the account.`))) return;
     b.disabled = true; say(bi("جارٍ الإنشاء…", "Creating…"), true); try { await o.ok(w, say); } catch (x) { say(why(x)); } b.disabled = false; }; };
 
