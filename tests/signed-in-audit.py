@@ -40,6 +40,8 @@ def bad(v,k=''):
     if isinstance(v,list): return [bad(x,k) for x in v]
     return P if isinstance(v,str) and k not in KEEP else v
 O='mhmdhmazahkut@gmail.com'
+MK={**{'t%d'%i:18 for i in range(1,6)},'s1':50,'s2':20,'s3':10,'e1':25,'e2':15,'e3':10,'e4':10,'e5':15}
+n_=datetime.date.today(); ay='%d-%d'%((n_.year,n_.year+1) if n_.month>=9 else (n_.year-1,n_.year))
 def full():
     s=seed(4); e=s['exam']; D='depts/'+DID
     cls={'name':'ش','subjectName':'م','subjectId':'sj','teacher':'ا','ownerEmail':'crd@x.iq','code':'ABCDEF','stage':'الأولى','section':'أ','shift':'صباحي','at':T(-3)}
@@ -62,6 +64,8 @@ def full():
     e[D+'/tt/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','ay':'2026-2027','pub':True,'by':'crd@x.iq','at':T(-3),'cells':[{'d':d,'s':0,'c':'x','t':'x','te':'crd@x.iq','h':'x','k':'x'} for d in range(6)]}   # a timetable, and changes to it on one date
     e[D+'/ttx/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','by':'crd@x.iq','at':T(-1),'L':[{'i':'x%d'%n,'k':k,'d':(datetime.date.today()+datetime.timedelta(days=n)).isoformat(),'f':'08:30','e':'10:30','c':'x','t':'x','te':'crd@x.iq','h':'x','kd':'x','w':'x','nt':'x','ne':'','to':{'d':(datetime.date.today()+datetime.timedelta(days=n+1)).isoformat(),'f':'10:30','e':'12:30','h':'x'}} for n,k in enumerate(('off','move','hall','sub'))]}
     for n,(k,st) in enumerate((('move','new'),('off','new'),('move','no'))): e[D+'/ttReqs/q%d'%n]={'em':'crd@x.iq','n':'x','rid':'الأولى_أ_صباحي','st':st,'reply':'x' if st!='new' else '','at':T(-1),'x':{'i':'x','k':k,'d':(datetime.date.today()+datetime.timedelta(days=5+n)).isoformat(),'f':'08:30','e':'10:30','c':'x','t':'x','te':'crd@x.iq','h':'x','kd':'x','w':'x','to':{'d':(datetime.date.today()+datetime.timedelta(days=9)).isoformat(),'f':'10:30','e':'12:30','h':'x'}}}   # a teacher's requests to change a lecture
+    # teachers' evaluations: one waiting for the head, one returned, of a registered teacher and of a name in the timetable only
+    e['depts/'+DID+'/evals/a']={'ay':ay,'te':'t2@x.iq','n':'x','m':MK,'ev':[{'a':'x','n':1,'d':'x','note':'x'}],'note':'x','st':'sent','by':'crd@x.iq','byName':'x','at':T(-1),'lg':'x'}
     e['profiles/lockedperson1']={'email':'lk@x.iq','name':'x','handle':'lkd','bio':'x','role':'tch','univ':P,'college':P,'dept':P,'title':'x','lock':['name','title'],'joined':T(-5),'lastSeen':T(-1)}   # details the developer locked, and a request to change them
     e['fixReqs/lockedperson1']={'email':'lk@x.iq','name':'x','want':{'name':'x','title':'x'},'note':'x','st':'new','at':T(-1)}
     e['classes/c1/board/b1']={'title':'x','text':'x','pin':True,'by':'crd@x.iq','byName':'x','at':T(-1)}; e[D+'/ann/a2']={'title':'x','text':'x','to':'all','src':'dean','byName':'x','by':'crd@x.iq','at':T(-1)}
@@ -106,6 +110,13 @@ async def main():
                 n = len(p.errs)
                 if t: await p.evaluate("t=>{const b=[...document.querySelectorAll('main button[data-tab]')].find(b=>b.dataset.tab===t&&(b.offsetParent||b.closest('.dk-nav')));b&&b.click()}", t); await p.wait_for_timeout(450)
                 await p.evaluate("document.querySelectorAll('main details').forEach(d=>d.open=true)"); await p.wait_for_timeout(150)
+                # a teacher's file: each of its parts
+                for i in range(await p.locator('[data-pf]').count() if t == 'tch' else 0):
+                    await p.evaluate("i=>document.querySelectorAll('[data-pf]')[i].click()", i); await p.wait_for_timeout(500)
+                    for ft in ('pg', 'cr', 'ac', 'ev'):
+                        await p.evaluate("f=>document.querySelector(`[data-ft=${f}]`).click()", ft); await p.wait_for_timeout(120); q = await p.evaluate(CHECK); shown += q['txt']
+                        if q['raw'] or q['js'] or q['ran'] or q['ovf'] > 1: bad += 1; print('✗', role, url, 'tch file', ft, q)
+                    await p.evaluate("document.querySelector('[data-close]').click()"); await p.wait_for_timeout(300)
                 r = await p.evaluate(CHECK); shown += r["txt"]; w = [k for k, v in (("HTML injected " + str(r["raw"][:2]), r["raw"]), ("javascript: link", r["js"]), ("injected script ran", r["ran"]), ("sideways scroll %s px" % r["ovf"], r["ovf"] > 1), ("script error " + str(p.errs[0 if not t else n:][:2]), p.errs[0 if not t else n:])) if v]
                 bad += bool(w); print("✗" if w else "✓", role, url, t or "", "; ".join(w), flush=True)
             await p.context.close()

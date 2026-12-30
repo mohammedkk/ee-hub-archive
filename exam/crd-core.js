@@ -31,6 +31,8 @@ C.LEVELS = [
     ["متابعة حضور الطلبة في القاعات الامتحانية", "Follow attendance in the exam halls"],
     ["نقل الطالب من شعبة إلى شعبة، ورفعه من القوائم", "Move a student between sections, or take them off the lists"],
     ["نقل الطالب بين الدراسة الصباحية والمسائية", "Move a student between morning and evening study"],
+    ["ملف لكل أستاذ في القسم: صفحته ومقرراته وشُعبه ونشاطاته", "A file for each teacher: page, courses, sections and activity"],
+    ["تقييم أداء الأساتذة سنوياً ورفعه إلى رئيس القسم", "Evaluate the teachers yearly and send it to the head of the department"],
     ["إضافة أساتذة القسم مباشرة", "Add the department's teachers directly"],
     ["استلام درجات الأساتذة النهائية وإعداد كشوف النتائج", "Collect the teachers' final marks and prepare the result sheets"],
     ["الرد على اعتراضات الطلبة على الدرجات", "Answer students' objections to marks"],
