@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#0b4f6c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/assets/sub.css">
-<link rel="stylesheet" href="/exam/exam.css?v=2031e9b5">
-<link rel="stylesheet" href="/exam/desk.css?v=fe819dfd">
+<link rel="stylesheet" href="/exam/exam.css?v=9a75254a">
+<link rel="stylesheet" href="/exam/desk.css?v=98807165">
 <script>(()=>{const r=document.documentElement;let l='ar',m='auto';try{l=localStorage.getItem('mhk-lang')||'ar';m=localStorage.getItem('mhk-mode')||'auto'}catch(e){}
 r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';
 const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',hour:'numeric',hour12:false}).format(new Date());
@@ -20,17 +20,17 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <style>
 .lv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
 .lv-code{font:700 26px/1 ui-monospace,Consolas,monospace;letter-spacing:6px;text-align:center;direction:ltr;width:100%;max-width:260px}
-.lv-cls{display:grid;gap:6px;margin:6px 0}.ex .lv-cls label,.ex .lv-rad{display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:500;justify-content:flex-start}.ex .lv-rad input,.ex .lv-cls input{width:auto;min-height:0;margin:0}
+.lv-cls{display:grid;gap:6px;margin:6px 0}.ex .lv-cls label,.ex .lv-rad{display:flex;flex-direction:row;gap:8px;align-items:center;font-weight:500;justify-content:flex-start}.ex .lv-rad input,.ex .lv-cls input{width:24px;height:24px;min-height:0;margin:0;flex:none}.ex .lv-cls label,.ex .lv-rad{min-height:44px}
 .ex .card>label{margin:8px 0}
 .ex input[type=datetime-local]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line,#c5d0d8);border-radius:10px;background:var(--bg,#fff);color:inherit;min-height:44px;box-sizing:border-box;width:100%}[data-theme=dark] .ex input[type=datetime-local]{color-scheme:dark;background:#0f2530}
 .lv-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lv-t{border-collapse:collapse;width:100%;font-size:15px}
 .lv-t th,.lv-t td{padding:8px 10px;border-bottom:1px solid rgba(127,127,127,.28);text-align:start}
-.lv-live{color:#e5372c;font-weight:700}.lv-ended{opacity:.7}
+.lv-live{color:light-dark(#c62828,#ff8a80);font-weight:700}.lv-ended{opacity:.7}
 </style>
 </head>
 <body>
 <header class="top"><div class="w"><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="30" height="30"><span lang="ar">بوابة الهندسة الكهربائية</span><span lang="en">Electrical Engineering Hub</span></a>
-<div class="acts"><button id="lng" type="button">English</button></div></div></header>
+<div class="acts"><span id="acc"></span><button id="lng" type="button">English</button></div></div></header>
 <main class="ex" style="max-width:1100px">
 <h1><span lang="ar">🔴 الجلسات المباشرة</span><span lang="en">🔴 Live sessions</span></h1>
 <p class="lead"><span lang="ar">يشرح الأستاذ أو مقرر القسم المختبر أو أي صفحة من البوابة مباشرة، وصفحة الطالب تتبع صفحته خطوة بخطوة: الصفحة نفسها والتجربة نفسها والأسلاك والقيم نفسها. الصوت ومشاركة الشاشة عبر رابط Google Meet أو Zoom أو Teams.</span><span lang="en">A teacher or the department coordinator explains a lab or any page of the portal live, and each student's page follows step by step: the same page, experiment, cords and values. Voice and screen sharing go through a Google Meet, Zoom or Teams link.</span></p>
@@ -38,7 +38,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <div id="lv-root"><p class="lead"><span lang="ar">جارٍ التحميل…</span><span lang="en">Loading…</span></p></div>
 </main>
 <script src="/exam/lib/qrcode.min.js"></script>
-<script src="/exam/exam-core.js?v=30694cf9"></script>
+<script src="/exam/exam-core.js?v=56261083"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
@@ -46,9 +46,11 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
 <script src="/assets/alerts.js?v=a114a750"></script>
 <script src="/exam/exam-fb.js?v=85a462e4"></script>
-<script src="/exam/desk.js?v=9dd1650b"></script>
-<script src="/assets/live.js?v=3085e415"></script>
-<script src="/exam/live-page.js?v=6b0e2e7e"></script>
+<script data-cards="#lv-root" src="/exam/desk.js?v=4152c1d2"></script>
+<script src="/assets/bell.js"></script>
+<script src="/assets/sitenav.js"></script>
+<script src="/assets/live.js?v=74ccd563"></script>
+<script src="/exam/live-page.js?v=06bfea02"></script>
 <script src="/assets/tables.js?v=e4b2981f"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});

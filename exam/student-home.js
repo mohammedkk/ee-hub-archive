@@ -103,7 +103,7 @@ function draw() {
   if (!sh) return; const p = nameOf(), w = String(p.name).trim().split(/\s+/), first = /^(عبد|أبو|ابو)$/.test(w[0]) && w[1] ? w[0] + " " + w[1] : w[0], h = +new Intl.DateTimeFormat("en-GB", {hour: "numeric", hour12: false, timeZone: "Asia/Baghdad"}).format(new Date()), am = h >= 4 && h < 12, q = pressing(), m = avg(), lb = D.labs;
   const photo = /^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/.test(p.photo) ? p.photo : "";
   put($("sh-who"), `${photo ? `<img class="sh-av" src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="sh-av" aria-hidden="true">${esc(first.slice(0, 1))}</span>`}<div><h1>${am ? bi("صباح الخير، ", "Good morning, ") : bi("مساء الخير، ", h >= 18 || h < 4 ? "Good evening, " : "Good afternoon, ")}${esc(first)}</h1><p class="sh-ac">${line(p)}</p></div>`);
-  put($("sh-sw"), X.posts(U).slice(1).map(x => `<a href="${x[0]}">${bi(x[1], x[2])}</a>`).join(""));
+  put($("sh-sw"), X.posts(U).slice(1).map(x => `<a href="${x[0]}">${bi(x[1], x[2])}</a>`).join("") + X.quickBtn()); X.quickLoad();
   sh.classList.toggle("no-ex", !D.ex);   // no exam open: its card gives way to what is coming
   put($("sh-now"), `<p>${q[0]}</p>${q[1][0] === "/" ? `<a class="sh-go" href="${q[1]}">${bi(q[2], q[3])}</a>` : `<button type="button" class="sh-go" data-go="${q[1]}">${bi(q[2], q[3])}</button>`}`);
   if ($("sh-dial")) put($("sh-dial"), dial()); if ($("sh-dial") && D.lvl && !sh.dataset.up) { sh.dataset.up = 1; setTimeout(() => sh && put($("sh-dial"), dial()), 0); const n = $("sh-dial").querySelector(".sh-nd"); if (n) { delete last["sh-dial"]; const t = dial().match(/rotate\(([\d.]+)deg/); void n.getBoundingClientRect(); n.style.transform = `rotate(${t ? t[1] : 0}deg)`; last["sh-dial"] = dial(); } }

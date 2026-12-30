@@ -409,6 +409,9 @@ X.postOf = u => { const em = String((u && u.email) || "").toLowerCase(), g = k =
 X.posts = u => { const r = X.postOf(u), o = r.k === "own", t = r.k === "tch"; return [["/account.html", "صفحتي", "My page"], o && ["/exam/teacher.html?admin", "لوحة المطور", "Developer dashboard"], (t || o) && ["/exam/teacher.html", "لوحة الأستاذ", "Teacher dashboard"],
   (r.crd || r.dep || r.head || o) && ["/exam/coordinator.html", r.head ? "لوحة رئيس القسم" : r.dep ? "لوحة وكيل المقرر" : "لوحة مقرر القسم", r.head ? "Head's dashboard" : r.dep ? "Deputy's dashboard" : "Coordinator dashboard"], (r.exc || o) && ["/exam/committee.html", "اللجنة الامتحانية", "Exam committee"],
   r.k === "stu" && ["/exam/my-section.html", "صفحة الشعبة", "Section page"], r.rep && ["/exam/dept.html#rep", "تمثيل الشعبة", "Representative"], (t || r.k === "stu") && ["/exam/dept.html", "خدمات القسم", "Department services"]].filter(Boolean); };
+// the magnifier of the quick jump (exam/quick.js) in that row, and the file behind it
+X.quickBtn = () => `<button type="button" data-quick aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5"/></svg>${X.bi("الانتقال السريع", "Quick jump")}<kbd>Ctrl K</kbd></button>`;
+X.quickLoad = () => { if (window.MHKQuick || document.getElementById("qk-js")) return; const s = document.createElement("script"); s.id = "qk-js"; s.src = "/exam/quick.js"; document.head.append(s); };
 X.isAdmin = u => !!u && X.ADMINS.includes((u.email || "").toLowerCase()) && (u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com"));
 X.BASE = location.origin;
 // public role card: exam project roleOf/{sha256(email)} = {r: "stu" | "tch" | "sub"} — lets every page know the role of
