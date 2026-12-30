@@ -247,3 +247,20 @@ test('the section\'s board: its teacher writes, its accepted students read',asyn
   await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,'classes/k1'),{name:'k',ownerEmail:mail('tch')});await setDoc(doc(d,'classes/k1/members/ali'),{uid:'ali',email:mail('ali'),status:'approved'});await setDoc(doc(d,'classes/k1/members/sara'),{uid:'sara',email:mail('sara'),status:'pending'})});
   const b=(u,i,o={})=>setDoc(doc(db(u),'classes/k1/board',i),{title:'t',text:'x',pin:false,by:mail(u),byName:u,at:now(),...o}),r=u=>getDocs(collection(db(u),'classes/k1/board'));await yes(b('tch','1'));await no(b('ali','2'));await no(b('c1','3'));await no(b('tch','4',{by:mail('ali')}));await no(b('tch','5',{title:''}));await no(b('tch','6',{html:'x'}));
   await yes(r('tch'));await yes(r('ali'));await no(r('sara'));await no(r('c1'));await yes(updateDoc(doc(db('tch'),'classes/k1/board/1'),{pin:true}));await no(updateDoc(doc(db('tch'),'classes/k1/board/1'),{title:'z'}));await no(updateDoc(doc(db('ali'),'classes/k1/board/1'),{pin:false}));await yes(deleteDoc(doc(db('tch'),'classes/k1/board/1')))});
+test('the official list decides a linked student\'s section: neither the page nor the join code gets around it',async()=>{
+  const DD='depts/واسط~الهندسه-الكهربائيه',C=(id,sec,x={})=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'classes',id),{name:id,ownerEmail:mail('tch'),code:id,stage:'الأولى',section:sec,shift:'صباحي',...x}));
+  await C('ka','أ');await C('kb','ب');await env.withSecurityRulesDisabled(async c=>{const d=c.firestore();await setDoc(doc(d,'teachers',mail('tch')),{banks:[],inst:'جامعة واسط',dept:'قسم الهندسة الكهربائية'});
+    for(const k of ['أ','ب'])await setDoc(doc(d,DD,'rolls','الأولى_'+k+'_صباحي'),{stage:'الأولى',section:k,shift:'صباحي',st:{}});
+    await setDoc(doc(d,DD,'people',mail('ali')),{name:'ali',stage:'الأولى',section:'أ',shift:'صباحي'});
+    for(const u of ['ali','sara'])await setDoc(doc(d,'profiles',u),{email:mail(u),name:u,role:'stu',bio:'',handle:u,...U,stage:'الأولى',section:'أ',shift:'صباحي'})});
+  const pr=(u,o)=>updateDoc(doc(db(u),'profiles',u),o),join=(u,k,st='approved')=>setDoc(doc(db(u),'classes',k,'members',u),{uid:u,email:mail(u),name:u,at:now(),status:st,...(st==='approved'?{auto:true}:{})});
+  await no(pr('ali',{section:'ب'}));await no(pr('ali',{stage:'الثانية'}));await no(pr('ali',{shift:'مسائي'}));await no(pr('ali',{dept:'قسم آخر'}));await no(pr('ali',{univ:'',section:'ب'}));await no(pr('ali',{section:deleteField()}));
+  await yes(pr('ali',{bio:'mine',lastSeen:now()}));await yes(pr('ali',{dept:'الهندسه الكهربائيه'}));await yes(pr('sara',{section:'ب'}));   // spelling is free; sara is on no list yet
+  // a page that names section B by an older slip: still not in B at once, and it may be put right
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'profiles/ali'),{section:'ب'}));await no(join('ali','kb'));await yes(pr('ali',{section:'أ'}));await yes(join('ali','ka'));
+  // not tied to the list of a section that has one: asks, and the teacher answers
+  await no(join('sara','kb'));await yes(join('sara','kb','pending'));
+  // a section with no official list: as before
+  await C('kd','د');await yes(pr('sara',{section:'د'}));await yes(join('sara','kd'));
+  // taken off the lists (the year emptied): the page is their own again
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),DD,'people',mail('ali')),{stage:'',section:'',shift:''}));await yes(pr('ali',{section:'ج'}))});
