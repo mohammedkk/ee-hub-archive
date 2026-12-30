@@ -8,7 +8,9 @@ const X = {};
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- base64url ----------
-X.b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// in pieces: a whole bank is too long to spread into one call (the stack overflows past about 120 KB)
+X.b64u = bytes => { const u = new Uint8Array(bytes); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return X.b64s(s); };
+X.b64s = s => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 X.unb64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 X.packObj = o => X.b64u(enc.encode(JSON.stringify(o)));
 X.unpackObj = s => JSON.parse(dec.decode(X.unb64u(s)));
@@ -47,8 +49,29 @@ X.makePaper = (questions, n, seed, filter, pr) => {
   }
   const used = new Set(pick.map(q => q.id));
   for (const q of X.shuffle(pool, r)) { if (pick.length >= n) break; if (!used.has(q.id)) { pick.push(q); used.add(q.id); } }
-  return X.shuffle(pick, r).map(q => ({...q, ord: q.o ? X.shuffle(q.o.map((_, i) => i), r) : null}));
+  return X.pairUp(X.shuffle(pick, r), pool).map(q => ({...q, ord: q.o ? X.shuffle(q.o.map((_, i) => i), r) : null}));
 };
+
+/* Readings of one circuit (questions with the same q.g) are asked together, so the student builds it once: the partner takes
+   the place of another question of the same kind (practical or theory), and the group is asked in a row, in the bank's order.
+   The paper's length and its share of practical questions stay the same; a bank without groups is not touched. */
+X.pairUp = (list, pool) => {
+  if (!list.some(q => q.g)) return list;
+  const kind = q => q.c || "p", out = list.slice(), kept = new Set();
+  for (let i = 0; i < out.length; i++) { const q = out[i]; if (!q || !q.g || kept.has(q.id)) continue; kept.add(q.id);
+    for (const p of pool) { if (p.g !== q.g || p.id === q.id) continue;
+      if (out.some(o => o && o.id === p.id)) { kept.add(p.id); continue; }
+      let j = -1; for (let k = out.length - 1; k >= 0; k--) if (out[k] && !kept.has(out[k].id) && kind(out[k]) === kind(p)) { j = k; break; }
+      if (j < 0) break; out[j] = p; kept.add(p.id); } }
+  const done = new Set(), res = [];
+  out.forEach(q => { if (done.has(q.id)) return; (q.g ? pool.filter(p => p.g === q.g && out.some(o => o.id === p.id)) : [q]).forEach(p => { done.add(p.id); res.push(p); }); });
+  return res;
+};
+// a wrong reading that equals another quantity of the same circuit (from the working, q.why) tells where the meter was put
+X.nearOther = (q, v) => { if (q.ty !== "num" || !q.why) return ""; const x = Number(X.digits(v).trim().replace(",", ".")), a = Number(q.a); if (!Number.isFinite(x) || x <= 0) return "";
+  let best = null; for (const m of String(q.why).matchAll(/([A-Z]+\d*) = (\d+(?:\.\d+)?) (mA|V|kΩ)/g)) { const y = +m[2]; if (m[3] !== q.u || !y || Math.abs(y - a) <= a * .02) continue;
+    const d = Math.abs(x - y) / y; if (d <= .05 && (!best || d < best.d - 1e-9 || (d <= best.d + 1e-9 && m[1] === "IT"))) best = {d, n: m[1]}; }
+  return best ? best.n : ""; };
 
 // ---------- grading (teacher side: needs the key) ----------
 // ans: {questionId: value}; value is the ORIGINAL option index for mcq, true/false for tf, a number for num.
@@ -102,6 +125,7 @@ X.END_WHY = {phone: ["استعمال تطبيق آخر أو موقع أثناء 
   person: ["دخول شخص آخر بدلاً عن الطالب", "Someone else sat in for the student"], place: ["مغادرة القاعة أو تغيير المقعد دون إذن", "Left the hall or changed seat without permission"], rules: ["عدم الالتزام بتعليمات المراقب", "Did not follow the invigilator's instructions"],
   health: ["ظرف صحي أو طارئ", "Health or emergency reason"], tech: ["خلل تقني في جهاز الطالب", "Technical fault in the student's device"], other: ["غير ذلك", "Other"]};
 X.endWhy = (r, en) => (Array.isArray(r.endWhy) ? r.endWhy : []).filter(k => X.END_WHY[k]).map(k => k === "other" && r.endNote ? String(r.endNote) : X.END_WHY[k][en ? 1 : 0]).join(en ? ", " : "، ");
+X.endNote = r => r.forced === "teacher" ? `<br><small>⛔ ${bi("أنهى المراقب الامتحان. السبب: " + esc(X.endWhy(r)), "The invigilator ended the exam. Reason: " + esc(X.endWhy(r, 1)))}</small>` : r.forced === "exits" ? `<br><small>⛔ ${bi("سُلّم الامتحان تلقائياً لتجاوز عدد مرات الخروج المسموح.", "Submitted automatically: too many exits.")}</small>` : "";
 X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   if (!bank || !Array.isArray(bank.questions) || !Number.isInteger(cfg.n) || cfg.n < 1 || cfg.n > 200) return null;
   const bankIds=bank.questions.map(q=>q.id); if(new Set(bankIds).size!==bankIds.length || bankIds.some(id=>typeof id!=="string" || !id.length || (["__proto__","constructor","prototype","prac-R","prac-X"].includes(id) || /^sim-\d+$/.test(id))))return null;

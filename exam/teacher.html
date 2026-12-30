@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b4f6c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/assets/sub.css">
-<link rel="stylesheet" href="/exam/exam.css?v=44ba7fbe">
+<link rel="stylesheet" href="/exam/exam.css?v=d0c8896d">
 <script>(()=>{const r=document.documentElement;let l='ar',m='auto';try{l=localStorage.getItem('mhk-lang')||'ar';m=localStorage.getItem('mhk-mode')||'auto'}catch(e){}
 r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';
 const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Baghdad',hour:'numeric',hour12:false}).format(new Date());
@@ -53,7 +53,9 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 </div>
 <div class="card">
 <div class="row" style="align-items:center"><h3 style="margin:0;flex:1"><span lang="ar">الطلاب</span><span lang="en">Students</span> (<span id="s-count">0</span>)</h3>
+<button class="btn ghost" id="s-min" type="button" hidden>🖨️ <span lang="ar">محضر الامتحان</span><span lang="en">Exam record</span></button>
 <button class="btn ghost" id="s-csv" type="button">⬇️ <span lang="ar">تصدير إلى Excel</span><span lang="en">Export to Excel</span></button></div>
+<div id="s-watch"></div>
 <div id="s-stats"></div>
 <div class="tblw"><table class="tbl"><thead><tr><th>#</th><th><span lang="ar">الاسم</span><span lang="en">Name</span></th><th><span lang="ar">المرحلة</span><span lang="en">Stage</span></th><th><span lang="ar">الحالة</span><span lang="en">Status</span></th><th><span lang="ar">أجاب</span><span lang="en">Answered</span></th><th><span lang="ar">الخروج</span><span lang="en">Exits</span></th><th><span lang="ar">الصحيح</span><span lang="en">Correct</span></th><th><span lang="ar">الدرجة</span><span lang="en">Mark</span></th><th><span lang="ar">العملي</span><span lang="en">Practical</span></th></tr></thead><tbody id="s-rows"></tbody></table></div>
 </div>
@@ -331,10 +333,10 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <h2 id="sc-title"></h2><div class="qrbig" id="sc-qr"></div><p id="sc-sub"></p></div>
 
 <script src="/exam/lib/qrcode.min.js"></script>
-<script src="/exam/exam-core.js?v=abef23a6"></script>
+<script src="/exam/exam-core.js?v=3a1dcdd1"></script>
 <script src="/exam/simtasks.js?v=16a32279"></script>
 <script src="/exam/sim-judge.js?v=a4cc9432"></script>
-<script src="/exam/guard.js?v=57b463d3"></script>
+<script src="/exam/guard.js?v=0d7cca86"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
@@ -350,14 +352,14 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="/exam/crd-core.js?v=8c22089d"></script>
 <script src="/assets/merit.js"></script>
 <script src="/exam/autolists.js?v=a8f90d9a"></script>
-<script src="/exam/teacher.js?v=af646e02"></script>
+<script src="/exam/teacher.js?v=8cf389f7"></script>
 <script src="/exam/match-admin.js?v=8b2f3c20"></script>
 <script src="/exam/role-perms.js?v=178eb422"></script>
 <script src="/exam/roles-admin.js?v=130cf2f8"></script>
 <script src="/exam/owner-live.js?v=d8cee597"></script>
-<script src="/exam/rollmatch.js?v=f384045a"></script>
+<script src="/exam/rollmatch.js?v=b2406643"></script>
 <script src="/exam/markstate.js?v=ff64a79a"></script>
-<script src="/exam/papers.js?v=b8cdbb8c"></script>
+<script src="/exam/papers.js?v=9104f513"></script>
 <script src="/exam/saai.js?v=cf8d5aa5"></script>
 <script src="/exam/owner-profile.js?v=0ef1d128"></script>
 <script src="/exam/problems.js?v=6d3eebb5"></script>
