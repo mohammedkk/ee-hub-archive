@@ -1028,10 +1028,14 @@ service cloud.firestore {
             get(/databases/$(database)/documents/approved/$(email())).data.by == ex().ownerEmail ||
             exists(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)))))); }
       // Teachers query their own sessions; students can fetch a known eligible session, not list all exams.
-      allow get: if mine() || classOk();
-      allow list: if owner() || (teacher() && resource.data.ownerEmail == email());
+      // A colleague the exam's teacher named as its invigilator (inv): sees the attempts while the exam is on, never after it, and may end one.
+      function invig() { return teacher() && email() in ex().get('inv', []) && (ex().status == 'open' || (ex().status == 'running'
+        && request.time < ex().startAt + duration.value(int(ex().dur) * 60 + 600 + int(ex().get('qtx', 0)), 's'))); }
+      allow get: if mine() || classOk() || (teacher() && email() in resource.data.get('inv', []));
+      allow list: if owner() || (teacher() && (resource.data.ownerEmail == email() || email() in resource.data.get('inv', [])));
       allow create: if permittedExam(request.resource.data);
-      allow update: if mine() && request.resource.data.ownerEmail == resource.data.ownerEmail
+      allow update: if mine() && request.resource.data.get('inv', []) is list && request.resource.data.get('inv', []).size() <= 10
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
         && request.resource.data.owner == resource.data.owner
         && request.resource.data.get('classId','') == resource.data.get('classId','')
         && request.resource.data.get('groupId','') == resource.data.get('groupId','')
@@ -1066,6 +1070,15 @@ service cloud.firestore {
         allow write: if mine();
       }
 
+      // One student's own questions, without answers, dealt by the teacher's dashboard at the start: no phone receives the whole bank.
+      match /paper/{uid} {
+        allow read: if mine() || (request.auth.uid == uid && classOk() && ex().status == 'running' &&
+          exists(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.done == false &&
+          (ex().get('lk', 0) != 2 || get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.get('lk', '') != ''));
+        allow write: if mine();
+      }
+
       // The changing code shown on the lab screen (the last few values); only the exam's teacher sees or writes it.
       match /gate/{g} {
         allow read, write: if mine();
@@ -1073,7 +1086,7 @@ service cloud.firestore {
 
       // Each student's attempt (online mode).
       match /att/{uid} {
-        allow read: if mine() || (classOk() && request.auth.uid == uid);
+        allow read: if mine() || (classOk() && request.auth.uid == uid) || invig();
         // registration ends when the teacher presses Start; whoever registered before it may come back
         allow create: if classOk() && request.auth.uid == uid && ex().status == 'open'
           && request.resource.data.keys().hasOnly(['uid', 'name', 'stage', 'joined', 'ans', 'exits', 'done', 'board', 'tk'])
@@ -1093,6 +1106,10 @@ service cloud.firestore {
           // with a clock per question each student's paper runs from their own start: qtx extra seconds on top
           && request.time < ex().startAt + duration.value((int(ex().dur) + int(resource.data.get('extra', 0))) * 60 + 600 + int(ex().get('qtx', 0)), 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans', 'exits', 'done', 'doneAt', 'ids', 'started', 'lastExit', 'forced', 'photo', 'cur', 'qAt', 'ev'])
+          // once the teacher has ended the exam a paper can only be handed in
+          && (ex().status == 'running' || request.resource.data.done == true)
+          // past the allowed exits nothing more is answered: the paper can only be handed in
+          && (resource.data.exits <= int(ex().get('maxExits', 100000)) || request.resource.data.done == true)
           // the device's log is only ever added to
           && (!('ev' in request.resource.data) || (request.resource.data.ev is list && request.resource.data.ev.size() <= 150))
           && (!('ev' in resource.data) || ('ev' in request.resource.data && request.resource.data.ev.size() >= resource.data.ev.size()
@@ -1117,10 +1134,21 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['started']) || request.resource.data.started == request.time)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastExit']) || request.resource.data.lastExit == request.time)
           && (!request.resource.data.done || ('ids' in request.resource.data && request.resource.data.doneAt == request.time)));
+        // the invigilator ends one student's exam and says why; taking it back is the teacher's
+        allow update: if invig() && resource.data.done == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'forced', 'endWhy', 'endNote', 'endBy', 'doneAt'])
+          && request.resource.data.done == true && request.resource.data.forced == 'teacher' && request.resource.data.endBy == email()
+          && request.resource.data.endWhy is list && request.resource.data.endWhy.size() >= 1 && request.resource.data.endWhy.size() <= 12
+          && request.resource.data.endNote is string && request.resource.data.endNote.size() <= 200 && request.resource.data.doneAt == request.time;
         // before the paper opens: "my phone is secured" (the kind of phone and its number)
         allow update: if classOk() && request.auth.uid == uid && resource.data.done == false && ex().status in ['open', 'running']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ph'])
           && request.resource.data.ph is string && request.resource.data.ph.matches('^(ios|android|pc):[a-z0-9]{1,16}$');
+        // the one device that holds the paper (dv): written once; another device may only ask (dvq), and the teacher moves the exam to it
+        allow update: if classOk() && request.auth.uid == uid && resource.data.done == false && ex().status == 'running'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dv', 'dvq'])
+          && (!('dv' in resource.data) || request.resource.data.get('dv', '') == resource.data.dv)
+          && request.resource.data.get('dv', 'a').matches('^[a-z0-9]{1,16}$') && request.resource.data.get('dvq', 'a').matches('^[a-z0-9]{1,16}$');
         allow delete: if mine();
       }
 

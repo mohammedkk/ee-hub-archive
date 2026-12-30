@@ -49,8 +49,29 @@ X.makePaper = (questions, n, seed, filter, pr) => {
   }
   const used = new Set(pick.map(q => q.id));
   for (const q of X.shuffle(pool, r)) { if (pick.length >= n) break; if (!used.has(q.id)) { pick.push(q); used.add(q.id); } }
-  return X.shuffle(pick, r).map(q => ({...q, ord: q.o ? X.shuffle(q.o.map((_, i) => i), r) : null}));
+  return X.pairUp(X.shuffle(pick, r), pool).map(q => ({...q, ord: q.o ? X.shuffle(q.o.map((_, i) => i), r) : null}));
 };
+
+/* Readings of one circuit (questions with the same q.g) are asked together, so the student builds it once: the partner takes
+   the place of another question of the same kind (practical or theory), and the group is asked in a row, in the bank's order.
+   The paper's length and its share of practical questions stay the same; a bank without groups is not touched. */
+X.pairUp = (list, pool) => {
+  if (!list.some(q => q.g)) return list;
+  const kind = q => q.c || "p", out = list.slice(), kept = new Set();
+  for (let i = 0; i < out.length; i++) { const q = out[i]; if (!q || !q.g || kept.has(q.id)) continue; kept.add(q.id);
+    for (const p of pool) { if (p.g !== q.g || p.id === q.id) continue;
+      if (out.some(o => o && o.id === p.id)) { kept.add(p.id); continue; }
+      let j = -1; for (let k = out.length - 1; k >= 0; k--) if (out[k] && !kept.has(out[k].id) && kind(out[k]) === kind(p)) { j = k; break; }
+      if (j < 0) break; out[j] = p; kept.add(p.id); } }
+  const done = new Set(), res = [];
+  out.forEach(q => { if (done.has(q.id)) return; (q.g ? pool.filter(p => p.g === q.g && out.some(o => o.id === p.id)) : [q]).forEach(p => { done.add(p.id); res.push(p); }); });
+  return res;
+};
+// a wrong reading that equals another quantity of the same circuit (from the working, q.why) tells where the meter was put
+X.nearOther = (q, v) => { if (q.ty !== "num" || !q.why) return ""; const x = Number(X.digits(v).trim().replace(",", ".")), a = Number(q.a); if (!Number.isFinite(x) || x <= 0) return "";
+  let best = null; for (const m of String(q.why).matchAll(/([A-Z]+\d*) = (\d+(?:\.\d+)?) (mA|V|kΩ)/g)) { const y = +m[2]; if (m[3] !== q.u || !y || Math.abs(y - a) <= a * .02) continue;
+    const d = Math.abs(x - y) / y; if (d <= .05 && (!best || d < best.d - 1e-9 || (d <= best.d + 1e-9 && m[1] === "IT"))) best = {d, n: m[1]}; }
+  return best ? best.n : ""; };
 
 // ---------- grading (teacher side: needs the key) ----------
 // ans: {questionId: value}; value is the ORIGINAL option index for mcq, true/false for tf, a number for num.
@@ -58,11 +79,14 @@ X.makePaper = (questions, n, seed, filter, pr) => {
 X.digits = s => String(s ?? "").replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x6F0).replace(/\u066B/g, ".");
 // typed text answers (bits, segment letters): spaces and separators ignored, case ignored; q.any = order does not matter
 X.normTxt = (s, any) => { let t = X.digits(s).replace(/[\s,\u060C;\-_.]/g, "").toUpperCase(); if (any) t = [...t].sort().join(""); return t; };
+// a typed answer that the marking can read as a number ("1.8", "١٫٨", "1,8"); "1.8 V" is not one and would earn nothing
+X.numOk = v => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(X.digits(v).trim().replace(",", "."));
 X.gradeOne = (q, v) => {
   // done on the simulator (exam/sim.js): up to q.pt points, one for each of circuit, settings and readings
   if (q.ty === "sim" && q.v2) { const o = X.simAns(v), c = o && Array.isArray(o.cords) ? o.cords.length : 0, r = o && Array.isArray(o.rows) ? o.rows.length : 0;
-    // the marks must rest on work: another task's answer, a circuit without cords or readings that were never recorded count nothing
-    return o && !(q.e && o.e !== q.e) ? Math.round([c ? o.k[0] : 0, c ? o.k[1] : 0, r ? o.k[2] : 0].reduce((s, x) => s + (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0), 0) * 100) / 100 : 0; }
+    // the marks must rest on work: another task's answer, an empty bench with nothing recorded counts nothing
+    // (a bench cleared after recording keeps its points: the readings carry the circuit they were taken on, exam/sim-judge.js)
+    return o && !(q.e && o.e !== q.e) ? Math.round([c || r ? o.k[0] : 0, c || r ? o.k[1] : 0, r ? o.k[2] : 0].reduce((s, x) => s + (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0), 0) * 100) / 100 : 0; }
   if (q.rejected || v === undefined || v === null || v === "" || !["string","number","boolean"].includes(typeof v)) return 0;
   if (q.ty === "txt" && q.k === "bits" && /^sim-\d+$/.test(q.id || "")) return typeof v === "string" && v === q.a ? 1 : 0;
   if (q.ty === "txt") return typeof v !== "boolean" && X.normTxt(v, q.any) === X.normTxt(q.a, q.any) ? 1 : 0;
@@ -104,6 +128,25 @@ X.END_WHY = {phone: ["استعمال تطبيق آخر أو موقع أثناء 
   person: ["دخول شخص آخر بدلاً عن الطالب", "Someone else sat in for the student"], place: ["مغادرة القاعة أو تغيير المقعد دون إذن", "Left the hall or changed seat without permission"], rules: ["عدم الالتزام بتعليمات المراقب", "Did not follow the invigilator's instructions"],
   health: ["ظرف صحي أو طارئ", "Health or emergency reason"], tech: ["خلل تقني في جهاز الطالب", "Technical fault in the student's device"], other: ["غير ذلك", "Other"]};
 X.endWhy = (r, en) => (Array.isArray(r.endWhy) ? r.endWhy : []).filter(k => X.END_WHY[k]).map(k => k === "other" && r.endNote ? String(r.endNote) : X.END_WHY[k][en ? 1 : 0]).join(en ? ", " : "، ");
+// the invigilator (the exam's teacher, or a colleague named in exam.inv) ends one student's exam, with one reason or more
+X.endDialog = (name, ref, by) => {
+  const ar = () => document.documentElement.dataset.lang !== "en", esc = X.esc, bi = X.bi, d = document.createElement("dialog"); d.className = "evd"; d.id = "endx";
+  d.innerHTML = `<h3 style="margin-top:0">⛔ ${bi("إنهاء امتحان الطالب", "End this student's exam")}: ${esc(name)}</h3><p>${bi("اختر سبباً أو أكثر. يُقفل الامتحان على هاتفه فوراً، ويظهر له السبب، وتُحفظ إجاباته حتى هذه اللحظة ليقرر أستاذ المادة درجته.", "Choose one reason or more. The exam closes on the student's phone at once and shows the reason; the answers so far are kept for the course teacher to decide the mark.")}</p>
+    <div style="display:grid;gap:4px">${Object.entries(X.END_WHY).map(([k, v]) => `<label style="display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer"><input type="checkbox" value="${k}" style="width:20px;height:20px;flex:none"><span>${bi(...v)}</span></label>`).join("")}</div>
+    <label data-o hidden style="display:block;margin-top:6px">${bi("اكتب السبب", "Write the reason")}<input type="text" maxlength="200" style="display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;padding:8px 12px"></label><p class="msg err" hidden></p>
+    <div class="row" style="margin-top:12px;position:sticky;bottom:-18px;background:var(--bg,#fff);padding:10px 0"><button class="btn red" type="button" data-y>⛔ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button><button class="btn ghost" type="button" data-n>${bi("إلغاء", "Cancel")}</button></div>`;
+  document.body.appendChild(d); const o = d.querySelector("[data-o]"), m = d.querySelector(".msg"), note = o.querySelector("input"), on = () => [...d.querySelectorAll("input:checked")].map(i => i.value), say = h => { m.hidden = false; m.innerHTML = h; };
+  d.querySelectorAll("[type=checkbox]").forEach(i => i.onchange = () => { o.hidden = !on().includes("other"); m.hidden = true; });
+  d.querySelector("[data-n]").onclick = () => d.close(); d.onclose = () => d.remove();
+  d.querySelector("[data-y]").onclick = async e => { const w = on(), n = note.value.trim(), b = e.currentTarget; if (!w.length) return say(bi("اختر سبباً واحداً على الأقل.", "Choose at least one reason.")); if (w.includes("other") && !n) return say(bi("اكتب السبب.", "Write the reason."));
+    b.disabled = true;
+    try { const a = (await ref.get()).data() || {}; if (a.done) { d.close(); return alert(ar() ? "سلّم الطالب امتحانه قبل الإنهاء." : "The student had already submitted."); }
+      await ref.update({done: true, forced: "teacher", endWhy: w, endNote: w.includes("other") ? n : "", endBy: by, doneAt: firebase.firestore.FieldValue.serverTimestamp()}); d.close(); }
+    catch (x) { say(esc(x.code || String(x))); b.disabled = false; } };
+  d.showModal();
+};
+X.beep = () => { try { const A = X.beep.a = X.beep.a || new (window.AudioContext || window.webkitAudioContext)(); A.resume(); [0, .22].forEach(t => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(A.destination); o.start(A.currentTime + t); o.stop(A.currentTime + t + .15); }); } catch (e) {} };
+X.endNote = r => r.forced === "teacher" ? `<br><small>⛔ ${bi("أنهى المراقب الامتحان. السبب: " + esc(X.endWhy(r)), "The invigilator ended the exam. Reason: " + esc(X.endWhy(r, 1)))}</small>` : r.forced === "exits" ? `<br><small>⛔ ${bi("سُلّم الامتحان تلقائياً لتجاوز عدد مرات الخروج المسموح.", "Submitted automatically: too many exits.")}</small>` : "";
 X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   if (!bank || !Array.isArray(bank.questions) || !Number.isInteger(cfg.n) || cfg.n < 1 || cfg.n > 200) return null;
   const bankIds=bank.questions.map(q=>q.id); if(new Set(bankIds).size!==bankIds.length || bankIds.some(id=>typeof id!=="string" || !id.length || (["__proto__","constructor","prototype","prac-R","prac-X"].includes(id) || /^sim-\d+$/.test(id))))return null;
@@ -144,9 +187,10 @@ X.loadPack = async id => {
   throw new Error("pack not found");
 };
 // the same packing as scripts/build_exam_pack.mjs, in the browser: questions without answers, AES-GCM encrypted
+X.pubQ = ({a, tol, why, ...rest}) => rest.orc ? {...rest, o: rest.o.map((_, i) => String(i + 1))} : rest;
 X.makePack = async bank => {
   const key = bank.key || X.b64u(crypto.getRandomValues(new Uint8Array(32)));
-  const pub = bank.questions.map(({a, tol, why, ...rest}) => rest.orc ? {...rest, o: rest.o.map((_, i) => String(i + 1))} : rest);
+  const pub = bank.questions.map(X.pubQ);
   const iv = crypto.getRandomValues(new Uint8Array(12)), k = await X.importKey(key);
   const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, k, enc.encode(JSON.stringify(pub)));
   return {key, pack: {id: bank.id, lab: bank.lab || "", title: bank.title, experiments: bank.experiments, count: bank.questions.length, iv: X.b64u(iv), ct: X.b64u(ct)}};
@@ -172,6 +216,19 @@ X.bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e ?? a}</span>`;
 X.TYPES = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Monthly exam"], final: ["امتحان نهائي", "Final exam"], practice: ["تجريبي", "Practice"]};
 X.typeName = t => X.TYPES[t] || [t, t];
 X.qr = (text, cell) => { const q = qrcode(0, "M"); q.addData(text, "Byte"); q.make(); return q.createSvgTag({cellSize: cell || 6, margin: 4 * (cell || 6), scalable: true}); };   // the white margin of four modules that readers need
+// The exam's clock is the server's, not the device's: a phone set ten minutes ahead would hand the paper in at once, one set back would gain time.
+// The difference is read from the site's own answer to a small request, kept for a reload with no connection, and read again when the
+// device's clock is changed (it stops agreeing with the browser's running counter) or the device wakes up.
+let skew = 0, ck = null, syncing = null; const CK = "exam-skew";
+try { const o = JSON.parse(localStorage.getItem(CK) || "null"); if (o && Math.abs(Date.now() - o.t) < 6 * 3600e3 && Number.isFinite(o.s)) skew = o.s; } catch (e) {}
+X.syncClock = () => syncing || (syncing = (async () => {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+  try { const t0 = Date.now(), p0 = performance.now(), r = await fetch("/assets/version.json?clock=" + t0, {cache: "no-store", signal: c.signal}), half = (performance.now() - p0) / 2, d = Date.parse(r.headers.get("date") || "");   // GitHub writes the present time here even on a cached copy: "age" must not be added
+    if (!Number.isFinite(d)) return false;
+    const s = Math.round(d + 500 + half - Date.now()); skew = Math.abs(s) < 3000 ? 0 : s; ck = Date.now() - performance.now(); localStorage.setItem(CK, JSON.stringify({s: skew, t: Date.now()})); return true;
+  } catch (e) { return false; } finally { clearTimeout(t); syncing = null; } })());
+let tried = 0;
+X.now = () => { const k = Date.now() - performance.now(); if (ck !== null && Math.abs(k - ck) > 5000 && performance.now() - tried > 10000) { tried = performance.now(); X.syncClock(); } return Date.now() + skew; };
 X.fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 // extra exam time set for a student in the section dashboard: a percent of the exam's time, in whole minutes
 X.extraMin = (dur, pct) => Math.ceil((+dur || 0) * (+pct || 0) / 100);

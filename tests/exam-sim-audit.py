@@ -1,7 +1,7 @@
 """An exam built on the simulator, from the student's side: the real exam page on a phone with a touch screen and a made-up database.
 The bench is wired and set by touches alone, the reading is recorded, the results are sent, and the paper is handed in.
 Usage: python3 tests/exam-sim-audit.py        (CHROME=/path/to/chrome for a browser of your own)"""
-import asyncio, os
+import asyncio, os, re, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(HERE, "exam-exit-audit.py"), encoding="utf-8").read().split("ATT = ")[0].replace("os.path.abspath(__file__)", repr(os.path.abspath(__file__))))
 HIDE = "v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'))}"
@@ -13,7 +13,8 @@ def sim(lab, x, k=1, **ex):
     s = data(att={}); s["exam"]["exams/E1"].update({"prac": {"none": 1, "sim": {"v": 2, "lab": lab, "k": k, "m": 8, "x": x}}, "nb": 1, **ex}); return s
 async def main():
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"])
+        eng = os.environ.get("ENGINE", "chromium")   # ENGINE=webkit: the engine of every browser on an iPhone
+        br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"]) if eng == "chromium" else await getattr(pw, eng).launch()
         async def stu(sd):
             c0 = br.new_context
             async def touch(**k): return await c0(**k, has_touch=True, is_mobile=True)
@@ -30,7 +31,8 @@ async def main():
             return next(f for f in p.frames if "sim.html" in f.url)
         async def touch(p, f, sel):
             # bring the part into the middle of the stage, then tap the glass there
-            await f.evaluate("s=>document.querySelector(s).scrollIntoView({block:'center',inline:'center'})", sel); await p.wait_for_timeout(150)
+            await f.evaluate("""s=>{const e=document.querySelector(s),st=e.closest('.mstage'),c=x=>{const r=x.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};   // WebKit does not scroll to a part of an SVG
+              scrollBy(0,st.getBoundingClientRect().top-10);const a=c(e),b=c(st);st.scrollLeft+=a[0]-b[0];st.scrollTop+=a[1]-b[1]}""", sel); await p.wait_for_timeout(150)
             x, y = await f.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel)
             b = await (await p.query_selector("#simx iframe")).bounding_box(); await p.touchscreen.tap(b["x"] + x, b["y"] + y); await p.wait_for_timeout(120)
         api = lambda f: f.evaluate("()=>MHKXM.api.answer()")
@@ -64,7 +66,32 @@ async def main():
         ok("marking: kept work counts, the sent answer comes first, marks without work do not", g == [3, 1, 0, 0, 3], g); await p.context.close()
         # 3. time runs out with the bench open
         p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); await touch(p, f, '.fj[data-j="S1+"]'); await touch(p, f, '.fj[data-j="M2.V"]'); await p.wait_for_timeout(600)
-        await p.evaluate("()=>{const n=Date.now;Date.now=()=>n()+9*60000}"); await p.wait_for_timeout(2500); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("time up: what was wired is sent", s.get("by") == "time" and len(s.get("cords", [])) == 1, at); await p.context.close()
+        await p.evaluate("()=>{const n=Date.now.bind(Date),q=performance.now.bind(performance);Date.now=()=>n()+9*60000;performance.now=()=>q()+9*60000}"); await p.wait_for_timeout(2500); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("time up: what was wired is sent", s.get("by") == "time" and len(s.get("cords", [])) == 1, at); await p.context.close()
+        # the connection drops before the bench opens: told so, the clock does not start, and another try works
+        p = await stu(sim("fund", [1])); await begin(p); stop = lambda r: r.abort(); await p.route("**/exam/sim.html", stop)
+        for _ in range(12):
+            if await p.query_selector("#sim-open"): break
+            await p.click("#x-next"); await p.wait_for_timeout(150)
+        await p.tap("#sim-open"); await p.wait_for_selector("#sim-q [data-again]", timeout=14000); k = "()=>Object.keys(localStorage).filter(k=>k.includes('exam-qend-')).length"
+        ok("no connection: the student is told and the task's time has not started", "لم يبدأ بعد" in await p.inner_text("#sim-q") and await p.evaluate(k) == 0)
+        await p.unroute("**/exam/sim.html"); await p.tap("#sim-q [data-again]"); await p.wait_for_timeout(2500)
+        ok("another try opens the bench and starts the time", any("sim.html" in f.url for f in p.frames) and await p.evaluate("()=>!!document.querySelector('#simx iframe').contentWindow.MHKXM.api&&document.getElementById('sim-q').hidden") and await p.evaluate(k) == 1); await p.context.close()
+        # extra minutes from the teacher reach the open task's own clock, and a question's own clock
+        for qt in (0, 60):
+            p = await stu(sim("fund", [1], **({"qt": qt} if qt else {}))); await begin(p); f = await to_sim(p); sec = "()=>{const [m,s]=document.getElementById('sim-t').textContent.split(':').map(Number);return m*60+s}"; t0 = await p.evaluate(sec)
+            await p.evaluate("EXA.firestore().collection('exams').doc('E1').collection('att').doc('s1').update({extra:5})"); await p.wait_for_timeout(1300); t1 = await p.evaluate(sec)
+            ok(f"five more minutes reach the open task ({'a clock per question' if qt else 'one clock'})", 285 <= t1 - t0 <= 301, (t0, t1))
+            if not qt:
+                await f.evaluate("()=>{for(let i=0;i<130;i++)document.getElementById('frec').click()}"); ok("recording stops at 100 readings", len((await api(f))["rows"]) == 100)
+            ok("no script error", not p.errs, p.errs); await p.context.close()
+        # a phone whose clock is wrong gets the same time as everyone else
+        for mn in (20, -20):
+            for qt in (0, 60):
+                p = await stu(sim("fund", [1], **({"qt": qt} if qt else {}))); await p.evaluate("m=>{const n=Date.now.bind(Date);window.__serverNow=n;Date.now=()=>n()+m*60000}", mn); await p.evaluate(STUB); await p.click("#b-start"); await p.wait_for_timeout(2500)
+                a = await p.evaluate(ATT); m, s = map(int, re.sub(r"[^0-9:]", "", await p.inner_text("#x-timer") or "0:0").split(":")); ok(f"phone clock {mn:+d} min, {'a clock per question' if qt else 'one clock'}: the right time is left", not a["done"] and (440 <= m * 60 + s <= 481 if qt else abs(m * 60 + s - (1080 - (time.time() - N["__ts"] / 1000))) < 8), (m, s, a.get("forced"))); await p.context.close()
+        # the student sets the clock back during the exam
+        p = await stu(sim("fund", [1])); await begin(p); sec = "()=>{const [m,s]=document.getElementById('x-timer').textContent.replace(/[^0-9:]/g,'').split(':').map(Number);return m*60+s}"; t0 = await p.evaluate(sec)
+        await p.evaluate("()=>{const n=Date.now.bind(Date);window.__serverNow=n;Date.now=()=>n()-9*60000}"); await p.wait_for_timeout(12500); t1 = await p.evaluate(sec); ok("setting the clock back during the exam gains nothing", t1 <= t0, (t0, t1)); await p.context.close()
         # 4. the digital trainer
         p = await stu(sim("del003", [4])); await begin(p); f = await to_sim(p); io = await f.evaluate("()=>MHKXM.q.io"); print("  digital", io); a, y = io["i"][0], io["o"][0]
         for x, z in (("VCC", "not1.14"), ("GND", "not1.7"), (a, "not1.1"), ("not1.2", y)):
@@ -73,6 +100,36 @@ async def main():
                 await touch(p, f, f'.dj[data-j="{q[0]}"]')
         await touch(p, f, ".pwr"); await p.wait_for_timeout(300); await f.tap("#drec"); await touch(p, f, f'.sw[data-s="{int(a[1:]) - 1}"]'); await p.wait_for_timeout(300); await f.tap("#drec"); await p.wait_for_timeout(300)
         d = await api(f); ok("digital trainer: a NOT gate wired, supplied and recorded by touch alone", d["k"] == [1, 1, 1] and len(d["cords"]) == 4, d); ok("no script error", not p.errs, p.errs)
+        full = await f.evaluate("()=>MHKXM.finish()"); await p.context.close()
+        # 5. the teacher's dashboard marks the tasks itself: a true answer, a forged one, and one from before the circuits were kept
+        def answers(o):
+            bad = json.loads(json.dumps(o)); old = json.loads(json.dumps(o))
+            for x in bad["rows"]:
+                if x.get("s"): x["s"]["w"] = []
+            bad["cords"] = bad["cords"][:1]; [x.pop("s", None) for x in old["rows"]]; return o, bad, old
+        # each student's switches and lamps come from their own seed, so each paper is answered for its own task
+        p = await stu(sim("del003", [4])); bank = {"id": "b", "lab": "digital", "title": {"ar": "التقنيات", "en": "Digital"}, "subject": {"ar": "التقنيات", "en": "Digital"}, "experiments": {"4": ["بوابة NOT", "NOT gate"]}, "questions": [{"id": f"t{i}", "x": 4, "c": "t", "ty": "tf", "t": f"س{i}", "a": True} for i in range(8)]}
+        g = await p.evaluate("""b=>{const X=EXAM,c={...__Sexam()['exams/E1'],review:0};return ['s1','s2','s3'].map(u=>[X.simTasks(c.prac.sim,'E1:'+u)[0].io,X.assessPaper(b,c,'E1:'+u,null,{}).ids])}""", bank); await p.context.close()
+        base = json.loads(full); rows = {}
+        for u, (jo, _), kind in zip(("s1", "s2", "s3"), g, (0, 1, 2)):
+            m = {io["i"][0]: jo["i"][0], io["o"][0]: jo["o"][0]}; o = json.loads(full); fix = lambda w: [[m.get(j, j) for j in c] for c in w]; o["cords"] = fix(o["cords"])
+            for x in o["rows"]:
+                if x.get("s"): x["s"]["w"] = fix(x["s"]["w"])
+            o["done"] = 1; rows[u] = answers(o)[kind]
+            if u == "s1": rows[u] = {**rows[u], "cords": []}   # the board was cleared after recording
+        sd = sim("del003", [4], review=0); sd["exam"]["examBanks/b"] = {"ownerEmail": "crd@x.iq", "json": json.dumps(bank)}
+        at = lambda u, n: {"ids": dict(zip(("s1", "s2", "s3"), (x[1] for x in g)))[u], "uid": u, "name": n, "stage": "1", "joined": N, "started": N, "ans": {"sim-1": json.dumps(rows[u])}, "exits": 0, "done": True, "doneAt": N}
+        for u, n in (("s1", "زينب علي حسن"), ("s2", "حسن كريم عبد"), ("s3", "مريم سعد جاسم")): sd["exam"][f"exams/E1/att/{u}"] = at(u, n)
+        p = await page(br, TCH, sd, "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_selector("#s-rows tr[data-u=s1]")
+        await p.wait_for_timeout(9000); t = {u: await p.inner_text(f"#s-rows tr[data-u={u}]") for u in rows}; a = {u: await p.evaluate("u=>__Sexam()['exams/E1/att/'+u]", u) for u in rows}
+        ok("dashboard: a true answer keeps its points, without a warning", a["s1"].get("score") == 3 and "إعادة التنفيذ" not in t["s1"] and "لم يُتحقق" not in t["s1"], (t["s1"], a["s1"].get("score")))
+        ok("dashboard: a forged answer is corrected and marked", a["s2"].get("score") == 0 and "لا تطابق إعادة التنفيذ" in t["s2"], (t["s2"], a["s2"].get("score")))
+        ok("dashboard: an answer without its circuits stands, and the teacher is told", a["s3"].get("score") == 3 and "لم يُتحقق" in t["s3"], (t["s3"], a["s3"].get("score")))
+        await p.click("[data-see=s2]"); t = await p.inner_text("dialog[open]"); ok("dashboard: the paper says what was claimed and what is counted", "أرسل 3 من 3" in t, t[:300])
+        await p.evaluate("document.querySelector('dialog[open]').close()"); await p.click("[data-see=s1]"); await p.click("dialog[open] [data-simv]"); await p.wait_for_timeout(2500); n = await next(f for f in p.frames if "sim.html" in f.url).evaluate("()=>MHKXM.api.edit.cords.length")
+        ok("dashboard: a board cleared after recording is shown as it was when recorded", n == 4 and "سُجّلت عليها آخر قراءة" in await p.inner_text("dialog[open]"), n)
+        if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"])
+        ok("no script error, nothing left behind", not p.errs and not await p.query_selector("body > iframe[aria-hidden]"), p.errs)
         await p.context.close(); await br.close()
     print(f"{fails} problems"); sys.exit(1 if fails else 0)
 asyncio.run(main())

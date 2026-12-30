@@ -51,7 +51,7 @@ body.inexam header.top,body.inexam footer,body.inexam .mhk-nag{display:none!impo
 .opt.sel{border-color:#0b4f6c;background:rgba(11,79,108,.08)}
 .opt small{display:block;color:var(--mute);font-size:13px;direction:ltr;text-align:left}
 [dir=ltr] .opt small{display:none}
-.numin{display:flex;gap:10px;align-items:center}.numin input{font-size:20px!important;direction:ltr;text-align:center;max-width:220px}
+.numin{display:flex;gap:10px;align-items:center}.numin input[aria-invalid=true]{border:2px solid #b3261e!important}.numin input{min-height:48px;border:1px solid rgba(127,127,127,.7);border-radius:10px;font-size:20px!important;direction:ltr;text-align:center;max-width:220px}
 .numin span{font-weight:700;font-size:18px}
 .xnav{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line,#d5dde3);background:var(--card,#fff);flex-wrap:wrap;align-items:center}
 [data-theme=dark] .xnav{background:#0e2833;border-color:#24495a}
@@ -108,5 +108,7 @@ body.inexam header.top,body.inexam footer,body.inexam .mhk-nag{display:none!impo
 @media (max-width:560px){.simfull .xbar .who{display:none}}
 /* the student's name across the paper, so a photo of it tells whose it is */
 .xmark{position:fixed;inset:0;z-index:9400;pointer-events:none;opacity:.16;background-repeat:repeat}
+#il-tb td,#il-tb th{white-space:normal;padding:8px 6px}#il-tb .tag{white-space:normal}#il-tb .btn{padding:4px 8px!important}
+.xout{border:2px solid #b3261e;border-radius:12px;padding:10px 14px;margin:10px 0}.xout ul{margin:6px 0 0;padding:0;list-style:none}.xout li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0}
 .evd{max-width:560px;width:calc(100vw - 40px);border:1px solid var(--line,#c5d0d8);border-radius:14px;padding:18px;background:var(--card,#fff);color:inherit}.evd::backdrop{background:rgba(0,0,0,.55)}
 .ready ol{list-style:decimal}.ready ol li{display:list-item;padding:6px 0}.warn.solid{background:#7a0d0d}

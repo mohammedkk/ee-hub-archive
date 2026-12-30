@@ -255,7 +255,7 @@
           ${isNew ? `<span class="tag" style="background:#d9692e;color:#fff">${bi("جديد", "New")}</span> ` : ""}<b>${bi(esc(t.ar || ""), esc(t.en || ""))}</b> · ${bi(esc(ty[0]), esc(ty[1]))}
           <div style="opacity:.75;font-size:.9em">${bi("من:", "From:")} ${esc(r.from || bi("أستاذ المادة", "Your teacher"))}${r.at ? " · " + fmt(r.at) : ""}</div>
           <div style="margin-top:6px">${bi("الدرجة", "Mark")}: <b>${r.mark ?? "—"}</b> ${bi("من", "of")} ${r.weight ?? "—"} · ${r.score}/${r.total}
-          ${r.nP != null ? ` · ${bi("العملي", "Practical")} ${r.sP}/${r.nP} · ${bi("النظري", "Theory")} ${r.sT}/${r.nT}` : ""}</div></div>`; };
+          ${r.nP != null ? ` · ${bi("العملي", "Practical")} ${r.sP}/${r.nP} · ${bi("النظري", "Theory")} ${r.sT}/${r.nT}` : ""}${X.endNote(r)}</div></div>`; };
       const rows = q.docs.map(d => ({d, html: one(d)}));
       (async () => {
         const groups = {}, GN = {};   // GN: exams given inside a work group, listed under the group with their subject
