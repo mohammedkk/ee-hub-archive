@@ -1519,6 +1519,9 @@ async function drawStats(list, weight) {
   itemsUI(items, S);
   [["s-away", "awayOpen"], ["s-hard", "hardOpen"], ["s-items", "itemsOpen"]].forEach(([id, k]) => { const d = $(id); if (d) d.ontoggle = () => S[k] = d.open; });
 }
+// how far a typed number is from the right one, beside the error the question accepts
+const numNote = (q, v) => { if (q.ty !== "num") return ""; const x = Number(X.digits(v).trim().replace(",", ".")), a = +q.a, tol = q.tol != null ? +q.tol : 2, has = v !== undefined && v !== null && v !== "" && Number.isFinite(x) && a;
+  return ` <small>(${bi("المقبول", "accepted")} <bdi dir="ltr">±${tol}%</bdi>${has ? ` · ${bi("خطأ الطالب", "error")} <bdi dir="ltr">${(Math.abs(x - a) / Math.abs(a) * 100).toFixed(1)}%</bdi>` : ""})</small>`; };
 // one student's paper: each question, the answer given and the right one
 function seeAnswers(r) {
   if (!r) return; const c = T.sess.cfg, b = T.banks[c.bank], km = {...keyMap(b), ...X.pracKey(c.prac, r.seed || "", r.photoOk)}, a = r.ans || {};
@@ -1527,7 +1530,7 @@ function seeAnswers(r) {
   d.addEventListener("click", e => { const b = e.target.closest("[data-simv]"); if (b) simView(km[b.dataset.simv], a[b.dataset.simv], b); });
   d.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${esc(r.name || "")} · ${r.score}/${r.total}</h3><button class="btn ghost" type="button" data-x>✕</button></div>` + (r.ids || []).map((id, i) => { const q = km[id] || {}, ok = km[id] && X.gradeOne(q, a[id]); if (q.v2) return simPaper(q, a[id], i);
     const t = q.t || (id === "prac-R" ? (ar() ? "العملي: قياس المقاومة" : "Practical: resistance") : id === "prac-X" ? (ar() ? "العملي: القياس الثاني" : "Practical: second reading") : id);
-    return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${ok ? "✅" : "❌"} ${i + 1}.</b> ${X.rtlHTML(t)}<div>${bi("جواب الطالب:", "Answer:")} <b>${val(q, a[id])}</b></div>${ok ? "" : `<div>${bi("الصحيح:", "Correct:")} <b>${val(q, typeof q.a === "number" ? +(+q.a).toFixed(3) : q.a)}</b></div>`}</div>`; }).join("");
+    return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${ok ? "✅" : "❌"} ${i + 1}.</b> ${X.rtlHTML(t)}${q.img ? `<p style="margin:6px 0"><img src="${esc(q.img)}" alt="" loading="lazy" style="width:100%;max-width:380px;border-radius:10px"></p>` : ""}<div>${bi("جواب الطالب:", "Answer:")} <b>${val(q, a[id])}</b></div>${ok && q.ty !== "num" ? "" : `<div>${bi("الصحيح:", "Correct:")} <b>${val(q, typeof q.a === "number" ? +(+q.a).toFixed(3) : q.a)}</b>${numNote(q, a[id])}</div>`}${!ok && X.nearOther(q, a[id]) ? `<p class="msg" style="margin:6px 0">🔎 ${bi(`القراءة قريبة من <bdi dir="ltr">${esc(X.nearOther(q, a[id]))}</bdi>، فجهاز القياس على الأرجح في موضع خاطئ.`, `Close to ${esc(X.nearOther(q, a[id]))}: the meter was probably in the wrong place.`)}</p>` : ""}${q.why ? `<details><summary>${bi("خطوات الحل", "Working")}</summary><p dir="ltr" style="text-align:left;margin:4px 0">${esc(String(q.why).replace(/،/g, ","))}</p></details>` : ""}</div>`; }).join("");
   document.body.appendChild(d); d.showModal(); d.querySelector("[data-x]").onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close(); }; d.onclose = () => d.remove();
 }
 // a question done on the simulator: the three points, the recorded readings, and the student's own wiring on the bench

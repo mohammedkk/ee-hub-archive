@@ -413,6 +413,7 @@ function render() {
   const q = S.paper[S.cur], n = S.paper.length, v = S.ans[q.id];
   let body = `<div class="qn">${bi(`السؤال ${S.cur + 1} من ${n}`, `Question ${S.cur + 1} of ${n}`)}</div><p class="qt" dir="${tdir(q.t)}">${X.rtlHTML(q.t)}</p>${q.te ? `<p class="qte">${esc(q.te)}</p>` : ""}`;
   if (q.rc) body += X.resistorSVG(q.rc);
+  const pq = S.paper[S.cur - 1]; if (q.g && pq && pq.g === q.g) body += `<p class="msg ok">🔁 ${bi("الدائرة نفسها في السؤال السابق، فلا حاجة إلى إعادة بنائها. غيّر موضع جهاز القياس فقط.", "The same circuit as the previous question: no need to build it again, only move the meter.")}</p>`;
   if (q.img) body += `<p><img src="${esc(q.img)}" alt="" style="max-width:100%;border-radius:10px"></p>`;
   if (q.ty === "pracR" || q.ty === "pracX") body = pracBody(q, v, n);
   if (q.ty === "sim") { simSettle(); body = q.v2 ? simTaskBody(q, S.ans[q.id], n) : simBody(q, v, n); }

@@ -49,8 +49,29 @@ X.makePaper = (questions, n, seed, filter, pr) => {
   }
   const used = new Set(pick.map(q => q.id));
   for (const q of X.shuffle(pool, r)) { if (pick.length >= n) break; if (!used.has(q.id)) { pick.push(q); used.add(q.id); } }
-  return X.shuffle(pick, r).map(q => ({...q, ord: q.o ? X.shuffle(q.o.map((_, i) => i), r) : null}));
+  return X.pairUp(X.shuffle(pick, r), pool).map(q => ({...q, ord: q.o ? X.shuffle(q.o.map((_, i) => i), r) : null}));
 };
+
+/* Readings of one circuit (questions with the same q.g) are asked together, so the student builds it once: the partner takes
+   the place of another question of the same kind (practical or theory), and the group is asked in a row, in the bank's order.
+   The paper's length and its share of practical questions stay the same; a bank without groups is not touched. */
+X.pairUp = (list, pool) => {
+  if (!list.some(q => q.g)) return list;
+  const kind = q => q.c || "p", out = list.slice(), kept = new Set();
+  for (let i = 0; i < out.length; i++) { const q = out[i]; if (!q || !q.g || kept.has(q.id)) continue; kept.add(q.id);
+    for (const p of pool) { if (p.g !== q.g || p.id === q.id) continue;
+      if (out.some(o => o && o.id === p.id)) { kept.add(p.id); continue; }
+      let j = -1; for (let k = out.length - 1; k >= 0; k--) if (out[k] && !kept.has(out[k].id) && kind(out[k]) === kind(p)) { j = k; break; }
+      if (j < 0) break; out[j] = p; kept.add(p.id); } }
+  const done = new Set(), res = [];
+  out.forEach(q => { if (done.has(q.id)) return; (q.g ? pool.filter(p => p.g === q.g && out.some(o => o.id === p.id)) : [q]).forEach(p => { done.add(p.id); res.push(p); }); });
+  return res;
+};
+// a wrong reading that equals another quantity of the same circuit (from the working, q.why) tells where the meter was put
+X.nearOther = (q, v) => { if (q.ty !== "num" || !q.why) return ""; const x = Number(X.digits(v).trim().replace(",", ".")), a = Number(q.a); if (!Number.isFinite(x) || x <= 0) return "";
+  let best = null; for (const m of String(q.why).matchAll(/([A-Z]+\d*) = (\d+(?:\.\d+)?) (mA|V|kΩ)/g)) { const y = +m[2]; if (m[3] !== q.u || !y || Math.abs(y - a) <= a * .02) continue;
+    const d = Math.abs(x - y) / y; if (d <= .05 && (!best || d < best.d - 1e-9 || (d <= best.d + 1e-9 && m[1] === "IT"))) best = {d, n: m[1]}; }
+  return best ? best.n : ""; };
 
 // ---------- grading (teacher side: needs the key) ----------
 // ans: {questionId: value}; value is the ORIGINAL option index for mcq, true/false for tf, a number for num.
