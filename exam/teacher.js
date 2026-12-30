@@ -1848,7 +1848,7 @@ function remMissing(p) {
   const m = [], nm = String(p.name || "").trim().replace(/\s+/g, " ");
   // the name as in official papers: three parts, in Arabic letters, and a person's name (not a title, a place or a nickname)
   const odd = /\b(the|of|and|engineering|university|college|department|great|warrior|king|eng|student)\b|[:@\d_]/i.test(nm);
-  if (nm.split(" ").length < 3 || odd) m.push(nm ? `الاسم الثلاثي الحقيقي كما في الوثائق الرسمية (المسجّل حالياً: «${nm}»)` : "الاسم الثلاثي");
+  if (!(X.realName ? X.realName(nm) : nm.split(" ").length >= 3) || odd) m.push(nm ? `الاسم الثلاثي الحقيقي كما في الوثائق الرسمية (المسجّل حالياً: «${nm}»)` : "الاسم الثلاثي");
   else if (/[A-Za-z]/.test(nm) && !/[\u0600-\u06FF]/.test(nm)) m.push(`كتابة الاسم الثلاثي بالحروف العربية كما في الوثائق الرسمية (المسجّل حالياً: «${nm}»)`);
   REM_FIELDS.forEach(([k, l]) => { if (p.role === "tch" && /^(stage|section|shift)$/.test(k)) return; if (!String(p[k] || "").trim()) m.push(l); });
   return m;
