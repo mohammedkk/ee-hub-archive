@@ -8,7 +8,9 @@ const X = {};
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- base64url ----------
-X.b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// in pieces: a whole bank is too long to spread into one call (the stack overflows past about 120 KB)
+X.b64u = bytes => { const u = new Uint8Array(bytes); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return X.b64s(s); };
+X.b64s = s => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 X.unb64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
 X.packObj = o => X.b64u(enc.encode(JSON.stringify(o)));
 X.unpackObj = s => JSON.parse(dec.decode(X.unb64u(s)));

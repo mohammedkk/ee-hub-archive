@@ -19,6 +19,15 @@ S.mail = s => /^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/.test(low(s));
 // what changes between an account and the form, in words for the register and for the student
 S.diff = (p, v) => F.filter(k => k in v && String(p[k] || "") !== v[k]).map(k => ({k, from: String(p[k] || ""), to: v[k]}));
 
+/* The official list's name is the right one: a linked account that carries another name takes it. Only the name changes (and the department,
+   when the account names none). o = {db, D, em, by, info, acc: {uid, email}, n, r} → true, or false when the account may not be changed */
+S.rename = async o => { if (!o.acc || !o.acc.uid) return false; const ref = o.db.collection("profiles").doc(o.acc.uid), p = await ref.get().then(d => (d.exists ? d.data() : null)).catch(() => null), n = words(o.n).slice(0, 80);
+  if (!p || n.length < 2 || words(p.name) === n || !/^(stu|sub)$/.test(p.role || "") || (p.lock || []).includes("name") || low(p.email) !== low(o.acc.email)) return false;
+  const b = o.db.batch(), lg = line(o.D, b, o.em, o.by, "acc", `مطابقة اسم الحساب مع القائمة الرسمية: ${p.name || "—"} ← ${n}`), who = o.D.collection("people").doc(low(p.email)), old = await who.get().then(d => (d.data() || {}).msg || []).catch(() => []);
+  b.update(ref, {name: n, lg, ...(p.univ ? {} : {univ: o.info.univ}), ...(p.dept ? {} : {dept: o.info.dept})});
+  b.set(who, {name: n, ...(o.r ? {stage: o.r.stage, section: o.r.section, shift: o.r.shift} : {}), msg: [...old, {t: `✏️ صار اسمك في حسابك كما في القائمة الرسمية: ${n}. إن كان فيه خطأ فراسل مقرر القسم.`, at: FS.Timestamp.now()}].slice(-20), by: o.em, at: now()}, {merge: true});
+  return b.commit().then(() => true, e => (console.warn("rename", e.code || e), false)); };
+
 /* ---------- a new account ---------- */
 /* The person is made on a second copy of the portal's Firebase app, so the coordinator stays signed in as themself. The random password is
    thrown away at once. o = {db, D, em, by, info, v: {name, email, college, spec, stage, section, shift}, ay} → "new" | "had" (this email already has an account) */
