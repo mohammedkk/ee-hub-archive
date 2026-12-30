@@ -1,5 +1,5 @@
 // minimal in-memory Firebase compat
-(()=>{const DEL={__del:1},NOW={__now:1};class TS{constructor(m){this.m=m}toMillis(){return this.m}toDate(){return new Date(this.m)}valueOf(){return this.m}static now(){return new TS(Date.now())}static fromMillis(m){return new TS(m)}static fromDate(d){return new TS(+d)}}
+(()=>{const DEL={__del:1},NOW={__now:1};class TS{constructor(m){this.m=m}toMillis(){return this.m}toDate(){return new Date(this.m)}valueOf(){return this.m}static now(){return new TS((window.__serverNow||Date.now)())}static fromMillis(m){return new TS(m)}static fromDate(d){return new TS(+d)}}
 const enc=x=>JSON.stringify(x,(k,v)=>v instanceof TS?{__ts:v.m}:v);TS.prototype.toJSON=function(){return{__ts:this.m}};const dec=s=>JSON.parse(s,(k,v)=>v&&v.__ts!==undefined?new TS(v.__ts):v);
 const users=window.__U;const mk=(name)=>{const key='FAKE'+name;let S;const init=window.__SEED[name]||{};S=dec(sessionStorage.getItem(key)||JSON.stringify(init));const save=()=>sessionStorage.setItem(key,enc(S));const subs=[];window['__S'+name]=()=>S;
 const res=v=>{if(v===NOW)return TS.now();if(v instanceof TS||v===null||typeof v!=='object')return v;if(Array.isArray(v))return v.map(res);const o={};for(const k in v)if(v[k]!==DEL)o[k]=res(v[k]);return o};

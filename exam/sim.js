@@ -4,7 +4,7 @@
    {q, state, view, saved(json, localOnly), away()}. */
 (() => {
 const $ = id => document.getElementById(id), bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e}</span>`;
-let H = null; try { H = window.parent !== window ? window.parent.MHKSIM : null; } catch (e) {}
+let H = null; try { H = window.parent !== window ? (window.frameElement && window.frameElement.MHKSIM) || window.parent.MHKSIM : null; } catch (e) {}
 if (!H || !H.q) {
   document.addEventListener("DOMContentLoaded", () => { ["fl", "dl", "xm-top"].forEach(k => $(k) && $(k).remove()); $("xm-none").hidden = false; });
   window.MHKXM = {off: 1, state: {}, q: {}}; return;
@@ -55,6 +55,9 @@ document.addEventListener("DOMContentLoaded", () => {
 // after the lab script has started: the circuit diagram of a bench task (the trainer's tasks ask the student to work it out);
 // drawn as a picture, so that its styles do not reach the bench
 addEventListener("load", () => { try { const g = q.lab === "fund" && window.SCHEM && XM.api && window.SCHEM.draw(XM.api.circuit()); if (g) { const im = new Image(); im.alt = "circuit"; im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(g.svg || g.s); $("xm-sch").appendChild(im); $("xm-schw").hidden = false; } } catch (e) { console.warn(e); } });
+
+// opened out of sight by the teacher's dashboard (exam/sim-judge.js): mark the answer again and hand the result back
+addEventListener("load", () => { if (!H.judged) return; let r = null; try { XM.judging = 1; r = XM.api.judge(st || {}); } catch (e) { console.warn(e); } H.judged(r); });
 
 // ---------- zoom and touch ----------
 // The panel's width in pixels runs from "the whole bench is visible" to 2600: by the buttons, two fingers, or Ctrl + wheel.
