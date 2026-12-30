@@ -277,6 +277,21 @@ test('Automatic student verification respects settings; teachers must be manuall
   await assertSucceeds(setDoc(doc(dbFor(exam,'developer',ownerEmail),'settings/verify'),{stu:{on:false,until:Timestamp.now()}},{merge:true}));
 });
 
+test('Typing certificates: made by the holder under the profile name with a fair score; anyone checks by code; nobody lists others or edits',async()=>{
+  await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'profiles/tc1'),{name:'زيد سالم جابر',email:'tc1@x.iq'}));
+  const C={uid:'tc1',name:'زيد سالم جابر',wpm:42,acc:96,grade:'Good',topic:'elec',mode:'r',dur:60};
+  const db=dbFor(exam,'tc1','tc1@x.iq'),mk=(id,x={})=>setDoc(doc(db,'typingCerts/'+id),{...C,...x,at:serverTimestamp()});
+  await assertSucceeds(mk('ABCDEFGHJK'));
+  await assertFails(mk('ABCDEFGHJ2',{name:'شخص آخر تماماً'}));await assertFails(mk('ABCDEFGHJ3',{wpm:500}));await assertFails(mk('ABCDEFGHJ4',{acc:60}));
+  await assertFails(mk('ABCDEFGHJ5',{dur:30}));await assertFails(mk('ABCDEFGHJ6',{uid:'other'}));await assertFails(mk('short'));await assertFails(mk('ABCDEFGHJ7',{extra:1}));
+  await assertFails(updateDoc(doc(db,'typingCerts/ABCDEFGHJK'),{wpm:99}));
+  await assertSucceeds(getDoc(doc(exam.unauthenticatedContext().firestore(),'typingCerts/ABCDEFGHJK')));
+  await assertFails(getDocs(collection(exam.unauthenticatedContext().firestore(),'typingCerts')));
+  await assertFails(getDocs(query(collection(dbFor(exam,'tc9','tc9@x.iq'),'typingCerts'),where('uid','==','tc1'))));
+  await assertSucceeds(getDocs(query(collection(db,'typingCerts'),where('uid','==','tc1'))));
+  await assertFails(deleteDoc(doc(dbFor(exam,'tc9','tc9@x.iq'),'typingCerts/ABCDEFGHJK')));await assertSucceeds(deleteDoc(doc(db,'typingCerts/ABCDEFGHJK')));
+});
+
 test('An official Wasit email verifies a complete student request at once; teachers still wait for review',async()=>{
   await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'settings/verify'),{stu:{on:false,until:Timestamp.now()},tch:{on:false,until:Timestamp.now()}}));
   const S={name:'زيد سالم جابر',univ:'جامعة واسط',college:'الهندسة',dept:'الكهرباء',spec:'قدرة',stage:'الأولى',section:'أ',shift:'صباحي'};

@@ -50,6 +50,15 @@ const plain = s => s.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g,
 const sents = s => s.match(/[^.!?]+[.!?]+/g) || [s];
 
 let C, ST, timer = null;
+/* the exam project keeps the certificates (typingCerts in firestore.exam.rules), so anyone can check one by its code */
+const EXAMCFG = {apiKey: "AIzaSyC3b99ygVIeJUlly9amj1MCodZhj5eA4iA", authDomain: "exam-test2026.firebaseapp.com", projectId: "exam-test2026", storageBucket: "exam-test2026.firebasestorage.app", messagingSenderId: "150655928165", appId: "1:150655928165:web:cfb84e17d973b42aac038c"};
+const exApp = () => { const fb = window.firebase; if (!fb || !fb.firestore) return null; try { return fb.app("exam"); } catch (e) { try { return fb.initializeApp(EXAMCFG, "exam"); } catch (x) { return null; } } };
+const authUser = ex => new Promise(res => { if (!ex) return res(null); const a = ex.auth(); if (a.currentUser) return res(a.currentUser); const off = a.onAuthStateChanged(u => { off(); res(u); }); setTimeout(() => res(a.currentUser), 4000); });
+const newId = () => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(10); crypto.getRandomValues(b); return [...b].map(x => A[x % A.length]).join(""); };
+const VURL = id => `https://mohammedkk.github.io/english/?cert=${id}`;
+// a QR code of the checking link, drawn by a small library loaded only when a certificate is printed
+const qr = url => new Promise(res => { const draw = () => { try { const q = window.qrcode(0, "M"); q.addData(url); q.make(); res(q.createSvgTag({cellSize: 3, margin: 0, scalable: true})); } catch (e) { res(""); } };
+  if (window.qrcode) return draw(); const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"; sc.onload = draw; sc.onerror = () => res(""); document.head.append(sc); setTimeout(() => res(""), 6000); });
 const $ = id => document.getElementById(id);
 const stop = () => { if (timer) clearInterval(timer); timer = null; window.speechSynthesis && speechSynthesis.cancel(); };
 const cfg = () => { ST.ty = ST.ty || {}; ST.ty.h = Array.isArray(ST.ty.h) ? ST.ty.h : []; return ST.ty; };
@@ -204,15 +213,21 @@ function run(tp, lv, mode, dur) {
       ${rec && real ? `<p class="en-good">🎉 ${bi(`رقم قياسي جديد لك في هذا الموضوع! (السابق ${prev})`, `A new record for you on this topic! (was ${prev})`)}</p>` : ""}
       <p class="msg">💡 ${tip}</p>
       ${real && dur >= 60 && s.sec >= 45 && s.wpm >= 15 && s.acc >= 85 ? `<div class="ty-certask">🎓 <b>${bi("تستحق شهادة سرعة الكتابة", "You earned a typing speed certificate")}</b>
-        <input id="ty-nm" maxlength="60" placeholder="${C.ar() ? "اسمك الثلاثي كما تريده في الشهادة" : "Your full name for the certificate"}" value="${esc(cfg().nm || "")}"><button type="button" class="tbtn" id="ty-cert">🖨️ ${bi("اطبع الشهادة أو احفظها PDF", "Print or save as PDF")}</button></div>`
+        <span id="ty-cn" class="muted" style="flex-basis:100%"></span><input id="ty-nm" maxlength="60" placeholder="${C.ar() ? "اسمك الثلاثي كما تريده في الشهادة" : "Your full name for the certificate"}" value="${esc(cfg().nm || "")}"><button type="button" class="tbtn" id="ty-cert">🖨️ ${bi("اطبع الشهادة أو احفظها PDF", "Print or save as PDF")}</button></div>`
         : real ? `<p class="muted">🎓 ${bi("الشهادة تُمنح في الاختبار المحدد بوقت (دقيقة أو أكثر) لمدة 45 ثانية على الأقل بسرعة 15 كلمة/دقيقة ودقة 85% فأكثر.", "The certificate is given for a timed test (1 minute or more) of at least 45 seconds at 15 WPM and 85% accuracy or better.")}</p>` : ""}
       <h3 class="ty-h">${bi("النص وأخطاؤك", "The passage and your mistakes")}</h3><div class="ty-text ty-done" dir="ltr">${mark}</div>
       ${listen ? `<p class="muted" dir="ltr" style="text-align:left">${esc(raw)}</p>` : ""}
       <p class="ty-ctl"><button type="button" class="tbtn" id="ty-again">🔁 ${bi("أعِد الاختبار", "Try again")}</button><button type="button" class="tbtn ghost" id="ty-next">➡️ ${bi("نص آخر", "Another passage")}</button><button type="button" class="tbtn ghost" id="ty-home">📊 ${bi("الاختبارات والسجل", "Tests and history")}</button>${real ? `<button type="button" class="tbtn ghost" id="ty-share">📤 ${bi("شارك نتيجتك", "Share your result")}</button>` : ""}</p>`;
     $("ty-back").onclick = $("ty-home").onclick = () => setup(); C.root.scrollIntoView({block: "start"});
     $("ty-again").onclick = () => run(tp, lv, mode, dur);
-    const ce = $("ty-cert"); if (ce) ce.onclick = () => { const nm = $("ty-nm").value.trim(); if (nm.split(/\s+/).length < 2) { $("ty-nm").focus(); alert(C.ar() ? "اكتب اسمك الثلاثي أولاً." : "Write your full name first."); return; }
-      cfg().nm = nm; C.save(ST); cert({nm, s, g, tp, mode, dur}); };
+    const ce = $("ty-cert"); let who = null;   // {uid, name} when signed in with a name on the profile: the certificate is kept and can be checked
+    if (ce) { (async () => { const ex = exApp(), u = await authUser(ex); if (!u) { $("ty-cn").innerHTML = bi("💡 <a href=\"/account.html\">سجّل الدخول</a> لتحصل على شهادة موثّقة باسم حسابك يمكن لأي جهة التحقق منها برمز QR.", "💡 <a href=\"/account.html\">Sign in</a> for a certificate under your account's name that anyone can check by QR code."); return; }
+        try { const p = await ex.firestore().collection("profiles").doc(u.uid).get(), nm = p.exists && String(p.data().name || "").trim();
+          if (nm && nm.length >= 5) { who = {uid: u.uid, name: nm}; $("ty-nm").value = nm; $("ty-nm").readOnly = true; $("ty-cn").innerHTML = bi("✅ تُصدر الشهادة موثّقة باسم حسابك، برمز تحقق وQR.", "✅ The certificate is issued under your account's name, with a check code and QR."); } } catch (e) {} })();
+      ce.onclick = async () => { const nm = $("ty-nm").value.trim(); if (nm.split(/\s+/).length < 2) { $("ty-nm").focus(); alert(C.ar() ? "اكتب اسمك الثلاثي أولاً." : "Write your full name first."); return; }
+        cfg().nm = nm; C.save(ST); ce.disabled = true; let id = "";
+        if (who) { const ex = exApp(); try { id = newId(); await ex.firestore().collection("typingCerts").doc(id).set({uid: who.uid, name: who.name, wpm: s.wpm, acc: s.acc, grade: g[2], topic: tp.id.slice(0, 12), mode, dur, at: firebase.firestore.FieldValue.serverTimestamp()}); } catch (e) { id = ""; console.warn(e); } }
+        await cert({nm: who && id ? who.name : nm, s, g, tp, mode, dur, id}); ce.disabled = false; }; }
     const sh = $("ty-share"); if (sh) sh.onclick = async () => { const url = "https://mohammedkk.github.io/english/?t", t = C.ar()
         ? `⌨️ سرعتي في الكتابة بالإنجليزية: ${s.wpm} كلمة في الدقيقة بدقة ${s.acc}% (${g[1]}). جرّب اختبار السرعة في بوابة الهندسة الكهربائية:`
         : `⌨️ My English typing speed: ${s.wpm} WPM at ${s.acc}% accuracy (${g[2]}). Try the typing test on the Electrical Engineering portal:`;
@@ -232,7 +247,7 @@ const kbShow = (c, ar) => { const kb = document.getElementById("ty-kb"); if (!kb
   const el = kb.querySelector(`[data-k="${base === '"' ? "'" : base.replace(/["\\]/g, "\\$&")}"]`); if (el) el.classList.add("on"); if (shift) kb.querySelector('[data-k="shift"]').classList.add("on");
   const f = base === " " ? null : FING[base]; document.getElementById("ty-fn2").textContent = f == null ? (ar ? "الإبهام: زر المسافة" : "Thumb: space bar") : (ar ? "الإصبع: " + FN[f][0] : "Finger: " + FN[f][1]) + (shift ? (ar ? " مع Shift" : " with Shift") : ""); };
 /* the certificate: drawn into the page and printed alone (the print rules hide everything else); saving as PDF is the browser's own */
-function cert({nm, s, g, tp, mode, dur}) { const esc = C.esc, d = new Date(), id = ("TS-" + d.getFullYear() + (d.getMonth() + 1) + d.getDate() + "-" + Math.abs([...nm].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, s.wpm * 997 + s.acc)) % 1e6).toUpperCase();
+async function cert({nm, s, g, tp, mode, dur, id}) { const esc = C.esc, d = new Date(), code = id || "—", svg = id ? await qr(VURL(id)) : "";
   let box = document.getElementById("ty-certp"); if (!box) { box = document.createElement("div"); box.id = "ty-certp"; document.body.append(box); }
   box.innerHTML = `<div class="tc"><div class="tc-in"><div class="tc-top">⚡ بوابة الهندسة الكهربائية · Electrical Engineering Portal</div>
     <h2>شهادة سرعة الكتابة باللغة الإنجليزية</h2><h3>English Typing Speed Certificate</h3>
@@ -241,10 +256,27 @@ function cert({nm, s, g, tp, mode, dur}) { const esc = C.esc, d = new Date(), id
     <div class="tc-row"><div><b>${s.wpm}</b><small>كلمة/دقيقة · WPM</small></div><div><b>${s.acc}%</b><small>الدقة · Accuracy</small></div><div><b>${g[3]} ${g[1]}</b><small>${g[2]}</small></div></div>
     <div class="tc-l"><div>الموضوع: ${esc(tp.ar)} — الطريقة: ${mode === "l" ? "الاستماع والكتابة" : "قراءة النص ونسخه"} — مدة الاختبار: ${["", "دقيقة واحدة", "دقيقتان", "ثلاث دقائق"][dur / 60] || dur / 60 + " دقائق"}</div>
       <div dir="ltr">Topic: ${esc(tp.en)} — Way: ${mode === "l" ? "listen and type" : "read and copy"} — Test time: ${dur / 60} min</div></div>
-    <div class="tc-foot"><span>${d.toLocaleDateString("ar-IQ", {dateStyle: "long"})} · ${d.toLocaleDateString("en-GB", {dateStyle: "long"})}</span><span dir="ltr">${id}</span><span>mohammedkk.github.io/english</span></div></div></div>`;
+    <div class="tc-foot"><span>${d.toLocaleDateString("ar-IQ", {dateStyle: "long"})} · ${d.toLocaleDateString("en-GB", {dateStyle: "long"})}</span>
+      ${id ? `<span class="tc-v">${svg ? `<span class="tc-qr">${svg}</span>` : ""}<span>رمز التحقق · Check code <b dir="ltr">${id}</b><br><span dir="ltr">${VURL(id).replace("https://", "")}</span></span></span>` : `<span>غير موثّقة: صدرت دون تسجيل الدخول · Not verified: issued without signing in</span>`}<span>mohammedkk.github.io/english</span></div></div></div>`;
   document.body.classList.add("ty-printing"); const done = () => { document.body.classList.remove("ty-printing"); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done); setTimeout(() => { window.print(); setTimeout(done, 1500); }, 100); }
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-window.ENType = {open(ctx) { C = ctx; ST = ctx.st(); setup(); }, topics: T, plain, grade};
+/* checking a certificate: /english/?cert=CODE shows what the database holds for that code */
+async function verify(ctx, id) { C = ctx; ST = ctx.st(); const bi = C.bi, esc = C.esc; id = String(id || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+  C.root.innerHTML = `<div class="ty-ver"><h2>🔎 ${bi("التحقق من شهادة سرعة الكتابة", "Check a typing speed certificate")}</h2><p class="muted">${bi("رمز الشهادة", "Certificate code")}: <b dir="ltr">${esc(id)}</b></p><div id="ty-vr">⏳ ${bi("جارٍ التحقق…", "Checking…")}</div></div>`;
+  const out = h => { $("ty-vr").innerHTML = h + `<p><a class="tbtn ghost" href="/english/?t">⌨️ ${bi("جرّب اختبار السرعة بنفسك", "Try the typing test yourself")}</a></p>`; };
+  if (!/^[A-Z0-9]{10}$/.test(id)) return out(`<p class="en-warn">❌ ${bi("رمز غير صحيح.", "Not a valid code.")}</p>`);
+  const ex = exApp(); if (!ex) return out(`<p class="en-warn">${bi("تعذّر الاتصال بقاعدة البيانات.", "Could not reach the database.")}</p>`);
+  try { const r = await ex.firestore().collection("typingCerts").doc(id).get();
+    if (!r.exists) return out(`<p class="en-warn">❌ ${bi("لا توجد شهادة بهذا الرمز، فالشهادة غير صحيحة أو محذوفة.", "No certificate has this code: it is not genuine, or it was deleted.")}</p>`);
+    const c = r.data(), tp = tpOf(c.topic), gr = grade(c.wpm), at = c.at && c.at.toDate ? c.at.toDate() : null;
+    out(`<div class="ty-vok"><b>✅ ${bi("شهادة صحيحة صادرة عن بوابة الهندسة الكهربائية", "A genuine certificate issued by the Electrical Engineering Portal")}</b>
+      <dl class="ty-dl">${[
+        [bi("الاسم", "Name"), esc(c.name)], [bi("السرعة", "Speed"), `${c.wpm} ${bi("كلمة/دقيقة", "WPM")}`], [bi("الدقة", "Accuracy"), c.acc + "%"], [bi("التقدير", "Grade"), `${gr[3]} ${bi(gr[1], gr[2])}`],
+        [bi("الموضوع", "Topic"), `${tp.icon || ""} ${bi(esc(tp.ar || c.topic), esc(tp.en || c.topic))}`], [bi("الطريقة والمدة", "Way and time"), `${c.mode === "l" ? bi("الاستماع والكتابة", "Listen and type") : bi("قراءة النص ونسخه", "Read and copy")} · ${c.dur / 60} ${bi("دقيقة", "min")}`],
+        [bi("تاريخ الإصدار", "Issued"), at ? at.toLocaleString(C.ar() ? "ar-IQ" : "en-GB", {dateStyle: "long", timeStyle: "short"}) : "—"]].map(x => `<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join("")}</dl></div>`);
+  } catch (e) { out(`<p class="en-warn">${bi("تعذّر التحقق الآن، حاول بعد قليل.", "Could not check now; try again shortly.")}</p>`); } }
+
+window.ENType = {open(ctx) { C = ctx; ST = ctx.st(); setup(); }, verify, topics: T, plain, grade};
 })();

@@ -731,6 +731,8 @@ def english_page():
 .tc-nm{font:700 38px/1.3 Georgia,'Times New Roman',serif;color:#264653;border-bottom:2px solid #e9c46a;display:inline-block;padding:0 30px 4px;margin:0 auto}
 .tc-row{display:flex;justify-content:center;gap:20mm}.tc-row div{display:flex;flex-direction:column}.tc-row b{font-size:34px;color:#2a9d8f}.tc-row small{color:#567}
 .tc-foot{display:flex;justify-content:space-between;font-size:12px;color:#678;border-top:1px solid #dde;padding-top:6px}
+.tc-v{display:flex;gap:8px;align-items:center;text-align:start}.tc-qr{width:22mm;height:22mm;display:inline-block}.tc-qr svg{width:100%;height:100%}
+.ty-ver{max-width:640px;margin:0 auto}.ty-vok{padding:16px;border-radius:16px;border:2px solid #2a9d8f;background:rgba(42,157,143,.08)}.ty-dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:12px 0 0}.ty-dl dt{opacity:.75}.ty-dl dd{margin:0;font-weight:600}
 .ty-kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start}.ty-kpi div{padding:12px;border-radius:14px;background:rgba(127,127,127,.09);display:flex;flex-direction:column;gap:4px}.ty-kpi b{font-size:22px}.ty-kpi small{opacity:.75}
 </style>"""
     body = f"""<h1>🗣️ <span lang="ar">مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة</span><span lang="en">English trainer: dictation and typing speed</span></h1>

@@ -150,5 +150,6 @@ function lesson(X, k) {
   mark(); score(); setTimeout(() => { speak(en); inp.focus(); }, 250);
 }
 if (/[?&#]t(yping)?\b/.test(location.search + location.hash)) ST.tab = "t";
-home();
+const certId = new URLSearchParams(location.search).get("cert");
+if (certId && window.ENType) window.ENType.verify(CTX, certId); else home();
 })();
