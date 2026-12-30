@@ -685,7 +685,7 @@ def english_page():
 .en-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.en-top b{flex:1}.en-n{opacity:.75}
 .en-sent{font:600 clamp(22px,4.6vw,34px)/1.9 Georgia,'Times New Roman',serif;text-align:left;min-height:2.2em;cursor:text;user-select:none;padding:6px 2px}
 .en-c{display:inline-block;min-width:.55em;line-height:1.05;text-align:center;border-bottom:2px solid rgba(127,127,127,.55);margin:0 1px}
-.en-c.cur{border-bottom-color:#f4a261}.en-c.ok,.en-c.hint{min-width:0;margin:0;border-bottom-color:transparent}.en-c.ok{color:inherit}.en-c.hint{color:#e9c46a}.en-c.was{color:#f4a261}.en-sp{display:inline-block;width:.35em}
+.en-c.cur{border-bottom-color:#f4a261}.en-c.ok,.en-c.hint{min-width:0;margin:0;border-bottom-color:transparent}.en-c.ok{color:inherit}.en-c.hint{color:#e9c46a}.en-c.was{color:#f4a261}.en-w{white-space:nowrap;display:inline-block;margin-inline-end:.3em}.en-sent.long{font-size:clamp(19px,3.6vw,30px)}.en-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.en-good{color:#2a9d8f;font-weight:700}
 .en-c.bad{color:#e63946;animation:enshake .35s}.en-sent.ok .en-c{border-bottom-color:transparent}
 @keyframes enshake{0%,100%{transform:none}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .en-in{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
@@ -698,7 +698,7 @@ def english_page():
 .en-nav{display:flex;justify-content:space-between;margin-top:18px}.en-warn{color:#e76f51}
 </style>"""
     body = f"""<h1>🗣️ <span lang="ar">مدرّب الإملاء الإنجليزي</span><span lang="en">English dictation trainer</span></h1>
-<p class="lead"><span lang="ar">يقرأ لك الموقع جملة إنجليزية فتكتبها حرفاً حرفاً: الحرف الصحيح يظهر في مكانه، والخطأ يُنبَّه إليه فوراً. اضغط على أي كلمة لتسمعها وترى معناها، وأعد الاستماع ببطء متى شئت، ثم اختبر نفسك في معنى الكلمة المهمة. دروس في الحياة الجامعية والسلامة في المختبر وأساسيات الكهرباء والتقنية والحياة اليومية ومقابلة العمل.</span><span lang="en">The site reads an English sentence and you type it letter by letter: a right letter takes its place and a wrong one is flagged at once. Tap any word to hear it and see its meaning, replay slowly when you like, then test yourself on the key word. Lessons on university life, lab safety, electricity basics, technology, daily life and job interviews.</span></p>
+<p class="lead"><span lang="ar">يقرأ لك الموقع جملة إنجليزية فتكتبها حرفاً حرفاً: الحرف الصحيح يظهر في مكانه، والخطأ يُنبَّه إليه فوراً. اضغط على أي كلمة لتسمعها وترى معناها، وأعد الاستماع ببطء متى شئت، ثم اختبر نفسك في معنى الكلمة المهمة. دروس في الحياة الجامعية والسلامة في المختبر وأساسيات الكهرباء والتقنية والحياة اليومية ومقابلة العمل، ودروس بمصطلحات مختبرات القياسات والدوائر الإلكترونية والمكائن الكهربائية. الجمل التي تخطئ فيها تُجمع لك في «مراجعة أخطائي».</span><span lang="en">The site reads an English sentence and you type it letter by letter: a right letter takes its place and a wrong one is flagged at once. Tap any word to hear it and see its meaning, replay slowly when you like, then test yourself on the key word. Lessons on university life, lab safety, electricity basics, technology, daily life and job interviews, plus lessons with the terms of the measurements, electronic circuits and electrical machines labs. Sentences you get wrong are gathered in «Review my mistakes».</span></p>
 {css}
 <div id="en-root"><p>…</p></div>
 <script defer src="/assets/english-data.js?v={ver('assets/english-data.js')}"></script>
