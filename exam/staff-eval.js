@@ -1,6 +1,6 @@
 /* The department's teachers in one list, a file for each (page, courses and sections, activity) and the yearly evaluation the coordinator
    raises to the head of the department (window.STAFFEVAL; the «الأساتذة وتقييماتهم» tab of exam/coordinator.js).
-   Data: depts/{did}/evals/{ay_email | ay_n-name} {ay, te the teacher's email ('' = no account yet), n, m {item: mark}, ev what the portal
+   Data: depts/{did}/evals/{ay_email | ay_n-name} {ay, te the teacher's email ('' = no account yet), n, m the 13 marks in the order of AXES as one text «18,20,…», ev what the portal
    recorded on the day it was sent, note, st: draft | sent | back | done, by, byName, at, lg; the head: why, hBy, hN, hAt}.
    Read by the coordinator, the developer and, once sent, the head. The teacher does not read it. The marks are the evaluator's: the portal
    shows what it recorded beside each item and never fills a mark. Axes, items and weights: the ministry's teaching staff form (2024-2025). */
@@ -18,6 +18,9 @@ E.BANDS = [[90, "امتياز", "Excellent"], [80, "جيد جداً", "Very good
 E.band = n => E.BANDS.find(b => n >= b[0]);
 // {tot of 100, by axis, left = items with no mark yet}
 E.sum = m => { const by = {}; let tot = 0, left = 0; E.AXES.forEach(a => { let s = 0; a.L.forEach(([k]) => { if (m && typeof m[k] === "number") s += m[k]; else left++; }); by[a.k] = s; tot += s * a.w / 100; }); return {tot: r1(tot), by, left}; };
+// the marks as they are kept, and as they are used here {item: mark}; a mark outside its item's bounds is read as none
+E.pack = m => ITEMS.map(([k]) => (m && typeof m[k] === "number" ? m[k] : "")).join(",");
+E.unpack = t => { const v = String(t || "").split(","), m = {}; if (v.length === ITEMS.length) ITEMS.forEach(([k, top], i) => { if (/^\d{1,2}$/.test(v[i]) && +v[i] <= top) m[k] = +v[i]; }); return m; };
 const ST = {none: ["لم يُقيَّم", "Not evaluated"], draft: ["مسودة", "Draft"], sent: ["بانتظار رئيس القسم", "With the head"], back: ["أعاده رئيس القسم", "Returned by the head"], done: ["اعتمده رئيس القسم", "Approved"]};
 E.ST = ST;
 
@@ -65,7 +68,7 @@ const table = (H, R, none) => R.length ? `<div class="tw"><table class="tbl"><th
 /* o: {db, D, em, me the name to sign with, head, may (evaluate), owner, tch, W the published lectures, ay, exams, chg, abs, sent, marks,
    stampL, B, now, say, busy, wire(el) print buttons, extra: html under the list, after(el)} */
 E.view = async (el, o) => { css(); const V = o.V || (o.V = {}), evals = o.D.collection("evals"), P = E.people(o.tch, o.W), wait = `<p>${bi("جارٍ التحميل…", "Loading…")}</p>`; el.innerHTML = `<section class="card">${wait}</section>`;
-  let shut = false; if (!V.L) try { V.L = o.sees ? (await (o.head ? evals.where("ay", "==", o.ay).where("st", "in", ["sent", "back", "done"]) : evals.where("ay", "==", o.ay)).get()).docs.map(d => ({id: d.id, ...d.data()})) : []; } catch (e) { shut = true; console.warn("evals", e.code || e); }
+  let shut = false; if (!V.L) try { V.L = o.sees ? (await (o.head ? evals.where("ay", "==", o.ay).where("st", "in", ["sent", "back", "done"]) : evals.where("ay", "==", o.ay)).get()).docs.map(d => ({id: d.id, ...d.data(), m: E.unpack(d.data().m)})) : []; } catch (e) { shut = true; console.warn("evals", e.code || e); }
   if (!el.isConnected) return; const L = V.L || [], of = p => E.find(L, p, o.ay), self = p => p.em === o.em, stat = k => P.filter(p => (of(p) || {st: "none"}).st === k).length, may = o.may && !shut, see = o.sees && !shut;
   const ready = P.filter(p => { const e = of(p); return e && e.st === "draft" && !E.sum(e.m).left; });
   el.innerHTML = `<section class="card"><h2>${bi("الأساتذة وتقييماتهم", "Teachers and evaluations")} · <bdi dir="ltr">${esc(o.ay)}</bdi></h2><p class="lead">${o.head ? bi("اضغط اسم الأستاذ لفتح ملفه والتقييم المرفوع إليك، ثم اعتمده أو أعده مع بيان السبب.", "Open a teacher to see the file and the evaluation sent to you, then approve or return it.") : bi("اضغط اسم الأستاذ لفتح صفحته ومقرراته ونشاطاته وتقييمه.", "Open a teacher to see the page, courses, activity and evaluation.")}</p>
@@ -84,10 +87,11 @@ E.fetch = async (o, p) => { const base = {exams: o.exams, chg: o.chg, abs: o.abs
   const page = pg && pg[0], works = !pg ? undefined : page ? await o.db.collection("teacherPages").doc(page.id).collection("data").doc("works").get().then(d => (d.exists ? d.data() : null), () => null) : null;
   return {...base, ...(K[p.em] = {page, works, prof: pr && pr[0], cls, saai: saai && saai.filter(d => !d.ay || d.ay === o.ay), reqs})}; };
 E.save = async (o, p, old, st, m, note, act) => { const ref = o.D.collection("evals").doc(old ? old.id : o.ay + "_" + p.id), b = o.B("eval", `${st === "sent" ? "رفع تقييم إلى رئيس القسم" : "حفظ مسودة تقييم"}: ${p.n} · ${o.ay}`);
-  b.same(ref, old); b.set(ref, {ay: o.ay, te: old ? old.te : p.em, n: String(old && !old.te ? old.n : p.n).slice(0, 80), m, ev: act.slice(0, 20).map(r => ({a: r.a, n: r.n, d: r.d, note: r.note})), note: note.slice(0, 1000), st, by: o.em, byName: String(o.me || "").slice(0, 80), at: o.now(), lg: b.lg}); try { await b.commit(); } catch (e) { throw e.code === "permission-denied" ? new Error(tx(`لم يُحفظ تقييم ${p.n}: اعتمده رئيس القسم، أو أن صاحبه مقرر أو رئيس قسم ويُقيَّم باستمارة التدريسي الإداري.`, `Not saved for ${p.n}: it is approved already, or this person is a coordinator or a head and has the administrative form.`)) : e; } };
+  b.same(ref, old); b.set(ref, {ay: o.ay, te: old ? old.te : p.em, n: String(old && !old.te ? old.n : p.n).slice(0, 80), m: E.pack(m), ev: act.slice(0, 20).map(r => ({a: r.a, n: r.n, d: r.d, note: r.note})), note: note.slice(0, 1000), st, by: o.em, byName: String(o.me || "").slice(0, 80), at: o.now(), lg: b.lg}); try { await b.commit(); } catch (e) { throw e.code === "permission-denied" ? new Error(tx(`لم يُحفظ تقييم ${p.n}: اعتمده رئيس القسم، أو أن صاحبه مقرر أو رئيس قسم ويُقيَّم باستمارة التدريسي الإداري.`, `Not saved for ${p.n}: it is approved already, or this person is a coordinator or a head and has the administrative form.`)) : e; } };
 
 E.file = async (el, o, p, ev, z) => { const T = {tab: o.head && ev ? "ev" : "pg", m: {...((ev || {}).m || {})}, note: (ev || {}).note || ""}; el.innerHTML = `<section class="card"><p>${bi("جارٍ فتح ملف الأستاذ…", "Opening the file…")}</p></section>`; el.scrollIntoView({block: "start"});
-  const x = await E.fetch(o, p), live = E.activity(p, x), act = o.head && ev && (ev.ev || []).length ? ev.ev.map(r => ({e: (live.find(q => q.a === r.a) || {e: r.a}).e, ...r})) : live;   // the head reads what was recorded on the day it was sent if (!el.isConnected || !el.querySelector(".card")) return; let dirty = false;
+  // the head reads what was recorded on the day the evaluation was sent
+  const x = await E.fetch(o, p), live = E.activity(p, x), act = o.head && ev && (ev.ev || []).length ? ev.ev.map(r => ({e: (live.find(q => q.a === r.a) || {e: r.a}).e, ...r})) : live; if (!el.isConnected || !el.querySelector(".card")) return; let dirty = false;
   const edit = z.may && !z.self && (!ev || ev.st !== "done"), pf = x.prof || {}, t = p.t || {}, f = (a, e, v) => v ? `<tr><td>${bi(a, e)}</td><td>${v}</td></tr>` : "", url = x.prof ? "/account.html?id=" + encodeURIComponent(x.prof.id) : "";
   const DAY = d => tx(C.DAYS.concat("الجمعة")[d], C.DAYS_EN.concat("Fri")[d]);
   const VIEW = {

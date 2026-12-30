@@ -40,7 +40,7 @@ def bad(v,k=''):
     if isinstance(v,list): return [bad(x,k) for x in v]
     return P if isinstance(v,str) and k not in KEEP else v
 O='mhmdhmazahkut@gmail.com'
-MK={**{'t%d'%i:18 for i in range(1,6)},'s1':50,'s2':20,'s3':10,'e1':25,'e2':15,'e3':10,'e4':10,'e5':15}
+MK='18,18,18,18,18,50,20,10,25,15,10,10,15'
 n_=datetime.date.today(); ay='%d-%d'%((n_.year,n_.year+1) if n_.month>=9 else (n_.year-1,n_.year))
 def full():
     s=seed(4); e=s['exam']; D='depts/'+DID
@@ -89,6 +89,9 @@ def full():
      'halls/h1':{'name':'x','place':'x','by':'u1','byName':'x','r':10,'at':T(-1)}}
     s=bad(s); x=s['exam']
     # fields that pick who sees what: kept real so the live-session pages draw their tables
+    # the teachers belong to the department and its lectures have times, so the teachers' list and their files are drawn
+    for q in ('crd','t2'): x['teacherDir/%s@x.iq'%q]['inst']=U['univ']
+    x['depts/'+DID].pop('slots',None); x['depts/'+DID+'/evals/a']['m']=MK
     x['live/lv1']['cls']=['c1']; x['classes/c1']['reps']=['s1@x.iq']
     for q in ('liveReq/q1','liveReq/q2'): x[q]['teacher']='crd@x.iq'; x[q]['cid']='c1'
     return s
@@ -111,7 +114,9 @@ async def main():
                 if t: await p.evaluate("t=>{const b=[...document.querySelectorAll('main button[data-tab]')].find(b=>b.dataset.tab===t&&(b.offsetParent||b.closest('.dk-nav')));b&&b.click()}", t); await p.wait_for_timeout(450)
                 await p.evaluate("document.querySelectorAll('main details').forEach(d=>d.open=true)"); await p.wait_for_timeout(150)
                 # a teacher's file: each of its parts
-                for i in range(await p.locator('[data-pf]').count() if t == 'tch' else 0):
+                files = await p.locator('[data-pf]').count() if t == 'tch' else -1
+                if not files: bad += 1; print('✗', role, url, 'no teacher in the list, so no file was tested')
+                for i in range(files):
                     await p.evaluate("i=>document.querySelectorAll('[data-pf]')[i].click()", i); await p.wait_for_timeout(500)
                     for ft in ('pg', 'cr', 'ac', 'ev'):
                         await p.evaluate("f=>document.querySelector(`[data-ft=${f}]`).click()", ft); await p.wait_for_timeout(120); q = await p.evaluate(CHECK); shown += q['txt']

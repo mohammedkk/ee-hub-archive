@@ -19,3 +19,8 @@ test("activity counts only this person's records, and leaves out what could not 
   eq([n(A, "مراقبات"), n(A, "أُلغيت"), n(A, "حضور"), n(A, "قوائم"), n(A, "السعي"), n(A, "الدرجات النهائية")], [2, 1, 7, 1, 1, undefined]);
   assert.equal(E.find([{ay: "y", te: "", n: "م.م سالم ناصر كريم", id: "k"}], p, "y").id, "k"); assert.equal(E.find([{ay: "z", te: "s@x"}], p, "y"), null);
 });
+test("the marks are kept as one text the security rules can check", () => {
+  const all = {}; E.AXES.forEach(a => a.L.forEach(i => { all[i[0]] = i[1]; })); const t = E.pack(all); eq(E.unpack(t), all); assert.equal(E.sum(E.unpack(E.pack({t1: 0, e5: 7}))).left, 11); eq(E.unpack(t.replace("60", "61")).s1, undefined); eq(E.unpack("x"), {});
+  const r = fs.readFileSync(path.join(__dirname, "..", "firestore.exam.rules"), "utf8"), [d, f] = [...r.slice(r.indexOf("match /evals/")).matchAll(/'(\^\(20[^']+\$)'/g)].map(m => new RegExp(m[1]));
+  assert.ok(f.test(t) && d.test(t) && d.test(E.pack({})) && !f.test(E.pack({t1: 5}))); E.AXES.flatMap(a => a.L).forEach(([k, top]) => { for (let v = 0; v <= top; v++) assert.ok(f.test(E.pack({...all, [k]: v})), k + v); assert.ok(!f.test(E.pack({...all, [k]: top + 1})), k); });
+});
