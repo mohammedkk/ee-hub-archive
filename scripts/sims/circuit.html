@@ -51,6 +51,8 @@ function draw(R,rows){const n=R.length;let s='<g fill="none" stroke="currentColo
   s+='</g>'+xs.map((x,i)=>`<text x="${x+16}" y="96" font-size="13" fill="currentColor">R${i+1}</text><text x="${x+16}" y="112" font-size="12" fill="var(--cu)">${fI(rows[i][3])}</text>`).join('');}
  s+=`<text x="10" y="104" font-size="13" fill="currentColor">${+(+$('V').value||0)}V</text>`;$('dg').innerHTML=s;$('dg').style.color='var(--ink)'}
 const mode=p=>{par=p;$('ms').className='tbtn'+(p?' ghost':'');$('mp').className='tbtn'+(p?'':' ghost');run()};
+// live sessions (assets/live.js): series/parallel and the values follow the teacher
+window.LIVESYNC={get:()=>({par,v:['V','R1','R2','R3','R4'].map(i=>$(i).value)}),set:s=>{if(!s)return;if(s.v)['V','R1','R2','R3','R4'].forEach((i,k)=>{if(s.v[k]!=null)$(i).value=s.v[k]});mode(!!s.par)}};
 $('ms').onclick=()=>mode(false);$('mp').onclick=()=>mode(true);
 ['V','R1','R2','R3','R4'].forEach(k=>$(k).addEventListener('input',run));run();
 })();

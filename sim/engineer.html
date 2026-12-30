@@ -122,8 +122,9 @@ function cable(sec){const x=vals(sec),V=x.ph==='3'?400:230,pf=Math.min(1,Math.ma
   :bi('لا يوجد مقطع مناسب في الجدول: قلّل الطول أو قسّم الحمل على أكثر من دائرة.','No section in the table fits: shorten the run or split the load.')}
 
 let L=[['مكيف 2 طن','1',2200],['ثلاجة','1',250],['سخان ماء','1',1500],['إنارة LED','10',12],['مبردة هواء','1',250],['تلفزيون','1',120]];
+window.LIVEMODE={get:()=>({L:L.map(r=>r.slice())}),set:s=>{if(Array.isArray(s.L)){L=s.L.slice(0,60).map(r=>[String(r[0]||'').slice(0,60),String(+r[1]||0),+r[2]||0]);loads()}}}; // live sessions (assets/live.js): the load list follows the teacher
 function loads(){const t=$('#lrows');t.innerHTML=`<tr><th>${bi('الجهاز','Appliance')}</th><th>${bi('العدد','Qty')}</th><th>${bi('القدرة (W)','Power (W)')}</th><th>${bi('المجموع','Total')}</th><th></th></tr>`+
- L.map((r,i)=>`<tr><td><input data-i="${i}" data-c="0" aria-label="الجهاز ${i+1} | Item ${i+1}" value="${r[0]}"></td><td><input type="number" data-i="${i}" data-c="1" aria-label="العدد ${i+1} | Quantity ${i+1}" value="${r[1]}" style="width:70px"></td><td><input type="number" data-i="${i}" data-c="2" aria-label="القدرة بالواط ${i+1} | Watts ${i+1}" value="${r[2]}" style="width:100px"></td><td dir="ltr">${f((+r[1]||0)*(+r[2]||0),0)} W</td><td><button type="button" class="cmdel" data-x="${i}">✕</button></td></tr>`).join('');calcLoad()}
+ L.map((r,i)=>`<tr><td><input data-i="${i}" data-c="0" aria-label="الجهاز ${i+1} | Item ${i+1}" value="${String(r[0]).replace(/[&"<>]/g,c=>({"&":"&amp;","\"":"&quot;","<":"&lt;",">":"&gt;"})[c])}"></td><td><input type="number" data-i="${i}" data-c="1" aria-label="العدد ${i+1} | Quantity ${i+1}" value="${+r[1]||0}" style="width:70px"></td><td><input type="number" data-i="${i}" data-c="2" aria-label="القدرة بالواط ${i+1} | Watts ${i+1}" value="${+r[2]||0}" style="width:100px"></td><td dir="ltr">${f((+r[1]||0)*(+r[2]||0),0)} W</td><td><button type="button" class="cmdel" data-x="${i}">✕</button></td></tr>`).join('');calcLoad()}
 function calcLoad(){const conn=L.reduce((a,r)=>a+(+r[1]||0)*(+r[2]||0),0),df=Math.min(1,Math.max(.1,+$('#dfac').value||1)),kw=conn*df/1000,kva=kw/0.8,amp=kw*1000/(230*0.9);
  const gen=GEN.find(g=>g>=kva*1.25)||NaN;
  $('#lout').innerHTML=card('الحمل المربوط','Connected load',f(conn/1000,2)+' kW')+card('الحمل الفعلي (بعد معامل الطلب)','Actual load (after demand)',f(kw,2)+' kW')+card('اشتراك المولدة الأهلية (230V)','Neighbourhood generator subscription (230 V)',Math.ceil(amp)+' A')+card('مولدة خاصة مقترحة (+25%)','Suggested own generator (+25%)',(gen||'—')+' kVA');
@@ -159,7 +160,7 @@ new MutationObserver(relabel).observe(document.documentElement,{attributes:true,
 <script>document.querySelectorAll("main label:not([for])").forEach((l,i)=>{if(l.querySelector("input,select,textarea"))return;const f=l.nextElementSibling,q="input,select,textarea",c=f&&(f.matches(q)?f:f.querySelector(q));if(!c)return;if(!c.id)c.id="fl"+i;l.htmlFor=c.id})</script>
 </main>
 <footer><span lang="ar">بوابة الهندسة الكهربائية · إعداد م. محمد حمزة خضر، قسم الهندسة الكهربائية، جامعة واسط</span><span lang="en">Electrical Engineering Hub · by Mohammed Hamzah Khudhur, Department of Electrical Engineering, University of Wasit</span></footer>
-<script src="/assets/app.js?v=3355c2a8"></script>
+<script src="/assets/app.js?v=972af2fb"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');
 const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
@@ -169,7 +170,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=e79322d8"></script>
-<script src="/assets/account.js?v=c8bb0421"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=ae0ed3b8"></script>
+<script src="/assets/account.js?v=d278d2f5"></script>
 </body>
 </html>
