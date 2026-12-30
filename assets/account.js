@@ -5,7 +5,7 @@
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
 (() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=a4bfeb97"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=7d86f4fc"; s.async = true; document.head.appendChild(s); })();
 // live sessions (assets/live.js): invitations, the host's bar and following the host's page; the build stamps its version
 (() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=c64ffe4c"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
@@ -516,11 +516,8 @@ async function logoutAll() {
   await auth.signOut();
   // Never delete unsent exam drafts or offline exam records; they require explicit backup/export.
   try {
-    Object.keys(localStorage).filter(k => /^mhk-(prof|marks|cls-html|appr|me|gwait|role|sub|pname|groups|ph|lvl|parts)(:|$)/.test(k)
-      || k.startsWith("exam-me") || k.startsWith("exam-adm:")).forEach(k => localStorage.removeItem(k));
+    if (window.MHKWipe) window.MHKWipe();   // assets/db.js
     localStorage.removeItem("mhk-signed");
-    Object.keys(sessionStorage).filter(k => /^mhk-(prof|marks|cls-html|appr|me|gwait|role|sub|pname|groups|ph|lvl|parts)(:|$)/.test(k)
-      || k.startsWith("exam-me") || k.startsWith("exam-adm:")).forEach(k => sessionStorage.removeItem(k));
   } catch (_) {}
 }
 window.MHKSecurity = {trustedDevice, authPersistence, logoutAll};

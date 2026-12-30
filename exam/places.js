@@ -20,8 +20,8 @@ Q.words = (x, L) => at(x, L);
 
 /* ---------- the places, and what is in them ---------- */
 Q.list = (dept, tts) => { const seen = new Set(), out = [], add = (n, o) => { const k = key(n); if (!k || seen.has(k)) return; seen.add(k); out.push({k, n: String(n), cap: 0, fl: "", ...o}); };
-  C.labs(dept).forEach(l => add(l.n, {ty: "lab", fl: l.fl || "", mt: l.mt, cs: l.c || []})); const labs = out.splice(0);
-  ((dept || {}).halls || []).forEach(h => add(h.n, {ty: "hall", cap: h.cap, fl: h.fl || "", mt: h.mt})); const num = (a, b) => a.n.localeCompare(b.n, "ar", {numeric: true}), halls = out.splice(0).sort(num);
+  C.labs(dept).forEach(l => add(l.n, {ty: "lab", cap: l.cap || 0, fl: l.fl || "", mt: l.mt, cs: l.c || []})); const labs = out.splice(0);
+  C.halls(dept).forEach(h => add(h.n, {ty: "hall", cap: h.cap, fl: h.fl || "", mt: h.mt})); const num = (a, b) => a.n.localeCompare(b.n, "ar", {numeric: true}), halls = out.splice(0).sort(num);
   D.weekly(tts, dept).forEach(v => { const h = C.placeOf(v, dept); if (h) add(h, {ty: v.k === "عملي" || /^\s*مختبر/.test(h) ? "lab" : "hall", ex: 1}); }); return halls.concat(out.filter(p => p.ty === "hall").sort(num), labs, out.filter(p => p.ty === "lab")); };
 // all that fills the places on a date: {k place, f, e, ty: lec | ex | bk, c, t, g, i}; k "" = a lecture whose place nobody has said
 Q.day = (d, cx) => { const R = D.day(d, cx.tts, (cx.dept || {}).chg, cx.dept).filter(D.live).map(v => ({k: key(C.placeOf(v, cx.dept)), f: v.f, e: v.e, ty: "lec", c: v.c, t: v.t, g: C.rname(v, en()), pr: v.kd === "عملي" || /^\s*مختبر/.test(v.c), i: "l" + v.rid + v.f + v.c}));
@@ -32,7 +32,7 @@ Q.hours = dept => { const s = (dept || {}).slots || {}, T = C.SHIFTS.flatMap(h =
 // years whose published timetable does not reach this date: their lectures cannot be known
 Q.unknown = (d, cx) => [...new Set(list(cx.tts).filter(t => t.pub).map(t => t.stage))].filter(g => { const T = ["c1", "c2"].map(k => (((cx.dept || {}).terms || {})[k] || {})[g]).filter(t => t && t[0]); return T.length && !D.inTerm(cx.dept.terms, g, d) && T.every(t => t[1] && t[1] < d); });
 // is this booking possible? place: what is in the place then; warn: what else the coordinator should know; ok: neither
-Q.check = (x, cx) => { const R = Q.day(x.d, cx).filter(r => over(r, x)), place = R.filter(r => r.k === key(x.p) && r.i !== "b" + x.i), k = D.taken({d: x.d, f: x.f, e: x.e, rid: x.rid || "", t: x.n || "", te: x.em || ""}, cx), warn = [], hol = window.MHKCal && window.MHKCal.off(x.d), un = Q.unknown(x.d, cx), mt = [...((cx.dept || {}).halls || []), ...C.labs(cx.dept)].some(p => p.mt && key(p.n) === key(x.p)), lab = C.labs(cx.dept).some(l => key(l.n) === key(x.p)), lost = lab ? R.filter(r => !r.k && r.pr) : [];
+Q.check = (x, cx) => { const R = Q.day(x.d, cx).filter(r => over(r, x)), place = R.filter(r => r.k === key(x.p) && r.i !== "b" + x.i), k = D.taken({d: x.d, f: x.f, e: x.e, rid: x.rid || "", t: x.n || "", te: x.em || ""}, cx), warn = [], hol = window.MHKCal && window.MHKCal.off(x.d), un = Q.unknown(x.d, cx), mt = [...C.halls(cx.dept), ...C.labs(cx.dept)].some(p => p.mt && key(p.n) === key(x.p)), lab = C.labs(cx.dept).some(l => key(l.n) === key(x.p)), lost = lab ? R.filter(r => !r.k && r.pr) : [];
   if (mt) place.push({k: key(x.p), f: x.f, e: x.e, c: tx("قيد الصيانة", "Under maintenance"), g: "", i: "mt"});
   if (x.rid && k.sec) warn.push(tx(`لدى الشعبة محاضرة أو امتحان في الوقت نفسه: ${k.sec.c}`, `The section is busy: ${k.sec.c}`)); if (k.tch) warn.push(tx(`لدى الأستاذ محاضرة في الوقت نفسه: ${k.tch.c}`, `The teacher is busy: ${k.tch.c}`));
   if (hol) warn.push(tx(`عطلة: ${hol.ar}`, `Holiday: ${hol.en}`)); else if (!((cx.dept || {}).days || C.dept0.days).includes(D.wd(x.d))) warn.push(tx("ليس من أيام الدوام", "Not a working day"));

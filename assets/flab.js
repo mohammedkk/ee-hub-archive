@@ -789,8 +789,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const setZoom = (z, cx, cy) => { const old = viewK; viewK = Math.max(1, Math.min(ZMAX(), z)); if (Math.abs(viewK - old) < 1e-3) return;
     const r = stg.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top, sx = stg.scrollLeft + fx, sy = stg.scrollTop + fy, k = viewK / old;
     P.style.width = (100 * viewK) + '%'; stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy; };
-  if ($('fundo')) { $('fundo').onclick = () => UNDO.undo(); $('fundo').disabled = true; }
-  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
+  // inside an exam (exam/sim.js) the bench's own step back answers this button: binding it here too would undo twice and put the cord back
+  if ($('fundo') && !XM) { $('fundo').onclick = () => UNDO.undo(); $('fundo').disabled = true; }
+  if (!XM) addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('fzin').onclick = () => setZoom(viewK * 1.25);
   $('fzout').onclick = () => setZoom(viewK / 1.25);
   stg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom(viewK * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, {passive: false});

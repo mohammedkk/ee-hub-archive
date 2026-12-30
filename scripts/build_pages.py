@@ -248,9 +248,9 @@ def page(path, title, desc, body, ld, crumbs, extra_head=""):
 <link rel="stylesheet" href="/assets/sub.css?v={ver('assets/sub.css')}">
 {extra_head}{HEAD_JS}
 </head>
-<body>
+<body{' class="pg-acct"' if path == "account.html" else ""}>
 <header class="top"><div class="w"><a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="30" height="30">{bi('بوابة الهندسة الكهربائية', 'Electrical Engineering Hub')}</a>
-<div class="acts"><button class="instb accb" type="button" hidden>📲 {bi("ثبّت التطبيق", "Install app")}</button><a class="srch" href="/quiz.html" aria-label="Test yourself" title="اختبر نفسك">📝</a><a class="srch" href="/search.html" aria-label="Search">🔍</a><span id="acc"></span><button id="lng" type="button">English</button></div></div></header>
+<div class="acts"><button class="instb accb" type="button" hidden>📲 {bi("ثبّت التطبيق", "Install app")}</button><a class="srch" href="/quiz.html" aria-label="Test yourself" title="اختبر نفسك">📝</a><a class="srch" href="/search.html" aria-label="Search">🔍</a><span id="acc"></span><button id="lng" type="button">English</button></div></div></header><nav id="sitenav" class="snav"></nav>
 <main>
 <nav class="crumb" aria-label="breadcrumb">{trail}</nav>
 {body}
@@ -734,6 +734,14 @@ def english_page():
 .tc-v{display:flex;gap:8px;align-items:center;text-align:start}.tc-qr{width:22mm;height:22mm;display:inline-block}.tc-qr svg{width:100%;height:100%}
 .ty-ver{max-width:640px;margin:0 auto}.ty-vok{padding:16px;border-radius:16px;border:2px solid #2a9d8f;background:rgba(42,157,143,.08)}.ty-dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:12px 0 0}.ty-dl dt{opacity:.75}.ty-dl dd{margin:0;font-weight:600}
 .ty-pub{display:flex;gap:6px;align-items:center;flex-basis:100%}.ty-me td{background:rgba(42,157,143,.14)}
+.vo-card{position:relative;max-width:520px;min-height:230px;margin:14px auto;perspective:1200px;cursor:pointer;outline:none}
+.vo-front,.vo-back{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;border-radius:20px;backface-visibility:hidden;transition:transform .5s;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.18)}
+.vo-front{background:linear-gradient(150deg,#264653,#2a9d8f);color:#fff}.vo-front b{font:700 clamp(30px,6vw,44px)/1.1 Georgia,serif}.vo-front em{font-style:normal;opacity:.8;font-size:13px}.vo-front small{opacity:.8}
+.vo-back{background:linear-gradient(150deg,#fff8e7,#f1faee);color:#1d3557;transform:rotateY(180deg)}.vo-back b{font-size:30px}.vo-back p{margin:0;font:500 18px/1.5 Georgia,serif;color:#345}
+.vo-card.flip .vo-front{transform:rotateY(-180deg)}.vo-card.flip .vo-back{transform:rotateY(0)}.vo-card:focus-visible{box-shadow:0 0 0 3px #f4a261;border-radius:20px}
+.vo-ans{justify-content:center}.vo-no{background:#e63946!important}.vo-mid{background:#e9c46a!important;color:#222!important}.vo-yes{background:#2a9d8f!important}
+.vo-q{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px;margin:14px 0;border-radius:18px;background:rgba(127,127,127,.09)}.vo-q b{font-size:30px}
+.vo-say{border:0;background:none;cursor:pointer;font-size:16px;padding:0 2px}
 .ty-kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start}.ty-kpi div{padding:12px;border-radius:14px;background:rgba(127,127,127,.09);display:flex;flex-direction:column;gap:4px}.ty-kpi b{font-size:22px}.ty-kpi small{opacity:.75}
 </style>"""
     body = f"""<h1>🗣️ <span lang="ar">مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة</span><span lang="en">English trainer: dictation and typing speed</span></h1>
@@ -742,6 +750,7 @@ def english_page():
 <div id="en-root"><p>…</p></div>
 <script defer src="/assets/english-data.js?v={ver('assets/english-data.js')}"></script>
 <script defer src="/assets/english-type.js?v={ver('assets/english-type.js')}"></script>
+<script defer src="/assets/english-vocab.js?v={ver('assets/english-vocab.js')}"></script>
 <script defer src="/assets/english.js?v={ver('assets/english.js')}"></script>"""
     ld = {"@context": "https://schema.org", "@type": "LearningResource", "name": "English dictation trainer", "inLanguage": ["en", "ar"], "educationalLevel": "University", "isAccessibleForFree": True}
     return page("english/", "مدرّب اللغة الإنجليزية: الإملاء وسرعة الكتابة | English trainer: dictation and typing speed – بوابة الهندسة الكهربائية", "Listen to an English sentence and type it letter by letter, with word meanings, slow replay and a quiz, plus a typing speed test (WPM and accuracy) on many topics: free practice for engineering students.", body, ld,

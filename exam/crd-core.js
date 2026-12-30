@@ -70,7 +70,10 @@ C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >=
 // The department's labs as places: {n name, fl floor, mt: 1 under maintenance (a hall may be too), c: the practical courses held there}. The coordinator changes them in «القاعات والأوقات»
 // (depts/{did}.labs); until then, those of the department this portal began with.
 const LABS0 = {"واسط~الهندسه-الكهربائيه": [["مختبر الإلكترونيك", "مختبر الالكترونيك"], ["مختبر الاتصالات والتقنيات", "مختبر الاتصالات", "مختبر التقنيات"], ["مختبر المكائن", "مختبر المكائن"], ["مختبر الشبكات", "مختبر الشبكات"], ["مختبر الحاسبات المركزي"], ["مختبر الحاسبات الثانوي", "مختبر الحاسبات", "مختبر المعمارية", "مختبر السيطرة"], ["مختبر القياسات", "مختبر القياسات", "مختبر الأسس"], ["مختبر الذكاء الاصطناعي والسيرفر"]].map(([n, ...c]) => ({n, fl: "", c, ...(n === "مختبر الحاسبات المركزي" ? {mt: 1} : {})}))};
-C.labs = d => (d && Array.isArray(d.labs) ? d.labs : (d && LABS0[C.did(d.univ, d.dept)]) || []);
+C.labs = d => { const L = (d && Array.isArray(d.labs) ? d.labs : (d && LABS0[C.did(d.univ, d.dept)]) || []), k = n => C.labKey(n); return L.concat(((d && d.halls) || []).filter(h => lb(h) && !L.some(l => k(l.n) === k(h.n) || (l.c || []).some(c => k(c) === k(h.n)))).map(h => ({...h, c: h.c || []}))); };   // one entered among the halls counts too
+const lb = h => !!h.lab || /مختبر|ورشة/.test(h.n || "");
+C.halls = d => ((d && d.halls) || []).filter(h => !lb(h));
+C.exHalls = d => C.halls(d).concat(C.labs(d).filter(l => +l.cap > 0).map(l => ({...l, lab: 1})));   // where an exam can be held: a lab only when its seats are set
 C.FLOORS = ["الأرضي", "الأول", "الثاني", "الثالث", "الرابع"];
 // «مختبر الكترونيك» and «مختبر الإلكترونيك» are one
 C.labKey = s => norm(s).split(" ").map(w => w.replace(/^(ال)+(?=\S{2})/, "")).join(" ");
@@ -95,6 +98,15 @@ C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = C.j
 C.invHall = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1] || "";
 C.invOf = (r, em, name) => (r.inv || []).filter(v => (v.e && v.e === em) || (!v.e && C.isTch({t: v.n}, em, name)));
 // lectures of following hours joined: [{d, s, n hours, c, t, te, h, k, tm: [from, to]}]
+// every place a lecture can be held in: the department's halls and its laboratories. A laboratory saved in the list has lab: 1; until one is saved,
+// they are the ones the practical lectures of the timetable are named after («مختبر المكائن»…)
+C.isLab = c => /مختبر|ورشة/.test(String((c && c.c) || ""));
+C.places = (dept, tts) => { const H = C.halls(dept), S = C.labs(dept); if (S.length) return H.concat(S.map(l => ({...l, lab: 1, cap: l.cap || 0}))); const M = new Map(); (Array.isArray(tts) ? tts : Object.values(tts || {})).forEach(t => (t.cells || []).forEach(c => { const n = String(c.c || "").trim().slice(0, 40), k = C.norm(n); if (c.k === "عملي" && C.isLab(c) && !M.has(k) && !H.some(h => C.norm(h.n) === k)) M.set(k, {n, cap: 0, lab: 1}); }));
+  return H.concat([...M.values()].sort((a, b) => a.n.localeCompare(b.n, "ar"))); };
+// is this the lecture's own laboratory: by its name, or by the courses set for it
+C.ownLab = (h, v) => !!h.lab && [h.n, ...(h.c || [])].some(n => C.labKey(n) === C.labKey(v.c));
+// the ones that suit a lecture: laboratories for a practical one, its own first; halls for the others; everything when the kind is not known
+C.fit = (P, v) => { if (!v || !v.k) return P; const lab = v.k === "عملي", L = P.filter(h => !!h.lab === lab), own = h => C.ownLab(h, v); return !L.length ? P : lab ? [...L.filter(own), ...L.filter(h => !own(h))] : L; };
 C.blocks = (cells, slots) => { const out = [], ST = C.slotTimes(slots); [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = ST[c.s] || null; if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
 // the 15-lecture rows (assets/schedule.js) with the changes made on one date: a changed row keeps its own time in o, and st says what happened
 C.changes = (rows, L, c, hallOf, today) => { const n = s => String(s || "").trim().replace(/\s+/g, " "), room = h => { const q = h && hallOf(h); return h ? {hid: q ? q.id : "", room: q ? q.name : h} : {}; }, bare = r => { const {o, st, nt, ...x} = r; return o ? {...x, ...o} : x; }, old = new Date(Date.parse(today + "T12:00:00Z") - 120 * 864e5).toISOString().slice(0, 10);

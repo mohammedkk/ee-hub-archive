@@ -2,7 +2,7 @@
    What the developer asked for on 30 Dec 2026:
    - a red «!» stays in the header from the moment a newer version is out, and a notice comes back every half hour, stronger each hour;
    - three hours after the first version the device missed was published, whether the person was connected or not, the page closes for the
-     update; so it does when more than two published versions were missed (after one half hour's notice);
+     update; so it does when more than two published versions were missed (those within one hour count as one);
    - a device that comes back to the network later than that is updated at once;
    - with the person's permission (asked once, changed in «حول التطبيق») the update installs by itself on Wi-Fi.
    Never taken from anyone: an exam in progress. Held for a while: unsaved writing (ten minutes to save), an open attendance register or live lecture.
@@ -11,10 +11,12 @@
 "use strict";
 const MIN = 60e3, HALF = 30 * MIN, LIMIT = 180 * MIN, HOLD = 360 * MIN, SAVE = 10 * MIN;
 const when = v => Number.isFinite(v.t) ? v.t : Date.parse(String(v.date || "").replace(" ", "T") + ":00+03:00");
+// versions published within one hour are counted as one: several batches in an evening must not close everybody's page each half hour
+const steps = T => { let n = 0, at = -Infinity; for (const t of T) if (t - at >= 60 * MIN) { n++; at = t; } return n; };
 // how late a device on version `run` is, at the time `now` of the server
 function plan(last, run, now) {
   if (!last || !run || !(last.n > run)) return null;
-  const L = (Array.isArray(last.log) ? last.log : []).filter(x => x && x.n > run && Number.isFinite(x.t)), t = L.length ? Math.min(...L.map(x => x.t)) : when(last), age = Math.max(0, now - (Number.isFinite(t) ? t : now)), missed = Math.max(1, L.length);
+  const L = (Array.isArray(last.log) ? last.log : []).filter(x => x && x.n > run && Number.isFinite(x.t)), t = L.length ? Math.min(...L.map(x => x.t)) : when(last), age = Math.max(0, now - (Number.isFinite(t) ? t : now)), missed = Math.max(1, steps(L.map(x => x.t).sort((a, b) => a - b)));
   return {n: last.n, missed, age, left: Math.max(0, LIMIT - age), slot: Math.floor(age / HALF), level: age < 60 * MIN ? 1 : age < 120 * MIN ? 2 : 3, must: age >= LIMIT || (missed > 2 && age >= HALF)};
 }
 if (typeof module !== "undefined" && module.exports) { module.exports = {plan}; return; }
@@ -31,7 +33,7 @@ let dirty = false, seen = Date.now(), fresh = Date.now();   // fresh: the page w
 const exam = () => /^\/exam\/(index\.html|sim\.html)?$/.test(path) || (/^\/exam\/teacher\.html$/.test(path) && /^#(s|off)=/.test(location.hash)) || !!document.querySelector('iframe[src*="/exam/teacher"],iframe[src*="/exam/sim"]');
 const register = () => /^\/exam\/(attendance|live)\.html$/.test(path);
 const playing = () => [...document.querySelectorAll("video,audio")].some(m => !m.paused && !m.ended);
-const writing = () => dirty || !!document.querySelector("textarea:focus,[contenteditable=true]:focus,input:not([type=search]):focus");
+const writing = () => dirty || !!(window.MHKUnsaved && window.MHKUnsaved()) || !!document.querySelector("textarea:focus,[contenteditable=true]:focus,input:not([type=search]):focus");
 const busy = () => exam() || register() || writing() || playing();
 const manualAllowed = () => !exam() && (!writing() || confirm(tx("لديك كتابة لم تُحفظ. احفظ عملك أولاً، أو تابع التحديث وتُترك الكتابة. هل تتابع؟", "You have unsaved writing. Save it first, or continue and leave it. Continue?")));
 // Wi-Fi where the device tells the kind of network (Android); any network but a data-saving one where it does not (iPhone, computers)
