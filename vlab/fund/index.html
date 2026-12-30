@@ -43,7 +43,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
  <button type="button" class="vb" id="fauto">⚡ <span lang="ar">توصيل تلقائي</span><span lang="en">Auto-wire</span></button>
  <button type="button" class="vb" id="fclear">🗑️ <span lang="ar">إزالة الأسلاك</span><span lang="en">Remove cords</span></button>
  <button type="button" class="vb" id="fdel" hidden>✕ <span lang="ar">احذف السلك المحدد</span><span lang="en">Delete selected cord</span></button>
- <button type="button" class="vb" id="fsnd">🔊</button> <button type="button" class="vb" id="fzin">＋</button><button type="button" class="vb" id="fzout">－</button>
+ <button type="button" class="vb" id="fsnd">🔊</button> <button type="button" class="vb" id="fundo" title="تراجع عن آخر تغيير بالأسلاك (Ctrl+Z) | Undo the last wiring change">↶ <span lang="ar">تراجع</span><span lang="en">Undo</span></button><button type="button" class="vb" id="fzin">＋</button><button type="button" class="vb" id="fzout">－</button>
 </div>
 <p class="note" id="fnote"></p>
 <div class="gbar"><button type="button" class="vb gb" id="fprev">◀ <span lang="ar">السابق</span><span lang="en">Back</span></button>
@@ -66,7 +66,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 #fl .mstage{direction:ltr;border:1px solid #1f5068;border-radius:16px;overflow:auto;background:#0e1d27;padding:6px}
 #fpanel{direction:ltr;display:block;width:100%;height:auto;user-select:none;touch-action:none}
 #fpanel .fcord.sel{stroke-width:10;filter:drop-shadow(0 0 4px #38d6ff)}
-#fl .gbar{display:flex;align-items:stretch;gap:10px;margin:0 0 10px;padding:10px;border:1px solid #1f5068;border-radius:14px;background:#0f2633;color:#e6f3fb}#fl .gb{min-width:96px;font-size:16px}#fl .gnx{background:#1f7a4d;border-color:#2aa36a;color:#fff}#fl .gb:disabled{opacity:.45;cursor:not-allowed}#fl .gmid{flex:1;min-width:0}#fl .gtop{display:flex;justify-content:space-between;gap:8px;font-size:14px}#fl .gn{font-family:ui-monospace,monospace;color:#8fd3ff}#fl .gt{font-size:16px;font-weight:700;margin:4px 0 6px;direction:auto}#fl .gpb{height:6px;border-radius:4px;background:#1c3a4a;overflow:hidden}#fl .gpb i{display:block;height:100%;width:0;background:#38d6ff;transition:width .3s}
+/* phones: the current step stays at the top while the student scrolls to the panel */@media(max-width:760px){#fl .gbar{position:sticky;top:0;z-index:20;padding:6px;gap:6px;box-shadow:0 4px 12px #0006}#fl .gb{min-width:62px;font-size:14px}#fl .gt{font-size:14px;max-height:4.6em;overflow:auto}}#fl .gbar{display:flex;align-items:stretch;gap:10px;margin:0 0 10px;padding:10px;border:1px solid #1f5068;border-radius:14px;background:#0f2633;color:#e6f3fb}#fl .gb{min-width:96px;font-size:16px}#fl .gnx{background:#1f7a4d;border-color:#2aa36a;color:#fff}#fl .gb:disabled{opacity:.45;cursor:not-allowed}#fl .gmid{flex:1;min-width:0}#fl .gtop{display:flex;justify-content:space-between;gap:8px;font-size:14px}#fl .gn{font-family:ui-monospace,monospace;color:#8fd3ff}#fl .gt{font-size:16px;font-weight:700;margin:4px 0 6px;direction:auto}#fl .gpb{height:6px;border-radius:4px;background:#1c3a4a;overflow:hidden}#fl .gpb i{display:block;height:100%;width:0;background:#38d6ff;transition:width .3s}
 #fl .mread{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}#fl .mread .bad{background:#7a1b14;color:#fff}
 #fl .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
 #fl .mchk{font-size:13px;padding-inline-start:20px;margin:6px 0;line-height:1.8}#fl .mchk li.ok{color:light-dark(#14713a,#4fd08a)}
@@ -75,13 +75,13 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="/assets/vlab-engine.js?v=9c77e220"></script>
 <script src="/assets/schem.js?v=1914e246"></script>
 <script src="/assets/xlab-report.js?v=35f3eff6"></script>
-<script src="/assets/flab.js?v=31c4a941"></script>
+<script src="/assets/flab.js?v=e0b36792"></script>
 <script src="/assets/prelab-q.js?v=23987be3"></script>
 <script src="/assets/prelab.js?v=2e0c9632"></script>
 
 </main>
 <footer><span lang="ar">بوابة الهندسة الكهربائية · إعداد م. محمد حمزة خضر، قسم الهندسة الكهربائية، جامعة واسط</span><span lang="en">Electrical Engineering Hub · by Mohammed Hamzah Khudhur, Department of Electrical Engineering, University of Wasit</span></footer>
-<script src="/assets/app.js?v=3355c2a8"></script>
+<script src="/assets/app.js?v=972af2fb"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');
 const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
@@ -92,6 +92,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=ffb39c21"></script>
+<script src="/assets/account.js?v=a5f71e6e"></script>
 </body>
 </html>

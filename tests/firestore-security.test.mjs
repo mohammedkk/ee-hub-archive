@@ -407,3 +407,11 @@ test('Exam: outside accounts cannot list usernames or the coordinators',async()=
   await assertFails(getDocs(collection(out,'coordDir')));
   await assertSucceeds(getDocs(collection(dbFor(exam,'developer',ownerEmail),'handles')));
 });
+test('Social accounts on a profile are bare usernames, written by their owner only',async()=>{
+  await exam.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'profiles/soc'),profile('soc@example.test')));
+  const me=dbFor(exam,'soc'),r=doc(me,'profiles/soc');
+  await assertSucceeds(updateDoc(r,{sc:{linkedin:'my-name',facebook:'100012345',instagram:'a.b_c',telegram:'abcde',github:'a-b',whatsapp:'9647701234567'}}));
+  for(const sc of [{github:'https://evil.example'},{telegram:'a"onclick='},{whatsapp:'javascript:1'},{site:'x'},{linkedin:'<b>'},'x'])await assertFails(updateDoc(r,{sc}));
+  await assertFails(updateDoc(doc(dbFor(exam,'b'),'profiles/soc'),{sc:{github:'b'}}));
+  await assertSucceeds(updateDoc(r,{sc:deleteField()}));
+});
