@@ -60,7 +60,9 @@ test('A section representative asks the section teacher; only that teacher answe
   await no(updateDoc(doc(db('ali'),'liveReq/q1'),{status:'approved'}));
   const L=base('ali',{kind:'cls',cls:['c1'],clsNames:['A'],req:'q1'});
   await no(setDoc(doc(db('ali'),'live/r1'),L));
-  await yes(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok'}));
+  await no(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok',ansBy:mail('own'),ansAt:now()}));   // the answer is signed by whoever gives it
+  await no(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok',ansBy:mail('tch'),ansAt:Timestamp.fromMillis(0)}));
+  await yes(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok',ansBy:mail('tch'),ansAt:now()}));
   await yes(setDoc(doc(db('ali'),'live/r1'),L));
   await no(setDoc(doc(db('ali'),'live/r2'),{...L,cls:['c2']}));
   await no(setDoc(doc(db('sara'),'live/r3'),{...base('sara'),req:'q1'}));

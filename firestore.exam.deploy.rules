@@ -1532,8 +1532,10 @@ service cloud.firestore {
         && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.clsName is string && request.resource.data.clsName.size() <= 120
         && (email() in cls(request.resource.data.cid).get('reps', []) || depRep(request.resource.data)) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
       allow read: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
-      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
-        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300;
+      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done', 'ansBy', 'ansAt'])
+        && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300
+        && (!('ansBy' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.ansBy == email())
+        && (!('ansAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.ansAt == request.time);
       allow delete: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
     }
 
