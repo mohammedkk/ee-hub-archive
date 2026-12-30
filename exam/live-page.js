@@ -164,7 +164,15 @@ async function repsAdmin(m) {
     } catch (x) { alert(x.code || x); } };
 }
 
-// requests reaching the teacher
+// requests reaching the teacher: one press answers, from reasoned choices grouped under approve and decline
+const ANS = {
+  ok: [["ok1", "موافقة على الموعد المقترح", "Approved for the proposed time"], ["ok2", "موافقة، وسأرسل رابط الاجتماع قبل الموعد", "Approved; I will send the meeting link before the time"], ["ok3", "موافقة، على أن تُسجَّل المحاضرة للطلبة الغائبين", "Approved, provided the lecture is recorded for absent students"]],
+  no: [["no1", "الموعد المقترح لا يناسبني، اقترح موعداً آخر", "The proposed time does not suit me; propose another"], ["no2", "الموضوع مغطّى في المحاضرة الحضورية القادمة", "The topic is covered in the next lecture in class"], ["no3", "لديّ التزام رسمي في هذا الوقت", "I have an official commitment at that time"], ["no4", "يُرجى التنسيق مع مقرر القسم أولاً", "Please coordinate with the department's coordinator first"]]
+};
+const ansMenu = r => `<details class="lv-ans"><summary class="btn">✅ ${bi("موافقة", "Approve")} ▾</summary><div class="lv-menu">${ANS.ok.map(([k, a, e]) => `<button type="button" data-ans="${esc(r.id)}|ok|${k}">${bi(a, e)}</button>`).join("")}<button type="button" data-ans="${esc(r.id)}|ok|other">✍️ ${bi("موافقة مع ملاحظة أكتبها", "Approve with a note I write")}</button></div></details>
+  <details class="lv-ans"><summary class="btn ghost">❌ ${bi("اعتذار", "Decline")} ▾</summary><div class="lv-menu">${ANS.no.map(([k, a, e]) => `<button type="button" data-ans="${esc(r.id)}|no|${k}">${bi(a, e)}</button>`).join("")}<button type="button" data-ans="${esc(r.id)}|no|other">✍️ ${bi("سبب آخر أكتبه", "Another reason I write")}</button></div></details>`;
+document.addEventListener("click", e => document.querySelectorAll(".lv-ans[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".lv-ans[open]").forEach(d => { d.open = false; }); });
 function teacherReqs(u, m) {
   (m.own ? db.collection("liveReq").limit(200) : db.collection("liveReq").where("teacher", "==", m.em).limit(100)).onSnapshot(q => { lastQ = q; draw(); }, e => { $("lv-rq").innerHTML = `<p class="msg err">${why(e)}</p>`; });
   let lastQ = null; function draw() { const q = lastQ; if (!q) return;
@@ -174,14 +182,16 @@ function teacherReqs(u, m) {
     const L = window.__lvShowDone ? all : all.filter(open);
     box.innerHTML = L.length ? `<div style="overflow-x:auto"><table class="lv-t"><thead><tr><th>${bi("الشعبة", "Section")}</th><th>${bi("ممثل الشعبة", "Representative")}</th><th>${bi("نوع الطلب", "Request")}</th><th>${bi("العنوان", "Title")}</th><th>${bi("الموعد المقترح", "Proposed time")}</th><th>${bi("تاريخ الطلب", "Sent")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الإجراءات", "Actions")}</th></tr></thead><tbody>
       ${L.map(r => `<tr><td>${esc(r.clsName)}</td><td>${esc(r.byName)}<br><small dir="ltr">${esc(r.by)}</small></td><td>${bi(...RK[r.kind] || ["", ""])}</td><td>${esc(r.title)}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}</td><td>${esc(whenL(r.when))}</td><td data-t="${ms(r.at)}">${when(r.at)}</td><td>${bi(...RS[r.status] || ["", ""])}${r.reply ? `<br><small>${esc(r.reply)}</small>` : ""}${r.ansBy && r.status !== "pending" ? `<br><small>${bi("أجاب:", "Answered by:")} <span dir="ltr">${esc(r.ansBy === m.em ? tx("أنت", "you") : r.ansBy)}</span>${r.ansAt ? " · " + when(r.ansAt) : ""}</small>` : ""}</td>
-        <td class="lv-row">${r.status === "pending" ? `<button class="btn" type="button" data-ok="${esc(r.id)}">✅ ${bi("موافقة", "Approve")}</button><button class="btn ghost" type="button" data-no="${esc(r.id)}">❌ ${bi("اعتذار", "Decline")}</button>` : ""}
+        <td class="lv-row">${r.status === "pending" ? ansMenu(r) : ""}
           ${r.kind === "ask" && r.status === "approved" ? `<a class="btn" href="?start=1&title=${encodeURIComponent(r.title)}&cls=${encodeURIComponent(r.cid)}&rq=${encodeURIComponent(r.id)}#start">🔴 ${bi("ابدأ المحاضرة الآن", "Start it now")}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>`
       : `<p style="opacity:.75">${bi("لا توجد طلبات مفتوحة.", "No open requests.")}</p>`;
     if (nDone) box.insertAdjacentHTML("beforeend", `<p><label><input type="checkbox" id="lv-rq-done" ${window.__lvShowDone ? "checked" : ""}> ${bi("عرض الطلبات المُجاب عنها", "Show answered requests")} (${nDone})</label></p>`);
     const cb = $("lv-rq-done"); if (cb) cb.onchange = () => { window.__lvShowDone = cb.checked; draw(); };
-    box.onclick = async e => { const ok = e.target.closest("[data-ok]"), no = e.target.closest("[data-no]"); if (!ok && !no) return;
-      const reply = (prompt(tx("ملاحظة إلى ممثل الشعبة (اختيارية):", "A note to the representative (optional):")) || "").trim().slice(0, 300);
-      try { await db.collection("liveReq").doc((ok || no).dataset[ok ? "ok" : "no"]).update({status: ok ? "approved" : "refused", reply, ansBy: m.em, ansAt: FV.serverTimestamp()}); } catch (x) { alert(x.code || x); } };
+    box.onclick = async e => { const b = e.target.closest("[data-ans]"); if (!b) return;
+      const [id, v, k] = b.dataset.ans.split("|"), pre = (ANS[v] || []).find(x => x[0] === k);
+      let reply = pre ? pre[1] + " | " + pre[2] : (prompt(tx(v === "ok" ? "ملاحظتك إلى ممثل الشعبة:" : "سبب الاعتذار:", v === "ok" ? "Your note to the representative:" : "The reason:")) || "").trim();
+      if (!pre && !reply) return; reply = reply.slice(0, 300); b.disabled = true;
+      try { await db.collection("liveReq").doc(id).update({status: v === "ok" ? "approved" : "refused", reply, ansBy: m.em, ansAt: FV.serverTimestamp()}); } catch (x) { b.disabled = false; alert(x.code || x); } };
   }
 }
 
