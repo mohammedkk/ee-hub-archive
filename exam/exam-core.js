@@ -162,11 +162,23 @@ X.safeRaster = value => typeof value === "string" && value.length <= 900000 && /
 X.importKey = async k => crypto.subtle.importKey("raw", X.unb64u(k), "AES-GCM", false, ["decrypt", "encrypt"]);
 X.decryptPack = async (pack, k) => { const key = await X.importKey(k); const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: X.unb64u(pack.iv)}, key, X.unb64u(pack.ct)); return JSON.parse(dec.decode(pt)); };
 // a pack is a file on the site (banks built by Mohammad) or, for banks a teacher builds in the dashboard, a document in examPacks
-X.loadPack = async id => {
-  try { const r = await fetch(`/exam/banks/${encodeURIComponent(id)}.pack.json`); if (r.ok) return r.json(); } catch (e) {}
-  if (typeof EXA !== "undefined") { const d = await EXA.firestore().collection("examPacks").doc(id).get(); if (d.exists) return d.data(); }
+// A pack from the database is kept on the device (it is encrypted, the key is not with it), so the exam opens when the connection drops.
+// Once loaded it stays for the life of the page: what the waiting room fetched is what Start opens.
+const PACKS = {}, packUrl = id => `/exam/banks/${encodeURIComponent(id)}.pack.json`;
+X.sitePack = id => fetch(packUrl(id), {method: "HEAD"}).then(r => r.ok, () => false);
+const packBox = async () => { try { return await caches.open("mhk-packs"); } catch (e) { return null; } };
+const readPack = async id => {
+  try { const r = await fetch(packUrl(id)); if (r.ok) return await r.json(); } catch (e) {}
+  const box = await packBox(), kept = async () => { const r = box && await box.match("/mhk-pack/" + encodeURIComponent(id)).catch(() => null); return r ? r.json() : null; };
+  if (typeof EXA !== "undefined" && navigator.onLine !== false) try {
+    const d = await Promise.race([EXA.firestore().collection("examPacks").doc(id).get(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 12000))]);
+    if (d.exists) { const {iv, ct, title, experiments, lab, count} = d.data(), p = {id, iv, ct, title, experiments: experiments || {}, lab: lab || "", count: count || 0};
+      if (box) await box.put("/mhk-pack/" + encodeURIComponent(id), new Response(JSON.stringify(p), {headers: {"Content-Type": "application/json"}})).catch(() => {}); return p; }
+  } catch (e) {}
+  const k = await kept(); if (k) return k;
   throw new Error("pack not found");
 };
+X.loadPack = id => PACKS[id] = PACKS[id] || readPack(id).catch(e => { delete PACKS[id]; throw e; });
 // the same packing as scripts/build_exam_pack.mjs, in the browser: questions without answers, AES-GCM encrypted
 X.makePack = async bank => {
   const key = bank.key || X.b64u(crypto.getRandomValues(new Uint8Array(32)));
