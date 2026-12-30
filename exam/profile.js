@@ -39,7 +39,7 @@
   const body = $("me-body"); if (body) { body.before(prof); prof.after(team); body.after(chat); }
   const style = document.createElement("style");
   style.textContent = `.pf-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.pf-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.92em;opacity:.85;margin-top:8px}
-.pf-bio{white-space:pre-wrap;margin:10px 0 0}.pf-sh{margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.22)}.pf-sh .lbl{font-size:.9em;opacity:.8;margin-bottom:8px}.pf-shb{display:flex;flex-wrap:wrap;gap:8px}.pf-shb a,.pf-shb button,.pf-qrdl{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;border:1.5px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;font-size:.92em;font-weight:600;cursor:pointer;text-decoration:none}.pf-shb a:hover,.pf-shb button:hover,.pf-qrdl:hover{border-color:#0b4f6c;background:rgba(11,79,108,.08)}.pf-qr{margin-top:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pf-qr[hidden]{display:none}.pf-qr .q{width:150px;min-height:150px;background:#fff;border:1px solid rgba(127,127,127,.35);border-radius:12px;padding:0;overflow:hidden;cursor:zoom-in;flex:none}.pf-qr .q svg,.pf-big .q svg{display:block;width:100%;height:auto}.pf-qrt{flex:1 1 220px;min-width:0}.pf-big{border:0;border-radius:20px;background:#fff;color:#14202b;text-align:center;padding:14px 14px 18px;width:min(420px,92vw)}.pf-big::backdrop{background:rgba(0,0,0,.8)}.pf-big b{font-size:1.25em}.pf-big button{font:inherit;font-weight:700;min-height:44px;padding:0 22px;margin-top:12px;border-radius:22px;border:1.5px solid #0b4f6c;background:transparent;color:#0b4f6c;cursor:pointer}.pf-h{direction:ltr;unicode-bidi:isolate;opacity:.8}
+.pf-bio{white-space:pre-wrap;margin:10px 0 0}.pf-sh{margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,127,.22)}.pf-sh .lbl{font-size:.9em;opacity:.8;margin-bottom:8px}.pf-shb{display:flex;flex-wrap:wrap;gap:8px}.pf-shb a,.pf-shb button,.pf-qrdl{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;border:1.5px solid rgba(127,127,127,.35);background:transparent;color:inherit;font:inherit;font-size:.92em;font-weight:600;cursor:pointer;text-decoration:none}.pf-shb a:hover,.pf-shb button:hover,.pf-qrdl:hover{border-color:#0b4f6c;background:rgba(11,79,108,.08)}.pf-qr{margin-top:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pf-qr[hidden]{display:none}.pf-qr .q{width:150px;min-height:150px;background:#fff;border:1px solid rgba(127,127,127,.35);border-radius:12px;padding:0;overflow:hidden;cursor:zoom-in;flex:none}.pf-qr .q svg,.pf-big .q svg{display:block;width:100%;height:auto}.pf-qrt{flex:1 1 220px;min-width:0}.pf-big{border:0;border-radius:20px;background:#fff;color:#14202b;text-align:center;padding:14px 14px 18px;width:min(420px,92vw)}.pf-big::backdrop{background:rgba(0,0,0,.8)}.pf-big b{font-size:1.25em}.pf-big button{font:inherit;font-weight:700;min-height:44px;padding:0 22px;margin-top:12px;border-radius:22px;border:1.5px solid #0b4f6c;background:transparent;color:#0b4f6c;cursor:pointer}.pf-h{direction:ltr;unicode-bidi:isolate;opacity:.8}.pf-soc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pf-soc a{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1.5px solid rgba(127,127,127,.35);color:inherit;text-decoration:none;font-weight:600;font-size:.9em}.pf-soc a:hover{border-color:#0b4f6c;background:rgba(11,79,108,.08)}.pf-sn{min-width:1.4em;height:1.4em;border-radius:50%;background:rgba(127,127,127,.18);display:inline-flex;align-items:center;justify-content:center;font-size:.78em}.pf-scv{display:block;font-size:.8em;min-height:1.1em;direction:ltr;unicode-bidi:isolate}.pf-scv.bad{color:#b42318}.pf-scv.ok{color:#1f7a5a}
 .ch-wrap{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;min-height:360px}@media(max-width:700px){.ch-wrap{grid-template-columns:1fr}}
 .ch-list{border:1px solid rgba(127,127,127,.3);border-radius:12px;overflow:auto;max-height:460px}.ch-it{display:flex;gap:10px;align-items:center;padding:10px;cursor:pointer;border-bottom:1px solid rgba(127,127,127,.18)}
 .ch-it:hover,.ch-it.on{background:rgba(11,79,108,.10)}.ch-it .t{flex:1;min-width:0}.ch-it .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -194,7 +194,7 @@
     const safeWrite = {...p}; LK.forEach(k => delete safeWrite[k]);
     if (old && old.photo && !okPhoto(old.photo) && !p.photo) safeWrite.photo = FV.delete();
     ref.set(safeWrite,{merge:true}).catch(e => console.warn("profile", e.code || e));
-    return Object.assign({}, p, {sno:ownNumber,lastSeen: new Date(), min, score}, old && old.crd ? {crd: old.crd} : {}, LK.length ? {lock: LK} : {}, !p.photo && g ? {gphoto: g} : {});
+    return Object.assign({}, p, {sno:ownNumber,lastSeen: new Date(), min, score}, old && old.crd ? {crd: old.crd} : {}, old && old.sc ? {sc: old.sc} : {}, LK.length ? {lock: LK} : {}, !p.photo && g ? {gphoto: g} : {});
   }
 
   // ---------- academic details, completeness, strength and visits ----------
@@ -352,6 +352,29 @@
   function syncPick(k, v) { const i = document.querySelector(`#pf-dlg input[data-ac="${k}"]`); if (!i) return; i.value = window.MHKCombo ? MHKCombo.official(k, v) : v; i.dataset.free = "1"; }
 
   // ---------- the profile card ----------
+  // ---------- the owner's social accounts (profiles/{uid}.sc): stored as bare usernames or numbers, the links are built here ----------
+  // key: [name, colour, placeholder, what the pasted text gives ("" = nothing usable), the page of that value, icon path]
+  const SOC = {
+    linkedin: ["LinkedIn", "#0a66c2", "linkedin.com/in/…", t => (/linkedin\.com\/(?:mwlite\/)?in\/([A-Za-z0-9-]{3,100})/i.exec(t) || /^([A-Za-z0-9-]{3,100})$/.exec(t) || [])[1] || "", v => "https://www.linkedin.com/in/" + v,
+      "M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6C22 2.7 21.3 2 20.4 2zM8 19H5V9h3v10zM6.5 7.7a1.7 1.7 0 1 1 0-3.5 1.7 1.7 0 0 1 0 3.5zM19 19h-3v-4.9c0-1.2 0-2.7-1.6-2.7s-1.9 1.3-1.9 2.6v5H9.5V9h2.9v1.4c.4-.8 1.4-1.6 2.9-1.6 3.1 0 3.7 2 3.7 4.7V19z"],
+    facebook: ["Facebook", "#1877f2", "facebook.com/…", t => (/facebook\.com\/profile\.php\?id=(\d{5,20})/i.exec(t) || /(?:facebook|fb)\.com\/(?!profile\.php|share|sharer|people\/)([A-Za-z0-9.]{5,50})/i.exec(t) || /^([A-Za-z0-9.]{5,50})$/.exec(t) || [])[1] || "", v => /^\d+$/.test(v) ? "https://www.facebook.com/profile.php?id=" + v : "https://www.facebook.com/" + v,
+      "M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0 0 22 12z"],
+    instagram: ["Instagram", "#d62976", "instagram.com/…", t => (/instagram\.com\/([A-Za-z0-9_.]{1,30})/i.exec(t) || /^@?([A-Za-z0-9_.]{1,30})$/.exec(t) || [])[1] || "", v => "https://www.instagram.com/" + v,
+      "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM12 2c-2.7 0-3.1 0-4.1.1C4.3 2.2 2.2 4.3 2.1 7.9 2 8.9 2 9.3 2 12s0 3.1.1 4.1c.1 3.6 2.2 5.7 5.8 5.8 1 .1 1.4.1 4.1.1s3.1 0 4.1-.1c3.6-.1 5.7-2.2 5.8-5.8.1-1 .1-1.4.1-4.1s0-3.1-.1-4.1c-.1-3.6-2.2-5.7-5.8-5.8C15.1 2 14.7 2 12 2zm0 1.8c2.7 0 3 0 4 .1 2.6.1 3.9 1.4 4 4 .1 1 .1 1.3.1 4s0 3-.1 4c-.1 2.6-1.4 3.9-4 4-1 .1-1.3.1-4 .1s-3 0-4-.1c-2.6-.1-3.9-1.4-4-4-.1-1-.1-1.3-.1-4s0-3 .1-4c.1-2.6 1.4-3.9 4-4 1-.1 1.3-.1 4-.1z"],
+    telegram: ["Telegram", "#229ed9", "t.me/…", t => (/(?:t\.me|telegram\.me)\/([A-Za-z0-9_]{5,32})/i.exec(t) || /^@?([A-Za-z0-9_]{5,32})$/.exec(t) || [])[1] || "", v => "https://t.me/" + v,
+      "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.6 6.8-1.6 7.7c-.1.5-.4.7-.9.4l-2.5-1.8-1.2 1.1c-.1.1-.3.3-.6.3l.2-2.6 4.7-4.3c.2-.2 0-.3-.3-.1l-5.8 3.7-2.5-.8c-.5-.2-.5-.5.1-.8l9.8-3.8c.5-.1.8.1.6 1z"],
+    github: ["GitHub", "#24292f", "github.com/…", t => (/github\.com\/([A-Za-z0-9-]{1,39})/i.exec(t) || /^@?([A-Za-z0-9-]{1,39})$/.exec(t) || [])[1] || "", v => "https://github.com/" + v,
+      "M12 .5A11.5 11.5 0 0 0 8.4 22.9c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"],
+    whatsapp: ["WhatsApp", "#25d366", "07XX XXX XXXX", t => { let d = String(t).replace(/^.*wa\.me\//i, "").replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^00/, ""); if (/^07\d{9}$/.test(d)) d = "964" + d.slice(1); return /^\d{8,15}$/.test(d) ? d : ""; }, v => "https://wa.me/" + v,
+      "M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.1c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.1-.2-1.2-1.6-1.2-3.1s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.1.3.6 1.1 1.4 1.8 1 .9 1.8 1.1 2.1 1.3.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.1.1.6-.1 1.3z"]};
+  const socClean = m => { const o = {}; Object.keys(SOC).forEach(k => { const v = m && typeof m[k] === "string" ? SOC[k][3](m[k]) : ""; if (v) o[k] = v; }); return o; };
+  const socRow = p => { const sc = socClean(p.sc), ks = Object.keys(sc); if (!ks.length) return "";
+    return `<div class="pf-soc">${ks.map((k, i) => `<a href="${esc(SOC[k][4](sc[k]))}" target="_blank" rel="noopener nofollow" title="${SOC[k][0]}"><span class="pf-sn" aria-hidden="true">${i + 1}</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="${SOC[k][1]}" d="${SOC[k][5]}"/></svg>${SOC[k][0]}</a>`).join("")}</div>`; };
+  const socFields = p => { const sc = socClean(p.sc);
+    return `<details style="margin-top:12px"${Object.keys(sc).length ? " open" : ""}><summary style="cursor:pointer;font-weight:700">🌐 ${bi("حساباتك على مواقع التواصل", "Your social media accounts")}</summary>
+      <p class="note" style="margin:6px 0">${bi("الصق رابط حسابك أو اكتب اسم المستخدم فقط. تظهر أيقوناتها في ملفك لأعضاء البوابة. رقم الواتساب يظهر لهم أيضاً، فاتركه فارغاً إن لم ترغب بذلك.", "Paste your profile link or type only the username. The icons show on your profile to portal members. The WhatsApp number shows to them too, so leave it empty if you prefer.")}</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">${Object.keys(SOC).map(k => `<label><span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><path fill="${SOC[k][1]}" d="${SOC[k][5]}"/></svg> ${SOC[k][0]}</span><input type="text" dir="ltr" data-sc="${k}" maxlength="200" placeholder="${SOC[k][2]}" value="${esc(sc[k] || "")}"><small class="pf-scv" data-scv="${k}"></small></label>`).join("")}</div></details>`; };
+
   // the head of the department, or the coordinator's deputy (kept by assets/bell.js)
   const deptPost = p => { try { return JSON.parse(localStorage.getItem("mhk-post:" + low(p.email)) || "{}").k || ""; } catch (e) { return ""; } };
   function drawCard(el, p, mine) {
@@ -365,7 +388,7 @@
       <div class="row" style="gap:8px">${mine ? `${p.role === "tch" ? `<a class="btn" href="/exam/teacher.html">👨‍🏫 ${bi("لوحة الأستاذ", "Teacher dashboard")}</a><a class="btn ghost" href="/exam/teacher.html#requests">📥 ${bi("طلبات الطلاب", "Student requests")}</a>` : ""}${p.crd || window.MHKV === "crd" || window.MHKV === "head" || deptPost(p) ? `<a class="btn" href="/exam/coordinator.html">🗂️ ${deptPost(p) === "head" || window.MHKV === "head" ? bi("لوحة رئيس القسم", "Head of department's dashboard") : bi("لوحة المقرر", "Coordinator dashboard")}</a>` : ""}${(() => { try { return JSON.parse(localStorage.getItem("mhk-exc:" + low(p.email)) || "{}").at; } catch (e) { return 0; } })() ? `<a class="btn" href="/exam/committee.html">🧾 ${bi("اللجنة الامتحانية", "Exam committee")}</a>` : ""}${p.role === "tch" || p.role === "stu" ? `<a class="btn ghost" href="/exam/dept.html">🏛️ ${bi("خدمات القسم: الجداول والامتحانات والطلبات", "Department services")}</a>` : ""}<button class="btn ghost" type="button" id="pf-edit">✏️ ${bi("تعديل الملف", "Edit profile")}</button>`
         : `<button class="btn" type="button" id="pf-msg">💬 ${bi("مراسلة", "Message")}</button><button class="btn ghost" type="button" id="pf-grp">➕ ${bi("إضافة إلى مجموعة", "Add to a group")}</button>`}</div></div>
       ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : mine ? `<p class="pf-bio" style="opacity:.6">${bi("أضف نبذة عنك من «تعديل الملف».", "Add a short bio from “Edit profile”.")}</p>` : ""}
-      ${strength(p, mine)}${shareBox(p, mine)}
+      ${socRow(p)}${strength(p, mine)}${shareBox(p, mine)}
       <div id="pf-dlg"></div></div>${p.role === "tch" ? `<div id="pf-sch"></div>` : ""}`;
     showVisits(p, mine); wireShare(el, p);
     if (p.role === "tch" && window.MHKScholar && !p.offline) MHKScholar.show($("pf-sch"), Object.assign({}, p, {uid: p.uid || ME.uid}), mine).catch(e => console.warn("scholar", e));
@@ -404,6 +427,7 @@
           .concat(p.role === "tch" ? [["title", "اللقب العلمي", "Academic title"]] : [["stage", "المرحلة", "Year"], ["section", "الشعبة", "Group"], ["shift", "الدراسة", "Study (morning / evening)"], ["sno", "الرقم الجامعي", "Student number"]])
           .map(([k, a, e]) => pickField(k, a, e, p[k] || "")).join("")}</div>
       <label style="margin-top:10px">${bi("النبذة (بايو)", "Bio")}<textarea id="pf-bio" rows="3" maxlength="300">${esc(p.bio || "")}</textarea></label>
+      ${socFields(p)}
       <div id="pf-phone"></div>
       <div class="row" style="margin-top:10px"><button class="btn" type="button" id="pf-save">${bi("حفظ", "Save")}</button><button class="btn ghost" type="button" id="pf-cancel">${bi("إلغاء", "Cancel")}</button></div>
       <p class="msg" id="pf-m" hidden></p></div>`;
@@ -435,6 +459,9 @@
           + `<details style="margin-top:6px"${ks.length ? "" : " open"}><summary>${bi("النص المقروء", "Text read")}</summary><div style="white-space:pre-wrap;font-size:.9em;max-height:180px;overflow:auto">${esc(lines.join("\n"))}</div></details>`;
       } catch (x) { m.className = "msg err"; m.innerHTML = bi("تعذّرت قراءة الصورة. جرّب صورة أوضح بإضاءة جيدة، أو اكتب الحقول بيدك.", "Could not read the photo. Try a clearer, well-lit photo, or type the fields."); }
       e.target.value = ""; };
+    $("pf-dlg").querySelectorAll("[data-sc]").forEach(i => { const k = i.dataset.sc, out = $("pf-dlg").querySelector(`[data-scv="${k}"]`);
+      const chk = () => { const t = i.value.trim(), v = t ? SOC[k][3](t) : ""; out.className = "pf-scv" + (t ? (v ? " ok" : " bad") : ""); out.textContent = !t ? "" : v ? "✓ " + SOC[k][4](v) : (document.documentElement.dataset.lang === "en" ? "Not recognised: paste the profile link" : "غير مفهوم: الصق رابط الحساب"); };
+      i.addEventListener("input", chk); chk(); });
     $("pf-cancel").onclick = () => { $("pf-dlg").innerHTML = ""; };
     $("pf-save").onclick = async () => {
       const held = k => LK.includes(k), name = held("name") ? p.name : $("pf-name").value.trim().slice(0, 80), h = held("handle") ? low(p.handle) : low($("pf-handle").value), bio = held("bio") ? p.bio || "" : $("pf-bio").value.trim().slice(0, 300); if (held("photo")) photo = p.photo || "";
@@ -460,13 +487,21 @@
           } catch (x) { console.warn("number", x.code || x); ac.sno = p.sno || ""; numNote = " " + bi("لكن تعذّر حفظ الرقم الجامعي، أعد كتابته لاحقاً.", "The student number could not be saved; enter it again later."); } }
         await inTime(ref.update(upd)).catch(async x => { if (!/permission-denied|not-found/.test(x.code || "")) throw x;
           // an old record with a leftover field or an outdated role is refused as a whole: put those right and save once more
-          const OK = ["email", "name", "handle", "bio", "photo", "role", "joined", "lastSeen", "univ", "college", "dept", "spec", "stage", "section", "shift", "sno", "title", "lv", "hrs", "crd", "lg", "lock"];
+          const OK = ["email", "name", "handle", "bio", "photo", "role", "joined", "lastSeen", "univ", "college", "dept", "spec", "stage", "section", "shift", "sno", "title", "lv", "hrs", "crd", "lg", "lock", "sc"];
           const d = await inTime(ref.get({source: "server"})), o = d.exists ? d.data() : {}, fix = {email: low(ME.email), role: await myRole(ME) || o.role || p.role};
           Object.keys(o).forEach(k => { if (!OK.includes(k)) fix[k] = FV.delete(); });
           if ("lv" in o && !(Number.isInteger(o.lv) && o.lv >= 0 && o.lv <= 5)) fix.lv = FV.delete();
           if ("hrs" in o && !Number.isInteger(o.hrs)) fix.hrs = FV.delete();
           ["univ", "college", "dept", "spec", "stage", "section", "shift", "title"].forEach(k => { if (k in o && !(k in upd) && (typeof o[k] !== "string" || o[k].length > 100)) fix[k] = FV.delete(); });
           await inTime(ref.set({...upd, ...fix, ...(d.exists ? {} : {joined: new Date()})}, {merge: true})); });
+        // social accounts: saved on their own, so a refusal (rules not published yet, or a value they reject) never blocks the rest
+        let scNote = ""; const sc = {}, scBad = [];
+        $("pf-dlg").querySelectorAll("[data-sc]").forEach(i => { const t = i.value.trim(); if (!t) return; const v = SOC[i.dataset.sc][3](t); if (v) sc[i.dataset.sc] = v; else scBad.push(SOC[i.dataset.sc][0]); });
+        if (JSON.stringify(sc) !== JSON.stringify(socClean(p.sc))) {
+          try { await inTime(ref.update({sc: Object.keys(sc).length ? sc : FV.delete()})); MYP.sc = sc; }
+          catch (x) { console.warn("social", x.code || x); scNote = " " + bi("لكن تعذّر حفظ حسابات التواصل الآن، أعد المحاولة لاحقاً.", "The social accounts could not be saved yet; try again later."); } }
+        if (scBad.length) scNote += " " + bi("لم تُحفظ: " + scBad.join("، ") + " (الرابط غير مفهوم).", "Not saved: " + scBad.join(", ") + " (link not recognised).");
+        numNote += scNote;
         syncName(ME, name);
         Object.assign(MYP, {name, handle: h, bio, photo}, ac); Object.keys(ac).forEach(k => { if (!ac[k]) delete MYP[k]; });
         if (!photo) delete MYP.photo;

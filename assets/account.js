@@ -1055,6 +1055,8 @@ async function linkedCard(u) {
       try { await u.linkWithPopup(LINKP[id][2]()); await u.reload().catch(() => {}); u = auth.currentUser || u;
         draw(bi(`✅ تم ربط ${n}. من الآن تدخل بأيٍّ من حساباتك، وتستطيع أخذ الاسم والصورة من ${n} في «تعديل الملف».`, `✅ ${n} linked. You can sign in with any of your accounts, and take the name and photo from ${n} in “Edit profile”.`), true); }
       catch (x) { const k = x && x.code;
+        // a phone browser or an app's built-in browser that blocks the window: the same linking by moving to the provider's page and back
+        if (k === "auth/popup-blocked" || k === "auth/operation-not-supported-in-this-environment") { try { await u.linkWithRedirect(LINKP[id][2]()); return; } catch (y) { draw(errMsg(y)); return; } }
         draw(k === "auth/credential-already-in-use" || k === "auth/email-already-in-use" ? bi(`حساب ${n} هذا مربوط بحساب آخر في البوابة. ادخل بذلك الحساب وفكّ الربط منه أولاً.`, `This ${n} account belongs to another portal account. Sign in with that one and unlink it first.`)
           : k === "auth/operation-not-allowed" ? bi(`الربط بـ ${n} غير مفعّل بعد.`, `${n} isn't switched on yet.`)
           : k === "auth/popup-closed-by-user" || k === "auth/cancelled-popup-request" ? bi("أُغلقت النافذة قبل الإكمال.", "The window was closed.")
