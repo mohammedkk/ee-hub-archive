@@ -1093,6 +1093,8 @@ service cloud.firestore {
           // with a clock per question each student's paper runs from their own start: qtx extra seconds on top
           && request.time < ex().startAt + duration.value((int(ex().dur) + int(resource.data.get('extra', 0))) * 60 + 600 + int(ex().get('qtx', 0)), 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans', 'exits', 'done', 'doneAt', 'ids', 'started', 'lastExit', 'forced', 'photo', 'cur', 'qAt', 'ev'])
+          // past the allowed exits nothing more is answered: the paper can only be handed in
+          && (resource.data.exits <= int(ex().get('maxExits', 100000)) || request.resource.data.done == true)
           // the device's log is only ever added to
           && (!('ev' in request.resource.data) || (request.resource.data.ev is list && request.resource.data.ev.size() <= 150))
           && (!('ev' in resource.data) || ('ev' in request.resource.data && request.resource.data.ev.size() >= resource.data.ev.size()

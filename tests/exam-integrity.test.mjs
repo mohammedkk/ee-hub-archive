@@ -64,3 +64,23 @@ test('a large bank is packed, and opens again without its answers',async()=>{
  const {key,pack}=await X.makePack(big);assert.ok(pack.ct.length>400000);
  const qs=await X.decryptPack(pack,key);assert.equal(qs.length,200);assert.equal(qs[5].id,'q5');assert.equal(qs.some(q=>'a' in q||'tol' in q||'why' in q),false);
 });
+
+const G=Array.from({length:60},(_,i)=>({id:'g'+i,x:i%3+1,d:i%3+1,c:i<40?'p':'t',ty:'num',a:1,tol:5,...(i<40?{g:'c'+(i>>1)}:{})}));
+test('two readings of one circuit are asked in a row, with the same length and share of practical questions',()=>{
+ for(let s=0;s<200;s++) for(const [n,pr] of [[2,1],[3,1],[5,.6],[4,.5],[1,1],[10,.6]]){
+  const p=X.makePaper(G,n,'s'+s,[1,2,3],pr),ids=Array.from(p,q=>q.id);assert.equal(ids.length,n);assert.equal(new Set(ids).size,n);
+  if(n===2)assert.equal(p[0].g,p[1].g);
+  const by={};p.forEach((q,i)=>{if(q.g)(by[q.g]=by[q.g]||[]).push(i)});Object.values(by).forEach(v=>{if(v.length===2)assert.equal(v[1]-v[0],1)});
+  assert.ok(Object.values(by).filter(v=>v.length===1).length<=1);
+  const g=X.assessPaper({questions:G},{n,filter:[1,2,3],pr,prac:null},'s'+s,ids,Object.fromEntries(ids.map(i=>[i,'1'])));assert.equal(g.matches,true);assert.equal(g.ok,n);}
+});
+test('a misplaced meter is recognised from the working',()=>{
+ const q={ty:'num',u:'mA',a:0.156,why:'RT = 2.9 kΩ، IT = 1.719 mA، IR1 = 1.563 mA، VR1 = 1.563 V، IR2 = 0.156 mA'};
+ assert.equal(X.nearOther(q,'1.72'),'IT');assert.equal(X.nearOther(q,'١٫٥٦'),'IR1');assert.equal(X.nearOther(q,'0.9'),'');assert.equal(X.nearOther(q,'0.156'),'');assert.equal(X.nearOther(q,''),'');
+});
+
+test('the number check on the student page agrees with the marking',()=>{
+ for(const v of ['1.8','١٫٨','1,8',' 1.8 ','.5','-2','2.'])assert.equal(X.numOk(v),true,v);
+ for(const v of ['1.8 V','1.8mA','1..8','abc','','1 8']){assert.equal(X.numOk(v),false,v);assert.equal(X.gradeOne({ty:'num',a:1.8,tol:5},v),0);}
+ for(const v of ['1.8','١٫٨','1,8',' 1.8 '])assert.equal(X.gradeOne({ty:'num',a:1.8,tol:5},v),1);
+});
