@@ -2673,7 +2673,8 @@ function stageEvents() {
   /* two-finger pinch zooms the topology on touch screens (one finger already pans or moves a device) */
   const tp = new Map(); let pinch = null;
   const pinchPt = () => { const [a, b] = [...tp.values()]; return {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, p: svgPt({clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2})}; };
-  svg.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (tp.size === 2) { drag = null; pinch = pinchPt(); } }, true);
+  svg.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; if (e.isPrimary) { tp.clear(); pinch = null; }   // a new touch: a redrawn node can lose its pointerup, and a contact left behind would read one finger as two
+    tp.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (tp.size === 2) { drag = null; pinch = pinchPt(); } }, true);
   svg.addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; tp.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (pinch && tp.size >= 2) { const n = pinchPt(); zoomBy(pinch.d / n.d, pinch.p); pinch.d = n.d; e.stopImmediatePropagation(); } }, true);
   const tEnd = e => { tp.delete(e.pointerId); if (tp.size < 2) pinch = null; };
   svg.addEventListener('pointerup', tEnd, true); svg.addEventListener('pointercancel', tEnd, true);

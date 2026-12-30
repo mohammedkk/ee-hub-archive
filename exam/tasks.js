@@ -29,10 +29,12 @@ EXA.auth().onAuthStateChanged(async u => {
           TK.push({id: d.id, ref: d.ref, C, ...t, due: ms(t.due), sub: s.exists ? {...s.data(), at: ms(s.data().at)} : null, mark: k.exists ? k.data() : null}); }),
         ...V.docs.map(async d => { const x = await d.ref.collection("done").doc(u.uid).get(); SV.push({id: d.id, ref: d.ref, C, ...d.data(), done: x.exists}); })]); }));
     if (refused === M.length) throw {code: "permission-denied-all"};
-    draw();
+    keepCal(); draw();
   } catch (e) { root.innerHTML = card(`<p class="msg err">${e.code === "permission-denied-all" ? bi("لم تُفتح هذه الصفحة للطلبة بعد.", "This page is not open to students yet.") : why(e)}</p>`); }
 });
 
+// due dates not met yet, for the calendar of the home page (assets/calendar.js)
+const keepCal = () => { try { localStorage.setItem("mhk-cal-hw", JSON.stringify({em: low(U.email), L: TK.filter(t => t.open && !t.sub && !t.mark && t.due > Date.now()).map(t => W.dueRow(t.title, t.due))})); } catch (e) {} };
 const course = C => esc([C.subjectName || C.name, C.teacher].filter(Boolean).join(" · ")), name = () => String((U && U.displayName) || (U && U.email) || "").slice(0, 80);
 function draw() {
   const now = Date.now(), rank = {lateok: 0, todo: 1, sent: 2, late: 2, graded: 3, missed: 4, closed: 5}; TK.forEach(t => { t.st = W.state(t, t.sub, t.mark, now); }); TK.sort((a, b) => rank[a.st] - rank[b.st] || (a.st === "todo" ? a.due - b.due : b.due - a.due));
@@ -62,11 +64,11 @@ function one(t, b) {
     if (l === null) return say(bi("اكتب الرابط كاملاً ويبدأ بـ https://", "Write the full link, starting with https://"), 1); if (!text && !l && !np) return say(bi("اكتب جوابك أو أضف رابطاً أو صورة.", "Write an answer, or add a link or a photo."), 1);
     if (!navigator.onLine) return say(bi("لا يوجد اتصال بالإنترنت. ما كتبته محفوظ في هذه الصفحة، فأعد المحاولة عند عودة النت.", "No connection. What you wrote is kept in this tab; try again when you are back online."), 1);
     g.disabled = true; say("⏳ " + bi("جارٍ التسليم…", "Handing in…"), 0); const w = db.batch(), at = FV.serverTimestamp(), v = {uid: U.uid, name: name(), text, link: l, np}; w.set(t.ref.collection("sub").doc(U.uid), {...v, at}); if (P) w.set(t.ref.collection("pic").doc(U.uid), {p: P, at});
-    try { await w.commit(); try { sessionStorage.removeItem(K); } catch (er) {} t.sub = {...v, at: Date.now()}; draw(); const n = root.querySelector(`[data-t="${t.id}"] [data-m]`); if (n) { n.closest("details").open = true; n.className = "msg ok"; n.innerHTML = "✅ " + bi("وصل واجبك إلى الأستاذ.", "Your teacher has your work."); n.scrollIntoView({block: "center"}); } } catch (er) { g.disabled = false; say(why(er), 1); } };
+    try { await w.commit(); try { sessionStorage.removeItem(K); } catch (er) {} t.sub = {...v, at: Date.now()}; keepCal(); draw(); const n = root.querySelector(`[data-t="${t.id}"] [data-m]`); if (n) { n.closest("details").open = true; n.className = "msg ok"; n.innerHTML = "✅ " + bi("وصل واجبك إلى الأستاذ.", "Your teacher has your work."); n.scrollIntoView({block: "center"}); } } catch (er) { g.disabled = false; say(why(er), 1); } };
 }
-// a photo of a page stays readable at 1400 px; three of them must fit in one record (1 MB)
+// a photo of a page stays readable at 1400 px; three of them stay under 0.7 MB: the free database holds 1 GB for everyone
 function shrink(f) { return new Promise((ok, no) => { const u = URL.createObjectURL(f), im = new Image(); im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.onload = () => { URL.revokeObjectURL(u); let z = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), q = .78, out = ""; const c = document.createElement("canvas");
-  for (let i = 0; i < 9; i++) { c.width = Math.max(1, Math.round(im.naturalWidth * z)); c.height = Math.max(1, Math.round(im.naturalHeight * z)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL("image/jpeg", q); if (out.length <= 320000) return ok(out); if (q > .5) q -= .1; else z *= .8; }
+  for (let i = 0; i < 9; i++) { c.width = Math.max(1, Math.round(im.naturalWidth * z)); c.height = Math.max(1, Math.round(im.naturalHeight * z)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL("image/jpeg", q); if (out.length <= 230000) return ok(out); if (q > .5) q -= .1; else z *= .8; }
   no(); }; im.src = u; }); }
 
 /* ---------- the survey: no name goes with the answer ---------- */

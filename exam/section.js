@@ -109,7 +109,7 @@ async function board(C, u, owner) {
   }));
   const meta = await cref.collection("meta").doc("roster").get().then(d => d.data() || null).catch(() => null);
   const Mr = meta || {labGroups: C.labGroups || {}, boards: C.boards || 10, roster: C.roster || []};   // earlier copies lived on the class doc
-  const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: "stu", oldOnClass: "roster" in C || "labGroups" in C};
+  const S = {C, Mr, ok, pend, P, nm, L, R, MK, LT, owner, u, tab: new URLSearchParams(location.hash.slice(1)).get("t") === "hw" ? "hw" : "stu", oldOnClass: "roster" in C || "labGroups" in C};
   await Promise.all([SECMARKS.drafts(S, cref), cref.collection("meta").doc("extra").get().then(d => { S.extra = (d.data() || {}).m || {}; }).catch(() => {})]);
   // keep the roster students see on My page in step (names and lab groups only)
   syncRoster(S).catch(() => {});
