@@ -427,7 +427,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.prb || [], SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.ivg || [], SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.prb || [], SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -449,6 +449,11 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   function listen(ea, eu) {
     const db = ea.firestore(), un = []; let TR = null;
     const tchRec = () => TR || (TR = db.collection("teachers").doc(low(eu.email)).get());   // asked once a page
+    // a colleague named me the invigilator of an exam that is on, or about to start (exams.inv; exam/invig-live.js)
+    tchRec().then(d => { if (!d.exists) return; un.push(db.collection("exams").where("inv", "array-contains", low(eu.email)).live(q => {
+      SRC.ivg = q.docs.filter(d => { const e = d.data(); return e.status === "open" || (e.status === "running" && Date.now() < t0(e.startAt) + ((e.dur || 0) * 60 + (e.qtx || 0)) * 1000); }).map(d => { const e = d.data(), k = "ivg:" + d.id;
+        return {key: k, nw: !ls.get("mhk-ivg:" + d.id, 0), at: t0(e.startAt) || t0(e.created), em: "👁️", title: en() ? "You invigilate an exam" : "كُلّفت بمراقبة امتحان", body: [e.subject || (e.title || {}).ar, e.who].filter(Boolean).join(" · ").slice(0, 140), url: "/exam/invigilator.html#e=" + d.id}; });
+      merge("ivg"); }, () => {})); }).catch(() => {});
     const MINE = new Set(); let feedDraw = null;   // the sections I am in or asked for (from the listener below)
     // notices from the portal's information system (sent by the developer from the dashboard): notices/{uid}/n/{id}
     un.push(db.collection("notices").doc(eu.uid).collection("n").where("read", "==", false).live(q => {
@@ -891,6 +896,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     SRC.cls = []; if (EU) ls.set("mhk-rank-new:" + low(EU.email), []); SRC.rank = [];
     { const s = ls.get("mhk-dep-seen", {}); SRC.dep.forEach(i => { if (!i.keep) { s[i.key] = 1; i.nw = false; } }); ls.set("mhk-dep-seen", Object.fromEntries(Object.entries(s).slice(-80))); }
     SRC.prp.forEach(i => { ls.set("mhk-prp:" + i.key, 1); i.nw = false; });
+    (SRC.ivg || []).forEach(i => { ls.set("mhk-" + i.key, 1); i.nw = false; });
     SRC.flt.forEach(i => { if (i.fl) { ls.set("mhk-flt:" + i.fl[0], i.fl[1]); i.nw = false; } });
     if (SU) { const a = ls.get("mhk-jr:" + SU.uid, {}); SRC.req.forEach(i => a[i.jr] = i.st); ls.set("mhk-jr:" + SU.uid, a);
       if (SRC.cqd.length) ls.set("mhk-creq:" + low(SU.email), 0); const b = ls.get("mhk-sr:" + SU.uid, {}); SRC.sim.forEach(i => b[i.sr] = i.st); ls.set("mhk-sr:" + SU.uid, b);

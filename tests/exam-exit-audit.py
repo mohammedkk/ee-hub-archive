@@ -102,6 +102,13 @@ async def main():
         s0 = data(att={}, more={"exams/E1/paper/s1": {"q": json.dumps(a1)}}); s0["exam"]["exams/E1"]["pp"] = 1; del s0["exam"]["exams/E1/key/k"]
         p = await stu(s0); await p.click("#b-start"); await p.wait_for_selector("#exam:not([hidden])"); await p.wait_for_timeout(1700); a = await p.evaluate(ATT); ok("the student sits the dealt paper", a.get("ids") == [q["id"] for q in a1] and not p.errs, [a, p.errs])
         await p.evaluate("EXA.firestore().collection('exams').doc('E1').update({status:'ended'})"); await p.wait_for_timeout(700); a = await p.evaluate(ATT); t = await p.inner_text("#d-why"); ok("the teacher ends it for everyone: the phone hands in and closes", a["done"] and a["forced"] == "time" and "أنهى الأستاذ الامتحان لجميع" in t and not await vis(p, "#exam"), [a, t]); await p.context.close()
+        # 11. the named invigilator is told by the bell on any page; extra minutes of a section reach its chosen students; a both-mode exam stops from any device
+        s0 = data("open", att={}, more=D); s0["exam"]["exams/E1"]["inv"] = ["inv@x.iq"]
+        p = await page(br, {"uid": "u7", "email": "inv@x.iq", "name": "رعد جبار"}, s0, "/exam/teacher.html", w=390, h=800); await p.wait_for_timeout(1500); await p.click("button.mhk-bell"); await p.wait_for_timeout(400); t = await p.evaluate("document.body.innerText")
+        ok("the bell tells the named invigilator", "كُلّفت بمراقبة امتحان" in t and not p.errs, p.errs); ok("and so does the teacher's page", await vis(p, "#t-inv a")); await p.context.close()
+        s0 = data("open", att={}, more={"classes/cx/meta/extra": {"m": {"s1": 50}}}); s0["exam"]["exams/E1"]["fromClass"] = "cx"
+        p = await page(br, TCH, s0, "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_timeout(1200); a = await p.evaluate(ATT); ok("extra minutes for a chosen student of a section", (a.get("extra") or 0) > 0 and not p.errs, [a, p.errs]); await p.context.close()
+        p = await page(br, TCH, data("hybrid"), "/exam/teacher.html#s=E1", w=390, h=800); await p.evaluate("()=>{window.confirm=()=>true}"); await p.click("#c-hyb"); await p.wait_for_timeout(400); ok("a both-mode exam stops receiving from any device", await p.evaluate("__Sexam()['exams/E1'].status") == "ended" and not p.errs, p.errs); await p.context.close()
         # 7. without internet: the code expires, whoever registered may come back
         now = int(time.time() / 60); cfg = {"v": 1, "h": 0, "s": "OFF1", "b": "b", "k": "", "n": 4, "m": 10, "ty": "quiz", "w": 5, "x": 1, "t": {"ar": "أسس", "en": "Basics"}}
         def url(e): import base64; return "/exam/#o=" + base64.urlsafe_b64encode(json.dumps({**cfg, **({"e": e} if e else {})}).encode()).decode().rstrip("=")

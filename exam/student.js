@@ -225,7 +225,7 @@ async function startOffline(cfg) {
   const prev = LS.get("exam-off-" + cfg.s);
   if (prev && prev.done) return offlineResult(prev);
   show("join");
-  S.late = () => cfg.e && Date.now() > cfg.e * 60000;   // the teacher's code is good for some minutes only; whoever registered on this phone may come back
+  S.late = () => cfg.e && X.now() > cfg.e * 60000;   // the teacher's code is good for some minutes only; whoever registered on this phone may come back
   if (!prev && S.late()) return err("j-err", ...OLDCODE);
   if (cfg.h && typeof EXA !== "undefined") EXA.auth().onAuthStateChanged(async u => { if (u) { const g = await X.examGate(u); S.gateOk = g.ok; if (g.ok) { $("j-signin").hidden = true; fromProfile(u); return; }
       $("j-signin").hidden = false; $("j-signin").innerHTML = `<div class="card"><p class="msg err" style="margin:0">${X.gateMsg(g)}<br>${bi("تستطيع دخول الامتحان، لكن نتيجتك ستُنقل بالباركود فقط.", "You can still sit the exam; your result will go by result code only.")}</p></div>`; return; }

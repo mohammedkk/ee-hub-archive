@@ -1654,8 +1654,8 @@ function openOnline(sid) {
   }));
   // extra time set beforehand for chosen students of the section (classes/{cid}/meta/extra, exam/section.js): given once, as each of them joins
   let XT = null, xtAsked = false; const xtDone = new Set();
-  const extraTime = () => { if (!ex || !ex.classId || ex.status === "ended") return;
-    if (!xtAsked) { xtAsked = true; T.db.collection("classes").doc(ex.classId).collection("meta").doc("extra").get().then(d => { XT = (d.data() || {}).m || {}; extraTime(); }).catch(() => {}); }
+  const extraTime = () => { const xc = ex && (ex.classId || ex.fromClass); if (!xc || ex.status === "ended") return;   // fromClass: chosen students of a section keep their extra minutes too
+    if (!xtAsked) { xtAsked = true; T.db.collection("classes").doc(xc).collection("meta").doc("extra").get().then(d => { XT = (d.data() || {}).m || {}; extraTime(); }).catch(() => {}); }
     if (XT) sess.xt = u => X.extraMin(ex.dur, XT[u]);
     if (XT) atts.forEach(a => { const m = X.extraMin(ex.dur, XT[a.uid]); if (!m || a.done || a.extra != null || xtDone.has(a.uid)) return; xtDone.add(a.uid);
       ref.collection("att").doc(a.uid).update({extra: m}).catch(() => xtDone.delete(a.uid)); }); };
@@ -1709,10 +1709,12 @@ function ctlOnline(ref, ex) {
   const c = $("s-ctl"); $("s-scan-card").hidden = true;
   if (ex.status === "open") c.innerHTML = `<button class="btn big green" id="c-start" type="button">▶️ ${bi("ابدأ الامتحان للجميع", "Start the exam for everyone")}</button><p class="lead">${bi("اطلب من الطلاب مسح الباركود والتسجيل، ثم اضغط ابدأ. يُغلق الانضمام عند البدء.", "Ask students to scan and register, then press start. Joining closes at the start.")}${GRP() ? " " + bi("أو أرسل الباركود إلى المحادثة ليدخلوا منها.", "Or send the code to the chat.") : ""}</p><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان وإغلاق الدخول", "End the exam and close entry")}</button>`;
   else if (ex.status === "running") c.innerHTML = `<button class="btn blue" id="c-more" type="button">⏱️ ${bi("+5 دقائق", "+5 min")}</button><button class="btn red" id="c-end" type="button">⏹️ ${bi("إنهاء الامتحان الآن", "End the exam now")}</button>`;
+  else if (ex.status === "hybrid") { c.innerHTML = `<p class="msg">🔀 ${bi("امتحان بوضع «كلاهما»، وما زال يستلم الإجابات عبر الإنترنت. نتائجه محفوظة على الجهاز الذي أُنشئ منه.", "A “both” exam that is still receiving answers online. Its results are kept on the device it was made on.")}</p><button class="btn red" id="c-hyb" type="button">⏹️ ${bi("إيقاف استلام الإجابات عبر الإنترنت", "Stop receiving answers online")}</button>`;
+    $("c-hyb").onclick = e => { if (!confirm(ar() ? "بعد الإيقاف لن تُقبل إجابات جديدة عبر الإنترنت لهذا الامتحان. هل تتابع؟" : "After this, no new answers are accepted online for this exam. Continue?")) return; const b = e.currentTarget; b.disabled = true; ref.update({status: "ended"}).catch(x => { alert(x.code || x); b.disabled = false; }); }; return; }
   else c.innerHTML = `<p class="msg ok">${ex.review ? bi("انتهى الامتحان. دقّق الأجوبة ثم اعتمد الدرجات من الجدول لتصل الطلاب.", "The exam has ended. Check the answers, then approve the marks in the table to send them to the students.") : bi("انتهى الامتحان. الدرجات في الجدول ويمكن تصديرها.", "The exam has ended. Marks are in the table and can be exported.")}</p>`;
   if (ex.status !== "ended") { c.insertAdjacentHTML("beforeend", `<button class="btn ghost" id="c-inv" type="button">👁️ ${bi("المراقبون", "Invigilators")} (${(ex.inv || []).length})</button>`); $("c-inv").onclick = () => invDialog(ref, ex); }
   const s = $("c-start"); if (s) s.onclick = () => { const j = T.sess.joined || 0, w = Math.max(0, (T.sess.scanned || 0) - j);
-    if (confirm(ar() ? `سجّل للامتحان: ${j}${w ? `\nمسحوا الباركود ولم يكملوا التسجيل: ${w}` : ""}\n\nعند البدء يُغلق الانضمام، ولا يستطيع أحد غير المسجلين الدخول. هل تبدأ الآن؟` : `Registered: ${j}${w ? `\nScanned but not registered: ${w}` : ""}\n\nJoining closes at the start; nobody else can enter. Start now?`)) { s.disabled = true; T.sess.start().catch(e => { s.disabled = false; alert((ar() ? "تعذّر البدء: " : "Could not start: ") + (e.code || e.message || e)); }); } };
+    if (confirm(ar() ? `سجّل للامتحان: ${j}${w ? `\nمسحوا الباركود ولم يكملوا التسجيل: ${w}` : ""}\n\nعند البدء يُغلق الانضمام، ولا يستطيع أحد غير المسجلين الدخول.${T.banks[ex.bank] ? "" : "\n\n⚠️ بنك الأسئلة غير موجود على هذا الجهاز: لن يظهر التصحيح هنا، ويستلم الطلاب البنك المشفّر كاملاً. الأفضل أن تبدأ من جهاز فيه البنك."}\n\nهل تبدأ الآن؟` : `Registered: ${j}${w ? `\nScanned but not registered: ${w}` : ""}\n\nJoining closes at the start; nobody else can enter. Start now?`)) { s.disabled = true; T.sess.start().catch(e => { s.disabled = false; alert((ar() ? "تعذّر البدء: " : "Could not start: ") + (e.code || e.message || e)); }); } };
   const m = $("c-more"); if (m) m.onclick = () => ref.update({dur: firebase.firestore.FieldValue.increment(5)});
   const e = $("c-end"); if (e) e.onclick = () => { if (confirm(ar() ? "إنهاء الامتحان لجميع الطلاب؟" : "End the exam for all students?")) ref.update({status: "ended"}); };
 }
@@ -1738,7 +1740,7 @@ function openOffline(sid) {
   const hyb = !!(s.cfg.hyb && !s.cfg.hybOff);
   const cfgQR = {v: 1, h: hyb ? 1 : 0, s: sid, b: s.cfg.bank, k: b ? b.key : "", n: s.cfg.n, m: s.cfg.dur, ty: s.cfg.type, w: s.cfg.weight, x: s.cfg.maxExits, nb: s.cfg.nb ? 1 : 0, ...(s.cfg.qt ? {qt: s.cfg.qt} : {}), ...(s.cfg.bd ? {bd: s.cfg.bd} : {}), ...(s.cfg.lk ? {lk: 1} : {}), r: s.cfg.pr, f: s.cfg.filter, p: s.cfg.prac ? [s.cfg.prac.k, s.cfg.prac.v, s.cfg.prac.r1, s.cfg.prac.r2, s.cfg.prac.tol, s.cfg.prac.photo ? 1 : 0, s.cfg.prac.rand ? 1 : 0] : null};
   // the code works for 15 minutes after it was last shown, and is renewed while this page is open: a photo of it sent to others stops working
-  const joinUrl = () => X.BASE + "/exam/#o=" + X.packObj({...cfgQR, e: Math.ceil(Date.now() / 60000) + 15});
+  const joinUrl = () => X.BASE + "/exam/#o=" + X.packObj({...cfgQR, e: Math.ceil(X.now() / 60000) + 15});
   sessHeader(s.cfg, sid, joinUrl(), hyb ? bi("🔀 كلاهما · من عنده إنترنت تصل نتيجته إلى الجدول تلقائياً، ومن ليس عنده يعرض لك باركود نتيجته فتمسحه هنا.", "🔀 Both · results from students with internet arrive in the table by themselves; the others show you a code to scan here.") : bi("📴 بدون إنترنت · كل طالب يبدأ وقته حين يضغط «ادخل الامتحان»، وبعد التسليم يعرض لك باركود نتيجته.", "📴 Offline · each student's time starts when they press Enter, and after submitting they show you a result code."));
   $("s-ctl").innerHTML = ""; $("s-scan-card").hidden = false; $("m-left").textContent = "—";
   const shut = () => { const c = LS.get("exam-offsess-" + sid); return !!(c && c.cfg.joinOff); };
