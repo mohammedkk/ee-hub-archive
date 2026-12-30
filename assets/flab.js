@@ -863,8 +863,16 @@ if (window.XLABR) window.XLABR.use({
   parts: () => [$('fpanel')], step: () => (G.list && G.list[G.i - 1] ? G.list[G.i - 1].t : null)
 });
 // live sessions (assets/live.js): the host's experiment, cords and instrument settings, applied on a follower's page
+/* a live session's state is someone else's data: no text that could be read as HTML (< > " ' & `), no prototype keys, Sets kept, size bounded */
+const liveOk = v => typeof v !== 'string' || (v.length < 300 && !/[<>"'&`]/.test(v));
+const liveClean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === 'number' || typeof v === 'boolean') return v; if (typeof v === 'string') return liveOk(v) ? v : undefined;
+  if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => liveClean(x, d + 1)).filter(x => x !== undefined);
+  if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const c = liveClean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+const liveMerge = (dst, src, d = 0) => { if (!src || typeof src !== 'object' || d > 5) return; for (const k of Object.keys(src)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const a = dst[k], b = src[k];
+  if (a instanceof Set || a instanceof Map) continue;
+  if (a && typeof a === 'object' && !Array.isArray(a) && b && typeof b === 'object' && !Array.isArray(b)) liveMerge(a, b, d + 1); else { const c = liveClean(b, d); if (c !== undefined) dst[k] = c; } } };
 if (!XM) window.LIVESYNC = {get: () => ({e: E.id, c: cords, s: S}), set: st => { if (!st) return;
   if (st.e && E.id !== st.e) { E = EXPS.find(x => x.id === st.e) || E; $('fexp').value = E.id; capSig = ''; gReset(); renderAll(); }
-  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c; dirty = true; renderAll(); }};
+  if (st.s) liveMerge(S, st.s); if (Array.isArray(st.c)) cords = st.c.filter(c => Array.isArray(c) && JX[c[0]] && JX[c[1]]); dirty = true; renderAll(); }};
 if (!XM) window.FLAB = {fCircuit, gNext, gPrev, get G() { return G; }, on, MG, PS, EXPS, BOARD, J, SND, eqR, buildCirc, record, rowFrom, get S() { return S; }, get RES() { return RES; }, get cords() { return cords; }, set cords(v) { cords = v; dirty = true; }, get E() { return E; }, setE: id => { E = EXPS.find(x => x.id === id); renderAll(); }, get rows() { return rows; }, solveNow};
 })();

@@ -919,11 +919,19 @@ if (window.XLABR) window.XLABR.use({
 });
 // live sessions (assets/live.js): the host's trainer, experiment, cords and settings, applied on a follower's page
 let liveBusy = false;
+/* a live session's state is someone else's data: no text that could be read as HTML (< > " ' & `), no prototype keys, Sets kept, size bounded */
+const liveOk = v => typeof v !== 'string' || (v.length < 300 && !/[<>"'&`]/.test(v));
+const liveClean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === 'number' || typeof v === 'boolean') return v; if (typeof v === 'string') return liveOk(v) ? v : undefined;
+  if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => liveClean(x, d + 1)).filter(x => x !== undefined);
+  if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const c = liveClean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+const liveMerge = (dst, src, d = 0) => { if (!src || typeof src !== 'object' || d > 5) return; for (const k of Object.keys(src)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const a = dst[k], b = src[k];
+  if (a instanceof Set || a instanceof Map) continue;
+  if (a && typeof a === 'object' && !Array.isArray(a) && b && typeof b === 'object' && !Array.isArray(b)) liveMerge(a, b, d + 1); else { const c = liveClean(b, d); if (c !== undefined) dst[k] = c; } } };
 window.LIVESYNC = {get: () => ({t: T.id, e: E.id, c: cords, s: S}), set: async st => { if (!st || liveBusy) return;
   if (st.t && st.t !== T.id) { const t = TRAINERS.find(x => x.id === st.t); if (!t) return;
     if (t !== TRAINERS[0] && window.mhkSimGate) { liveBusy = true; const ok = await window.mhkSimGate('vlab/machines:' + t.id); liveBusy = false; if (!ok) return; }
     load(t); }
   if (st.e && st.e !== E.id) { E = T.exps.find(x => x.id === st.e) || E; renderAll(); }
-  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c.filter(([a, b]) => jackXY(a) && jackXY(b)); draw(); }};
+  if (st.s) liveMerge(S, st.s); if (st.c) cords = st.c.filter(([a, b]) => jackXY(a) && jackXY(b)); draw(); }};
 window.MLAB = {TRAINERS, network, solve, imY, imTorque, IM, cx, mag, get S() { return S; }, get RD() { return RD; }, get cords() { return cords; }};
 })();

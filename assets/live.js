@@ -89,6 +89,15 @@
   /* ---------- the host ---------- */
   let hostOff = [];
   /* the simple simulators (/sim/*) have no state object: their inputs, lists and switches are the state, sent by id (or place) and applied with the same events a hand would fire */
+  /* the host's simulator state is applied key by key onto the follower's own: no text that could be read as HTML (< > " ' & `), Sets and Maps kept (JSON cannot carry them), size bounded */
+  const okStr = v => typeof v !== "string" || (v.length < 300 && !/[<>"'&`]/.test(v));
+  const clean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === "number" || typeof v === "boolean") return v; if (typeof v === "string") return okStr(v) ? v : undefined;
+    if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => clean(x, d + 1)).filter(x => x !== undefined);
+    if (typeof v === "object") { const o = {}; for (const k of Object.keys(v)) { if (k === "__proto__" || k === "constructor" || !okStr(k)) continue; const c = clean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+  const xMerge = (dst, src, d = 0) => { if (!src || typeof src !== "object" || d > 5) return; for (const k of Object.keys(src)) { if (k === "__proto__" || k === "constructor" || !okStr(k)) continue; const a = dst[k], b = src[k];
+    if (a instanceof Set || a instanceof Map) continue;
+    if (a && typeof a === "object" && !Array.isArray(a) && b && typeof b === "object" && !Array.isArray(b)) xMerge(a, b, d + 1);
+    else { const c = clean(b, d); if (c !== undefined) dst[k] = c; } } };
   const formCtl = () => /^\/sim\//.test(location.pathname) ? [...document.querySelectorAll("main input, main select, main textarea")].filter(e => !e.closest(".mhl-bar,.mhl-stack,header,nav,form[role=search]") && e.type !== "file" && e.type !== "password" && e.type !== "hidden") : [];
   const formGet = () => { const c = formCtl(); if (!c.length) return null; const o = {}; c.forEach((e, i) => { o[e.id || "#" + i] = (e.type === "checkbox" || e.type === "radio") ? (e.checked ? 1 : 0) : e.value; }); return o; };
   const formSet = f => { formCtl().forEach((e, i) => { const k = e.id || "#" + i; if (!(k in f)) return; const v = f[k];
@@ -192,7 +201,7 @@
       if (st.f) try { formSet(st.f); } catch (e) {}
       if (st.x) { const c = window.XLAB && XLAB.cur;
         if (!c) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
-        try { if (!c.E || c.E.id !== st.x.e) { c.selectExp(st.x.e); const sel = document.getElementById("xexp"); if (sel) sel.value = st.x.e; } if (JSON.stringify(c.S) !== st.x.s) c.S = JSON.parse(st.x.s); } catch (e) {} }
+        try { if (!c.E || c.E.id !== st.x.e) { c.selectExp(st.x.e); const sel = document.getElementById("xexp"); if (sel) sel.value = st.x.e; } if (JSON.stringify(c.S) !== st.x.s) { const S2 = c.S; xMerge(S2, JSON.parse(st.x.s)); c.S = S2; } } catch (e) {} }
     };
     folOff.push(ref.collection("s").doc("now").onSnapshot(s => { lastSt = s.data() || null; apply(lastSt); }, () => {}));
     folOff.push(ref.onSnapshot(s => { const d = s.data();

@@ -641,8 +641,16 @@ if (window.XLABR) window.XLABR.use({
   parts: () => [$('dpanel')]
 });
 // live sessions (assets/live.js): the host's experiment, cords and switches, applied on a follower's page
+/* a live session's state is someone else's data: no text that could be read as HTML (< > " ' & `), no prototype keys, Sets kept, size bounded */
+const liveOk = v => typeof v !== 'string' || (v.length < 300 && !/[<>"'&`]/.test(v));
+const liveClean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === 'number' || typeof v === 'boolean') return v; if (typeof v === 'string') return liveOk(v) ? v : undefined;
+  if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => liveClean(x, d + 1)).filter(x => x !== undefined);
+  if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const c = liveClean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+const liveMerge = (dst, src, d = 0) => { if (!src || typeof src !== 'object' || d > 5) return; for (const k of Object.keys(src)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const a = dst[k], b = src[k];
+  if (a instanceof Set || a instanceof Map) continue;
+  if (a && typeof a === 'object' && !Array.isArray(a) && b && typeof b === 'object' && !Array.isArray(b)) liveMerge(a, b, d + 1); else { const c = liveClean(b, d); if (c !== undefined) dst[k] = c; } } };
 if (!XM) window.LIVESYNC = {get: () => ({e: E.id, c: cords, s: S}), set: st => { if (!st) return;
   if (st.e && E.id !== st.e) { E = EXPS.find(x => x.id === st.e) || E; $('dexp').value = E.id; }
-  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c; renderAll(); }};
+  if (st.s) liveMerge(S, st.s); if (Array.isArray(st.c)) cords = st.c.filter(c => Array.isArray(c) && jackXY(c[0]) && jackXY(c[1])); renderAll(); }};
 if (!XM) window.DLAB = {logicOf, SND,EXPS, BLOCKS, evaluate, jacksFor, nets, get S() { return S; }, get R() { return R; }, get cords() { return cords; }, set cords(v) { cords = v; save(); }};
 })();
