@@ -952,8 +952,12 @@ $("b-file").onchange = async e => {
     const b = JSON.parse(await f.text());
     if (!b.id || !b.key || !Array.isArray(b.questions) || !b.questions.every(q => q.id && "a" in q)) throw new Error("format");
     if (!T.db || !T.user || !navigator.onLine) throw new Error("online-required");
-    await T.db.collection("examBanks").doc(b.id).set({json: JSON.stringify(b), title: b.title, count: b.questions.length, ownerEmail: lowE(T.user.email), updated: firebase.firestore.FieldValue.serverTimestamp()});
-    T.banks[b.id] = b; drawBanks();
+    b.ownerEmail = lowE(T.user.email);
+    // a bank whose encrypted pack is not among the site's files gets one in the database, or its students could not open the exam
+    if (!(await fetch(`/exam/banks/${encodeURIComponent(b.id)}.pack.json`, {method: "HEAD"}).then(r => r.ok, () => false))) {
+      const {pack} = await X.makePack(b); await T.db.collection("examPacks").doc(b.id).set({...pack, ownerEmail: b.ownerEmail, at: firebase.firestore.FieldValue.serverTimestamp()}); }
+    await T.db.collection("examBanks").doc(b.id).set({json: JSON.stringify(b), title: b.title, count: b.questions.length, ownerEmail: b.ownerEmail, updated: firebase.firestore.FieldValue.serverTimestamp()});
+    T.banks[b.id] = b; if (T.allowed && !T.allowed.includes(b.id)) T.allowed.push(b.id); drawBanks();
     m.className = "msg ok"; m.innerHTML = bi(`تم استيراد ${b.questions.length} سؤالاً.`, `Imported ${b.questions.length} questions.`);
   } catch (err) { m.className = "msg err"; m.innerHTML = bi("الملف ليس بنك أسئلة صالحاً (يجب أن يكون ملف teacher.json فيه الإجابات).", "Not a valid bank file (it must be the teacher.json file with answers)."); }
 };
@@ -1501,6 +1505,7 @@ function simPaper(q, v, i) {
   return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${g >= q.pt ? "✅" : g ? "🟡" : "❌"} ${i + 1}. 🧪 ${bi("على المحاكي", "On the simulator")} · ${g} / ${q.pt}</b> ${X.rtlHTML(ar() ? q.t : q.te)}
     ${o ? `<div class="meta">${K.map((k, n) => `<div><span>${bi(...k)}</span><b>${o.k[n] >= 1 ? "✅ 1" : o.k[n] > 0 ? "🟡 " + o.k[n] : "❌ 0"}</b></div>`).join("")}</div>
       ${o.by === "time" ? `<p class="msg">⏱️ ${bi("انتهى وقت المحاكي قبل أن يضغط الطالب «إرسال».", "The simulator's time ran out before the student pressed Send.")}</p>` : ""}
+      ${o.by === "kept" ? `<p class="msg">💾 ${bi("انتهى الامتحان قبل أن يرسل الطالب نتائجه، فاحتُسب آخر عمل محفوظ له على المحاكي.", "The exam ended before the student sent the results; the last work kept from the simulator is marked.")}</p>` : ""}
       ${(o.rows || []).length ? `<div style="overflow:auto;direction:ltr;text-align:left"><small><b>${esc((o.h || []).join(" | "))}</b><br>${o.rows.slice(0, 40).map(r => esc(r.x)).join("<br>")}</small></div>` : `<small>${bi("لم يسجّل أي قراءة.", "No reading recorded.")}</small>`}
       <button class="btn ghost" type="button" data-simv="${esc(q.id)}" style="min-height:36px;padding:6px 12px;margin-top:8px">🔍 ${bi("عرض توصيل الطالب", "See the student's wiring")}</button><div data-simb></div>` : `<div>${bi("لم ينفّذه الطالب.", "The student did not do it.")}</div>`}</div>`;
 }

@@ -52,6 +52,7 @@ X.SIM = {
   ]}
 };
 X.mins = n => n === 1 ? "دقيقة واحدة" : n === 2 ? "دقيقتان" : n < 11 ? n + " دقائق" : n + " دقيقة";
+X.nPts = n => n === 1 ? "نقطة واحدة" : n === 2 ? "نقطتين" : n < 11 ? n + " نقاط" : n + " نقطة";
 X.SIM_PT = 3;   // one simulator question counts as three questions: circuit, settings, readings
 X.simOfBank = bankLab => ({fundamentals: "fund", digital: "del003"})[bankLab] || "";
 X.simPool = (lab, x) => { const S = X.SIM[lab]; if (!S) return []; const f = (x || []).map(Number); return S.tasks.filter(t => !f.length || f.includes(t.x)); };
@@ -74,5 +75,9 @@ X.simTasks = (sim, seed) => {
   });
 };
 X.simAns = v => { try { const o = typeof v === "string" ? JSON.parse(v) : null; return o && Array.isArray(o.k) ? o : null; } catch (e) { return null; } };
+// While a task is open its work goes to the server as ans["simd-N"] (the final answer, ans["sim-N"], is taken once only). When the final
+// answer never came (ended by the invigilator, past the exits, a dead phone) that work is what gets marked.
+X.simDraftId = id => String(id).replace(/^sim-/, "simd-");
+X.simKept = (id, ans) => { const o = /^sim-\d+$/.test(id) && ans ? X.simAns(ans[X.simDraftId(id)]) : null; return o ? JSON.stringify({...o, by: "kept"}) : undefined; };
 X.SIM_K = {fund: [["بناء الدائرة", "Circuit"], ["ضبط الأجهزة", "Settings"], ["القراءات المسجّلة", "Recorded readings"]], dig: [["عمل الدائرة", "Circuit works"], ["الدوائر المتكاملة وتغذيتها", "ICs and their supply"], ["جدول الحقيقة المسجّل", "Recorded truth table"]]};
 })();

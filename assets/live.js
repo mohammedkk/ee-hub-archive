@@ -276,7 +276,7 @@
     requests(m);
   }
   window.MHKLive = {
-    join: (id, d) => join(id, d), byCode, didOf, end, leave, me: () => me(), mayHost,
+    join: (id, d) => join(id, d), byCode, didOf, end, leave, me: () => me(), open, mayHost,
     host: id => { ss.set(KJ, null); ss.set(KH, {id}); return startHost({id}); },
     get db() { return DB; }, get user() { return EU; }, ready: () => ready().then(r => { if (r) { DB = r.a.firestore(); EU = r.u; } return r; })
   };
