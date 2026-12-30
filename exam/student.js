@@ -208,7 +208,7 @@ function waitRoom() {
   S.unsub.push(S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid).onSnapshot(d => { const a = d.data(); if (a && a.done && !S.done && !S.paper) { S.done = true; finishedView(a); } else if (a && a.started && !a.done && !S.done && !S.paper && elsewhere(a)) otherDevice(); }, () => {}));
   S.unsub.push(S.db.collection("exams").doc(S.sid).onSnapshot(d => {
     S.ex = d.data();
-    if (S.paper) { setEnd(); return; }
+    if (S.paper) { setEnd(); if (S.ex.status === "ended" && !S.done) { S.early = S.end && Date.now() < S.end - 3000; submit("time"); } return; }   // the teacher ended it for everyone
     if (S.ex.status === "running") gate();
     else if (S.ex.status === "ended") { $("w-wait").hidden = true; err("w-err", "انتهى الامتحان.", "The exam has ended."); }
   }));
@@ -279,15 +279,14 @@ $("b-start").onclick = async () => {
   if (!G.mayStart()) return; $("w-split").hidden = true;
   $("b-start").disabled = true; $("w-err").hidden = true;
   try {
-    let key, bank, filter, seed;
+    let key, bank, filter, seed, mine = null;
     if (S.mode === "on") {
-      key = (await S.db.collection("exams").doc(S.sid).collection("key").doc("k").get()).data().k;
+      if (S.ex.pp) mine = await myPaper(); else key = (await S.db.collection("exams").doc(S.sid).collection("key").doc("k").get()).data().k;
       bank = S.ex.bank; filter = S.ex.filter; seed = S.sid + ":" + S.user.uid; S.pr = S.ex.pr;
     } else { key = S.cfg.k; bank = S.cfg.b; filter = S.cfg.f; seed = S.cfg.s + ":" + S.name + ":" + devId; S.pr = S.cfg.r; }
     S.seed = seed; S.sp = X.pracSpec(S.prac, seed);
-    const pack = await X.loadPack(bank);
-    const qs = await X.decryptPack(pack, key);
-    S.paper = [...X.pracItems(S.prac, seed), ...X.makePaper(qs, S.ex.n, seed, filter, S.pr)];
+    const qs = mine || X.makePaper(await X.decryptPack(await X.loadPack(bank), key), S.ex.n, seed, filter, S.pr);
+    S.paper = [...X.pracItems(S.prac, seed), ...qs];
     S.t0 = (LS.get("exam-t0-" + S.sid) || (LS.set("exam-t0-" + S.sid, Date.now()), Date.now()));
     if (S.mode === "on") {
       setEnd();
@@ -313,6 +312,9 @@ $("b-start").onclick = async () => {
     err("w-err", "تعذّر تحميل الأسئلة. افتح التطبيق مرة واحدة وأنت متصل بالإنترنت قبل الامتحان ثم أعد المحاولة.", "Could not load the questions. Open the app once while online before the exam, then try again.");
   }
 };
+// this student's own questions, dealt by the teacher's dashboard at the start (exams/{sid}/paper/{uid}): the phone never holds the rest of the bank
+async function myPaper() { const r = S.db.collection("exams").doc(S.sid).collection("paper").doc(S.user.uid);
+  for (let i = 0; ; i++) { const d = await r.get().catch(e => { if (i >= 6) throw e; return null; }); if (d && d.exists) return JSON.parse(d.data().q); if (i >= 6) throw new Error("no paper"); await new Promise(ok => setTimeout(ok, 1500)); } }
 // the teacher gave this student more time
 function moreTime(m) { const t = document.createElement("p"); t.className = "msg ok xmore"; t.setAttribute("role", "status"); t.innerHTML = bi(`⏱️ أضاف لك الأستاذ ${m} ${m > 10 ? "دقيقة" : "دقائق"}.`, `⏱️ The teacher gave you ${m} more minutes.`); $("exam").appendChild(t); setTimeout(() => t.remove(), 7000); }
 const saveLocal = extra => { const k = "exam-off-" + S.sid, o = LS.get(k) || {}; LS.set(k, {...o, name: S.name, stage: S.stage, board: S.board || "", ans: S.ans, exits: S.exits, end: S.end, ids: S.paper && S.paper.map(q => q.id), ...extra}); };
@@ -634,7 +636,7 @@ addEventListener("online",()=>{const d=draft();if(S.mode==="on"&&d?.pending&&S.r
 function leaveExam() { wake(false); clearTimeout(keepT); keepT = null;
   if (SIM.q) { SIM = {q: null, end: null}; window.MHKSIM = null; } if ($("simx")) $("simx").remove();   // ended from outside with the bench open
   G.stop(); document.body.classList.remove("inexam"); $("exam").hidden = true; $("warn").hidden = true; try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
-function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
+function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" && S.early ? bi("أنهى الأستاذ الامتحان لجميع الطلاب، فسُلّمت إجاباتك تلقائياً.", "The teacher ended the exam for everyone, so your answers were submitted.") : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
 function finishedView(a) {
   show("done"); whyMsg(a.forced, a); G.doneNote();
   const paint = a2 => { if (a2 && a2.score != null) $("d-score").innerHTML = `<p class="big-n">${a2.score} / ${a2.total}</p>

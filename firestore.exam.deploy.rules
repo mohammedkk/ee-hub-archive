@@ -1070,6 +1070,15 @@ service cloud.firestore {
         allow write: if mine();
       }
 
+      // One student's own questions, without answers, dealt by the teacher's dashboard at the start: no phone receives the whole bank.
+      match /paper/{uid} {
+        allow read: if mine() || (request.auth.uid == uid && classOk() && ex().status == 'running' &&
+          exists(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.done == false &&
+          (ex().get('lk', 0) != 2 || get(/databases/$(database)/documents/exams/$(sid)/att/$(request.auth.uid)).data.get('lk', '') != ''));
+        allow write: if mine();
+      }
+
       // The changing code shown on the lab screen (the last few values); only the exam's teacher sees or writes it.
       match /gate/{g} {
         allow read, write: if mine();
@@ -1097,6 +1106,8 @@ service cloud.firestore {
           // with a clock per question each student's paper runs from their own start: qtx extra seconds on top
           && request.time < ex().startAt + duration.value((int(ex().dur) + int(resource.data.get('extra', 0))) * 60 + 600 + int(ex().get('qtx', 0)), 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans', 'exits', 'done', 'doneAt', 'ids', 'started', 'lastExit', 'forced', 'photo', 'cur', 'qAt', 'ev'])
+          // once the teacher has ended the exam a paper can only be handed in
+          && (ex().status == 'running' || request.resource.data.done == true)
           // past the allowed exits nothing more is answered: the paper can only be handed in
           && (resource.data.exits <= int(ex().get('maxExits', 100000)) || request.resource.data.done == true)
           // the device's log is only ever added to

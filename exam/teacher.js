@@ -1285,7 +1285,7 @@ $("f-new").onsubmit = async e => {
       if (lob) { if (R.src === "@pick") for (const [em, x] of lob.people) { if (!R.on.has(em)) await ref.collection("in").doc(x.uid).delete().catch(() => {}); }   // unticked after scanning
         await ref.delete().catch(async e => { if (await ref.get().then(d => d.exists).catch(() => false)) throw e; }); }   // the placeholder gives way to the real exam under the same code; its admission list stays
       await ref.set({...cfg, status: "open", owner: T.user.uid, ownerEmail: lowE(T.user.email), created: firebase.firestore.FieldValue.serverTimestamp()});
-      await ref.collection("key").doc("k").set({k: b.key});
+      await ref.collection("priv").doc("k").set({k: b.key});   // the bank's key stays with the teacher; at the start each student gets only their own questions
       if (lob) { lob.stop(); LOB = null; LS.set(LOBK(), null); lobBox(); }
       // the changing code needs the new database rules; without them the exam goes on with a fixed code
       if (cfg.rot) await ref.collection("gate").doc("g").set({t: [newTok()]}).catch(async () => { await ref.update({rot: 0});
@@ -1652,12 +1652,21 @@ function openOnline(sid) {
     if (XT) sess.xt = u => X.extraMin(ex.dur, XT[u]);
     if (XT) atts.forEach(a => { const m = X.extraMin(ex.dur, XT[a.uid]); if (!m || a.done || a.extra != null || xtDone.has(a.uid)) return; xtDone.add(a.uid);
       ref.collection("att").doc(a.uid).update({extra: m}).catch(() => xtDone.delete(a.uid)); }); };
-  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); sess.joined = atts.length; regrade(); extraTime(); }));
+  T.unsub.push(ref.collection("att").onSnapshot(s => { atts = s.docs.map(d => d.data()); sess.joined = atts.length; regrade(); extraTime(); if (ex && ex.status === "running" && ex.pp) deal().catch(() => {}); }));
   // past the allowed exits but not handed in (the phone was closed, lost its connection, or runs an old copy of the app): the dashboard
   // hands the paper in itself, after a few seconds left for the student's own phone to do it
   const seen = {}, overLimit = () => { if (ex.status !== "running") return; atts.forEach(a => { if (a.done || !a.ids) return; const n = GUARD.teacher.exits(a); if (n <= ex.maxExits) { delete seen[a.uid]; return; }
     if (!seen[a.uid]) seen[a.uid] = Date.now(); if (Date.now() - seen[a.uid] < 6000) return; seen[a.uid] = Date.now() + 20000;
     ref.collection("att").doc(a.uid).update({done: true, forced: "exits", exits: n, doneAt: firebase.firestore.FieldValue.serverTimestamp()}).catch(() => {}); }); };
+  // each registered student's own questions, without answers, in exams/{sid}/paper/{uid}. Joining is closed at the start, so everyone is known by then
+  let dealt = null;
+  const deal = async () => { const b = T.banks[ex.bank]; if (!b) throw new Error("no bank"); if (!dealt) dealt = new Set((await ref.collection("paper").get()).docs.map(d => d.id));
+    const L = atts.filter(a => !a.done && !dealt.has(a.uid)); L.forEach(a => dealt.add(a.uid));
+    for (let i = 0; i < L.length; i += 10) { const w = T.db.batch(), P = L.slice(i, i + 10); P.forEach(a => w.set(ref.collection("paper").doc(a.uid), {q: JSON.stringify(X.makePaper(b.questions, ex.n, sid + ":" + a.uid, ex.filter, ex.pr).map(X.pubQ))}));
+      try { await w.commit(); } catch (e) { L.slice(i).forEach(a => dealt.delete(a.uid)); throw e; } } };
+  // start: deal the papers; if that is not possible (the bank is not on this device, or the new rules are not published), the older way: the bank's key
+  T.sess.start = async () => { let pp = 1; try { await deal(); } catch (e) { pp = 0; const k = (T.banks[ex.bank] || {}).key || ((await ref.collection("priv").doc("k").get()).data() || {}).k; if (k) await ref.collection("key").doc("k").set({k}); }
+    await ref.update({status: "running", startAt: firebase.firestore.FieldValue.serverTimestamp(), ...(pp ? {pp: 1} : {})}); if (pp) await deal(); };
   let wasHeld = false;
   const t = setInterval(() => {
     if (!ex || T.sess.code !== sid) return clearInterval(t);
@@ -1695,7 +1704,7 @@ function ctlOnline(ref, ex) {
   else c.innerHTML = `<p class="msg ok">${ex.review ? bi("انتهى الامتحان. دقّق الأجوبة ثم اعتمد الدرجات من الجدول لتصل الطلاب.", "The exam has ended. Check the answers, then approve the marks in the table to send them to the students.") : bi("انتهى الامتحان. الدرجات في الجدول ويمكن تصديرها.", "The exam has ended. Marks are in the table and can be exported.")}</p>`;
   if (ex.status !== "ended") { c.insertAdjacentHTML("beforeend", `<button class="btn ghost" id="c-inv" type="button">👁️ ${bi("المراقبون", "Invigilators")} (${(ex.inv || []).length})</button>`); $("c-inv").onclick = () => invDialog(ref, ex); }
   const s = $("c-start"); if (s) s.onclick = () => { const j = T.sess.joined || 0, w = Math.max(0, (T.sess.scanned || 0) - j);
-    if (confirm(ar() ? `سجّل للامتحان: ${j}${w ? `\nمسحوا الباركود ولم يكملوا التسجيل: ${w}` : ""}\n\nعند البدء يُغلق الانضمام، ولا يستطيع أحد غير المسجلين الدخول. هل تبدأ الآن؟` : `Registered: ${j}${w ? `\nScanned but not registered: ${w}` : ""}\n\nJoining closes at the start; nobody else can enter. Start now?`)) ref.update({status: "running", startAt: firebase.firestore.FieldValue.serverTimestamp()}); };
+    if (confirm(ar() ? `سجّل للامتحان: ${j}${w ? `\nمسحوا الباركود ولم يكملوا التسجيل: ${w}` : ""}\n\nعند البدء يُغلق الانضمام، ولا يستطيع أحد غير المسجلين الدخول. هل تبدأ الآن؟` : `Registered: ${j}${w ? `\nScanned but not registered: ${w}` : ""}\n\nJoining closes at the start; nobody else can enter. Start now?`)) { s.disabled = true; T.sess.start().catch(e => { s.disabled = false; alert((ar() ? "تعذّر البدء: " : "Could not start: ") + (e.code || e.message || e)); }); } };
   const m = $("c-more"); if (m) m.onclick = () => ref.update({dur: firebase.firestore.FieldValue.increment(5)});
   const e = $("c-end"); if (e) e.onclick = () => { if (confirm(ar() ? "إنهاء الامتحان لجميع الطلاب؟" : "End the exam for all students?")) ref.update({status: "ended"}); };
 }

@@ -186,9 +186,10 @@ X.loadPack = async id => {
   throw new Error("pack not found");
 };
 // the same packing as scripts/build_exam_pack.mjs, in the browser: questions without answers, AES-GCM encrypted
+X.pubQ = ({a, tol, why, ...rest}) => rest.orc ? {...rest, o: rest.o.map((_, i) => String(i + 1))} : rest;
 X.makePack = async bank => {
   const key = bank.key || X.b64u(crypto.getRandomValues(new Uint8Array(32)));
-  const pub = bank.questions.map(({a, tol, why, ...rest}) => rest.orc ? {...rest, o: rest.o.map((_, i) => String(i + 1))} : rest);
+  const pub = bank.questions.map(X.pubQ);
   const iv = crypto.getRandomValues(new Uint8Array(12)), k = await X.importKey(key);
   const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, k, enc.encode(JSON.stringify(pub)));
   return {key, pack: {id: bank.id, lab: bank.lab || "", title: bank.title, experiments: bank.experiments, count: bank.questions.length, iv: X.b64u(iv), ct: X.b64u(ct)}};
