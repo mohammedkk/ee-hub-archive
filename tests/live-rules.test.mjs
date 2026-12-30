@@ -95,3 +95,7 @@ test('A teacher opens a session for his own sections only',async()=>{
   await env.withSecurityRulesDisabled(async x=>{const d=x.firestore();for(let i=2;i<8;i++)await setDoc(doc(d,'classes/c'+i),{name:'B',ownerEmail:mail(i===3?'tch2':'tch')});});
   await yes(setDoc(doc(db('tch'),'live/a'),base('tch',{cls:['c1','c2','c4','c5','c6','c7']}))); await no(setDoc(doc(db('tch'),'live/b'),base('tch',{cls:['c1','c3']}))); await no(setDoc(doc(db('tch'),'live/c'),base('tch',{cls:['c3']})));
 });
+test('A session for one lab group names its members, and only a section session may',async()=>{
+  await yes(setDoc(doc(db('tch'),'live/g1'),base('tch',{uids:['ali'],grp:'مجموعة المختبر 1'})));await no(setDoc(doc(db('tch'),'live/g2'),base('tch',{uids:'ali'})));await no(setDoc(doc(db('tch'),'live/g3'),base('tch',{uids:Array.from({length:101},(_,i)=>'u'+i)})));
+  await no(setDoc(doc(db('crd'),'live/g4'),base('crd',{kind:'dept',did:'wasit~ee',cls:[],clsNames:[],uids:['ali']})));
+});

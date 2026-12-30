@@ -21,6 +21,7 @@ const MENU = [
     ["/curriculum.html", "المناهج", "Curricula"],
     ["/quiz.html", "الاختبارات", "Quizzes"],
     ["/exam/me.html", "امتحانات المختبر", "Lab exams"],
+    ["/exam/my-section.html", "🏫 صفحة الشعبة الدراسية ولوحة الإعلانات", "🏫 Section page and notice board"],
     ["/exam/tasks.html", "الواجبات واستبيان المادة", "Assignments and course survey"],
     ["/exam/attendance.html", "سجل حضور المختبر", "Lab attendance"],
     ["/exam/live.html", "🔴 الجلسات المباشرة", "🔴 Live sessions"],
@@ -541,7 +542,7 @@ if (typeof document !== "undefined" && typeof location !== "undefined") {
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href="#guide"]'); if (a) { e.preventDefault(); closeAll && closeAll(); guide(); } });
 }
 // numbers and filters on every table of the dashboards and account pages (assets/tables.js); not on exam papers or simulators
-if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|attendance|dept|invigilator|devices|booking|me|roster|live)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=e0fdc2bd"; s.defer = true; document.head.append(s); }
+if (typeof document !== "undefined" && /^\/(admin\.html|account\.html|credit\/|team\/|teachers\/|exam\/(teacher|coordinator|committee|section|my-section|attendance|dept|invigilator|devices|booking|me|roster|live)\.html)/.test(location.pathname)) { const s = document.createElement("script"); s.src = "/assets/tables.js?v=e0fdc2bd"; s.defer = true; document.head.append(s); }
 window.SiteNav = {SIMS, CREDIT, PAY_QI, simNames, PLUS_MIN, PHONE_FROM, perkN, phoneDue, phoneOk, LETTER_TPL, LETTER_FIELDS, fieldsIn, arN, hmText, letter, letterTitle, letterPts, LETTER_KINDS, MENU, html, wire, mount, closeAll, LEVELS, LEVEL_MIN, levelMins, topLevel: r => LEVELS[r] ? LEVELS[r].length : 0, level, levelBadge, usageText, SIMS, guide, PERKS, perksUpTo, myLevel, aiCap, groupCap, nameHTML, beta: () => { const m = myLevel(); return !!LEVELS[m.role] && m.n >= LEVELS[m.role].length; }};
 // new features under trial carry data-beta: the top level (students 5, teachers 4) sees them first
 if (typeof document !== "undefined") addEventListener("DOMContentLoaded", () => { const ml = myLevel(); if (!LEVELS[ml.role] || ml.n < LEVELS[ml.role].length) document.querySelectorAll("[data-beta]").forEach(e => { e.hidden = true; }); });
@@ -552,7 +553,7 @@ if (typeof document !== "undefined") {
   addEventListener("hashchange",mountSupport);
   updates(); presence();
   // the owner's preview goes on over pages that do not load it themselves (the hub)
-  try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=253cc484"; document.head.appendChild(s); } } catch (e) {}
+  try { if (sessionStorage.getItem("mhk-viewas") && !window.MHKVIEWAS) { const s = document.createElement("script"); s.src = "/assets/viewas.js?v=abb1ff90"; document.head.appendChild(s); } } catch (e) {}
 }
 // screen readers and the keyboard: a field takes the name of the label beside it; a box that scrolls sideways can be reached with Tab
 if (typeof document !== "undefined") { let n = 0; const name = root => {

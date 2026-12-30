@@ -149,12 +149,13 @@ C.mergeSt = (base, mine, live) => { base = base || {}; live = live || {}; const 
    note(ref, data, text, ts): a line in a person's record, which keeps the last 20; lines sent at one moment are all kept.
    same(ref, seen): stops when the document is no longer the one I read (its register line lg differs). when(ref, test, ar, en): stops unless test(live).
    from(ref, f): f(live) gives [ref, data], written with the rest. */
-C.wb = (db, D) => { const W = [], R = [], N = [], G = [], X = [], w = {
+C.wb = (db, D) => { const told = () => { try { dispatchEvent(new Event("mhk-settle")); } catch (e) {} },   // the change may have solved somebody's problem: exam/settle.js, by the bell
+    W = [], R = [], N = [], G = [], X = [], w = {
     set: (...a) => (W.push(["set", a]), w), update: (...a) => (W.push(["update", a]), w), delete: (...a) => (W.push(["delete", a]), w),
     roll: (r, st, o) => { R.push({id: r.id, base: r.st, r, st, o}); return w; }, note: (ref, data, t, ts) => { N.push({ref, data, t, ts}); return w; }, from: (ref, f) => { X.push({ref, f}); return w; },
     when: (ref, ok, ar, en) => { G.push({ref, ok, ar, en}); return w; },
     same: (ref, seen) => w.when(ref, l => ((l && l.lg) || "") === ((seen && seen.lg) || "") && !!l === !!seen, "عدّل مستخدم آخر هذه البيانات بعد فتحك الصفحة.", "Someone else changed this after you opened the page."),
-    commit: async () => { if (!(R.length + N.length + G.length + X.length)) { const b = db.batch(); W.forEach(([k, a]) => b[k](...a)); return b.commit(); }
+    commit: async () => { if (!(R.length + N.length + G.length + X.length)) { const b = db.batch(); W.forEach(([k, a]) => b[k](...a)); await b.commit(); return told(); }
       const done = await db.runTransaction(async tx => { const K = {}, get = ref => K[ref.path] = K[ref.path] || tx.get(ref).then(d => (d.exists ? d.data() : null)), roll = id => D.collection("rolls").doc(id), out = [], all = [...G, ...N, ...X].map(g => get(g.ref));
         R.forEach(q => { all.push(get(roll(q.id))); if (q.o.sent) all.push(get(D.collection("sent").doc(q.id))); if (q.o.rep) all.push(get(D.collection("reps").doc(q.id))); }); await Promise.all(all);
         for (const g of G) { const l = await get(g.ref); if (!g.ok(l)) throw C.stale(g.ar, g.en, l); }
@@ -166,7 +167,7 @@ C.wb = (db, D) => { const W = [], R = [], N = [], G = [], X = [], w = {
         for (const x of X) { const a = x.f(await get(x.ref)); tx.set(a[0], a[1]); }
         const by = {}; for (const q of N) { const p = by[q.ref.path] = by[q.ref.path] || {ref: q.ref, data: {}, msg: ((await get(q.ref)) || {}).msg || []}; Object.assign(p.data, q.data); p.msg = [...p.msg, {t: String(q.t).slice(0, 500), at: q.ts}].slice(-20); }
         W.forEach(([k, a]) => tx[k](...a)); Object.values(by).forEach(p => tx.set(p.ref, {...p.data, msg: p.msg}, {merge: true})); return out; });
-      done.forEach(({q, st, mv, S1, P1}) => { const m = {...st}; Object.keys(q.st).forEach(k => delete q.st[k]); Object.assign(q.st, m); q.r.mv = mv; if (q.o.after) q.o.after(S1, P1); }); }};
+      done.forEach(({q, st, mv, S1, P1}) => { const m = {...st}; Object.keys(q.st).forEach(k => delete q.st[k]); Object.assign(q.st, m); q.r.mv = mv; if (q.o.after) q.o.after(S1, P1); }); told(); }};
   return w; };
 // what a section's representative sees of the list: name and whether an account is linked, never the email
 C.repNames = st => Object.entries(st || {}).filter(([, x]) => (x.s || "on") === "on").map(([i, x]) => ({i, n: x.n, a: x.e ? 1 : 0})).sort((a, b) => a.n.localeCompare(b.n, "ar"));

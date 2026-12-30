@@ -278,6 +278,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     if (onlyIfDiff) { const d = await ref.get(); if (d.exists && d.data().r === r) return; }
     await ref.set({r, at: firebase.firestore.FieldValue.serverTimestamp()}); } catch (e) {}
     // the site copy of the role (roles/{email}, staff/{email} for teachers): written only by the developer or a teacher (the rules say so)
+    if (!onlyIfDiff) dispatchEvent(new Event("mhk-settle"));
     if (!onlyIfDiff) try { const sd = firebase.firestore(), e2 = low(em), TS = firebase.firestore.FieldValue.serverTimestamp(); await sd.collection("roles").doc(e2).set({r, at: TS});
       if (r === "tch") await sd.collection("staff").doc(e2).set({at: TS}).catch(() => {}); else await sd.collection("staff").doc(e2).delete().catch(() => {}); } catch (e) {} }
   /* ---------- verification requests: by hand, automatic, or automatic for a while ----------
@@ -320,6 +321,8 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   async function acceptReq(db, stu, id, by, via) {
     if (!stu && via === "auto") throw new Error("teacher-manual-only");
     const FV = firebase.firestore.FieldValue, col = stu ? "studentRequests" : "teacherRequests", r = (await db.collection(col).doc(id).get()).data() || {}, extra = via ? {via} : {};
+    // verified by another desk meanwhile: the request closes and the account's record stays as it is
+    if (stu) { const was = await db.collection("approved").doc(id).get().then(d => d.exists).catch(() => false); if (was) { await db.collection(col).doc(id).update({status: "approved"}); return "was"; } }
     if (stu) { const d0 = new Date(), y0 = d0.getMonth() >= 8 ? d0.getFullYear() : d0.getFullYear() - 1, prof = V.pick(r, V.SK);
       await db.collection("approved").doc(id).set({...prof, ay: prof.ay || `${y0}-${y0 + 1}`, by, ...extra, at: FV.serverTimestamp()}); await roleCard(db, id, "stu"); }
     else { const prof = V.pick(r, V.TK), tdoc = {...prof, name: prof.name || "", banks: [], by, ...extra, at: FV.serverTimestamp()};
@@ -430,7 +433,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   const PRIMED = {};   // a source rings only from its second reading on: what was already waiting shows as a count, without a burst of sounds
   function merge(src) {
     const old = new Set(items.filter(i => i.nw).map(i => i.key)); let loud = !src || PRIMED[src]; if (src) PRIMED[src] = true;
-    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.prb || [], SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
+    items = [].concat(SRC.sys, SRC.chat, SRC.mark, SRC.paper || [], SRC.cls, SRC.rank, SRC.grp, SRC.req, SRC.sim, SRC.upd, SRC.inv, SRC.feed.filter(i => !i.old), SRC.creq, SRC.add, SRC.gm, SRC.det, SRC.flt, SRC.ivg || [], SRC.prp, SRC.srs, SRC.hwt, SRC.vreq, SRC.preq, SRC.pls, SRC.prb || [], SRC.pmr, SRC.pmd, SRC.png, SRC.phn, SRC.dep, SRC.alr.filter(i => !(linked && i.viaReq))).filter(i => !isSeen(i)).sort((a, b) => b.at - a.at);
     let fresh = items.filter(i => i.nw && !old.has(i.key));
     // a waiting request rings the first time this device sees it, also when it arrived while the site was closed
     if (src === "vreq" || src === "preq" || src === "pmr") { const seen = ls.get("mhk-rqseen", {}), k = i => i.key + "@" + i.at, nu = SRC[src].filter(i => !seen[k(i)]);
@@ -452,6 +455,11 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
   function listen(ea, eu) {
     const db = ea.firestore(), un = []; let TR = null;
     const tchRec = () => TR || (TR = db.collection("teachers").doc(low(eu.email)).get());   // asked once a page
+    // a colleague named me the invigilator of an exam that is on, or about to start (exams.inv; exam/invig-live.js)
+    tchRec().then(d => { if (!d.exists) return; un.push(db.collection("exams").where("inv", "array-contains", low(eu.email)).live(q => {
+      SRC.ivg = q.docs.filter(d => { const e = d.data(); return e.status === "open" || (e.status === "running" && Date.now() < t0(e.startAt) + ((e.dur || 0) * 60 + (e.qtx || 0)) * 1000); }).map(d => { const e = d.data(), k = "ivg:" + d.id;
+        return {key: k, nw: !ls.get("mhk-ivg:" + d.id, 0), at: t0(e.startAt) || t0(e.created), em: "👁️", title: en() ? "You invigilate an exam" : "كُلّفت بمراقبة امتحان", body: [e.subject || (e.title || {}).ar, e.who].filter(Boolean).join(" · ").slice(0, 140), url: "/exam/invigilator.html#e=" + d.id}; });
+      merge("ivg"); }, () => {})); }).catch(() => {});
     const MINE = new Set(); let feedDraw = null;   // the sections I am in or asked for (from the listener below)
     // notices from the portal's information system (sent by the developer from the dashboard): notices/{uid}/n/{id}
     un.push(db.collection("notices").doc(eu.uid).collection("n").where("read", "==", false).live(q => {
@@ -568,13 +576,18 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     // users' problems (exam/problems.js) and the representatives' requests (exam/reps.js), to whoever solves them now; and the answer, to the one who asked
     (async () => { try { if (window.MHKV) return; await 0; const em = low(eu.email), own = OWN.includes(em), per = {}, put = () => { SRC.prb = Object.values(per).flat(); merge("prb"); }; let role = "", stop = []; try { role = localStorage.getItem("mhk-role:" + em) || ""; } catch (e) {}
       const PK = {login: "لا يستطيع الدخول إلى الشعبة", notice: "لا تصله الإشعارات", mail: "مشكلة في البريد أو كلمة السر", verify: "طلب توثيق حساب طالب", data: "بيانات غير صحيحة", exam: "لا يظهر امتحانه أو درجته", other: "مشكلة"};
-      const watch = (k, q, to, url) => q.limit(30).live(s => { per[k] = s.docs.map(d => ({id: d.id, ...d.data()})).filter(t => t.to === to && t.st === "open").map(t => ({key: "pb:" + t.id + ":" + t0(t.upAt || t.at), keep: 1, nw: true, at: t0(t.upAt || t.at), em: "🧰", title: en() ? `A user's problem: ${t.name}` : `${PK[t.k] || PK.other}: ${t.name}`, body: String(t.note || t.text || "").slice(0, 200), url})); put(); }, () => {});
+      // problems whose cause another desk removed are closed with a reply (exam/settle.js): after a change on any page, and when problems wait here
+      let post = "", tm = 0, ran = 0; const settle = (ms2 = 1500) => { clearTimeout(tm); tm = setTimeout(async () => { ran = Date.now(); try { if (!own && role !== "tch") return; if (!window.SETTLE) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/settle.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); await SETTLE.run({db, em, own, did: post, tch: role === "tch"}); } catch (e) { console.warn("settle", e.code || e); } }, ms2); };
+      const onS = () => settle(); addEventListener("mhk-settle", onS); un.push(() => { removeEventListener("mhk-settle", onS); clearTimeout(tm); });
+      const watch = (k, q, to, url) => q.limit(30).live(s => { if (s.size && Date.now() - ran > 10 * 60e3) settle(3000); per[k] = s.docs.map(d => ({id: d.id, ...d.data()})).filter(t => t.to === to && t.st === "open").map(t => ({key: "pb:" + t.id + ":" + t0(t.upAt || t.at), keep: 1, nw: true, at: t0(t.upAt || t.at), em: "🧰", title: en() ? `A user's problem: ${t.name}` : `${PK[t.k] || PK.other}: ${t.name}`, body: String(t.note || t.text || "").slice(0, 200), url})); put(); }, () => {});
       const P = db.collection("problems").where("st", "==", "open"); if (own) un.push(watch("own", P.where("to", "==", "own"), "own", "/exam/teacher.html?admin#tab=prob"));
       if (role === "tch" && !own) { un.push(watch("tch", P.where("tch", "==", em), "tch", "/exam/teacher.html#tab=prob"));
-        un.push(db.collection("coordinators").doc(em).live(d => { const c = d.exists ? d.data() : null; stop.forEach(f => f()); stop = []; delete per.crd; delete per.rep; if (!c) return put(); stop.push(watch("crd", P.where("did", "==", c.did), "crd", "/exam/coordinator.html#tab=prob"));
+        un.push(db.collection("coordinators").doc(em).live(d => { const c = d.exists ? d.data() : null; stop.forEach(f => f()); stop = []; delete per.crd; delete per.rep; post = c ? c.did : ""; if (!c) return put(); stop.push(watch("crd", P.where("did", "==", c.did), "crd", "/exam/coordinator.html#tab=prob"));
           stop.push(db.collection("depts").doc(c.did).collection("repReqs").where("st", "==", "new").limit(30).live(q => { per.rep = q.docs.map(x => { const r = x.data(), n = (r.items || []).length; return {key: "rq:" + x.id, keep: 1, nw: true, at: t0(r.at), em: "🙋", title: en() ? `Section representative: ${r.byName}` : `طلب من ممثل الشعبة: ${r.byName}`, body: [String(r.rid || "").replace(/_/g, " · "), n ? (en() ? `${n} name(s)` : `عدد الأسماء: ${n}`) : r.text].filter(Boolean).join(" · ").slice(0, 200), url: "/exam/coordinator.html#tab=cases"}; }); put(); }, () => {})); }, () => {}));
         un.push(() => stop.forEach(f => f())); }
-      const K = "mhk-pba:" + em; let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const q = await db.collection("problems").where("em", "==", em).get(); c = {t: Date.now(), L: q.docs.map(d => ({id: d.id, ...d.data()})).filter(t => t.st === "done" && t.upBy !== em).map(t => ({id: t.id, at: t0(t.upAt), ans: String(t.ans || "").slice(0, 200)}))}; ls.set(K, c); }
+      const K = "mhk-pba:" + em; let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const q = await db.collection("problems").where("em", "==", em).get(); const A = q.docs.map(d => ({id: d.id, ...d.data()}));
+        if (A.some(t => t.st === "open" && t.k === "verify" && !t.who)) try { if (!window.SETTLE) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/settle.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); await SETTLE.self({db, em}, A); } catch (e) { console.warn("settle", e.code || e); }
+        c = {t: Date.now(), L: A.filter(t => t.st === "done" && t.upBy !== em).map(t => ({id: t.id, at: t0(t.upAt), ans: String(t.ans || "").slice(0, 200)}))}; ls.set(K, c); }
       per.mine = c.L.filter(t => t.at > Date.now() - 7 * 864e5).map(t => ({key: "pa:" + t.id + ":" + t.at, nw: true, at: t.at, em: "✅", title: en() ? "Your reported problem was answered" : "وصل الرد على المشكلة التي أرسلتها", body: t.ans, url: "/account.html#dep-notes"})); if (per.mine.length) put();
     } catch (e) {} })();
     // the department coordinator (exam/coordinator.html): the post and its level, promotions, and students' requests waiting
@@ -610,7 +623,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
       if (role !== "stu" && role !== "tch") return; const K = "mhk-dep:" + eu.uid, norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
       const pull = async () => { let c = ls.get(K, null); if (!c || Date.now() - c.t > 30 * 60e3) { const p = await db.collection("profiles").doc(eu.uid).get().then(d => d.data() || {}), a = norm(p.univ).replace(/^(ال)?جامعه /, ""), b = norm(p.dept).replace(/^قسم /, ""); c = {t: Date.now(), L: []};   // the same key as CRD.did (exam/crd-core.js)
           if (a && b) { const D = db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)), [q, m] = await Promise.all([D.collection("ann").orderBy("at", "desc").limit(6).get().catch(() => ({docs: []})), D.collection("people").doc(em).get().then(x => x.data() || {}).catch(() => ({}))]);
-            const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? "Department · " : "القسم · ") + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
+            const me = m.stage ? m : p; q.docs.forEach(d => { const x = d.data(); if (x.by === em || !(x.to === "all" || x.to === role) || (role === "stu" && ["stage", "section", "shift"].some(k => x[k] && x[k] !== me[k])) || t0(x.at) < Date.now() - 21 * 864e5) return; c.L.push({key: "da:" + d.id, at: t0(x.at), em: "📢", title: (en() ? ({dept: "Head of department", dean: "Deanship", univ: "University"}[x.src] || "Department") : ({dept: "رئاسة القسم", dean: "عمادة الكلية", univ: "رئاسة الجامعة"}[x.src] || "القسم")) + " · " + x.title, body: x.text || "", url: x.url || "/exam/dept.html#ann"}); });
             (m.msg || []).slice(-5).forEach(x => c.L.push({key: "dm:" + t0(x.at), at: t0(x.at), em: "🗂️", title: en() ? "From the department's coordinator" : "من مقرر القسم إليك", body: x.t || "", url: role === "tch" && /أجورك المسائية/.test(x.t || "") ? "/exam/dept.html#pay" : role === "tch" ? "/exam/teacher.html" : "/exam/dept.html#notes"})); }
           // the coming exams of the published timetables: a student's own (year and study), or a teacher's invigilation turns with their own hall
           if (a && b) { const q = await db.collection("depts").doc((a + "~" + b).replace(/ /g, "-").slice(0, 200)).collection("exams").where("pub", "==", true).get().catch(() => null), d0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10), was = ls.get(K, null), hallIn = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1];
@@ -671,6 +684,9 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
           out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: soon ? due - 864e5 : t0(t.at), em: soon ? "⏰" : "📝", title: soon ? (en() ? `Due within a day: ${t.title}` : `موعد التسليم خلال يوم: ${t.title}`) : (en() ? `New assignment: ${t.title}` : `واجب جديد: ${t.title}`), body: new Intl.DateTimeFormat(en() ? "en-GB" : "ar-IQ", {weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "Asia/Baghdad"}).format(new Date(due)), url: "/exam/tasks.html"}); }
         for (const x of V.docs) { if ((await x.ref.collection("done").doc(eu.uid).get()).exists) continue; const key = "sv:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(x.data().at), em: "📊", title: en() ? "Your opinion of the course, without a name" : "رأيك في المادة دون اسم", body: x.data().title, url: "/exam/tasks.html"}); } } catch (e) { hwOk = false; } }));
       if (hwOk) ls.set("mhk-cal-hw", {em: low(eu.email), L: hw});
+      // the teacher's notices on the section's board (exam/board.js), for two weeks or until opened
+      await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, q = await c.collection("board").orderBy("at", "desc").limit(5).get();
+        for (const x of q.docs) { const v = x.data(); if (t0(v.at) < Date.now() - 14 * 864e5) continue; const key = "br:" + x.id; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t0(v.at), em: "📢", title: (en() ? "Your teacher · " : "أستاذ المقرر · ") + v.title, body: String(v.text || "").slice(0, 200), url: "/exam/my-section.html"}); } } catch (e) {} }));
       // marks the teacher entered for me in the section's mark sheet (exam/secmarks.js), for two weeks or until opened
       await Promise.all(docs.filter(x => x.data().status === "approved").map(async m => { try { const c = m.ref.parent.parent, d = await c.collection("reports").doc(eu.uid).get(), r = d.exists ? d.data() : null, t = r ? t0(r.at) : 0; if (!t || Date.now() - t > 14 * 864e5) return;
         for (const [k, v] of Object.entries(r.exps || {})) { if (!k.startsWith("t:") || v.m == null) continue; const key = "tm:" + c.id + ":" + k.slice(2) + ":" + v.m; out.push({key, nw: !ls.get("mhk-prp:" + key, 0), at: t, em: "📝", title: en() ? `Your mark: ${v.t}` : `درجتك في ${v.t}`, body: `${v.m} / ${v.w} · ${v.d}`, url: "/account.html#me-cls"}); } } catch (e) {} }));
@@ -904,6 +920,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     SRC.cls = []; if (EU) ls.set("mhk-rank-new:" + low(EU.email), []); SRC.rank = [];
     { const s = ls.get("mhk-dep-seen", {}); SRC.dep.forEach(i => { if (!i.keep) { s[i.key] = 1; i.nw = false; } }); ls.set("mhk-dep-seen", Object.fromEntries(Object.entries(s).slice(-80))); }
     SRC.prp.forEach(i => { ls.set("mhk-prp:" + i.key, 1); i.nw = false; });
+    (SRC.ivg || []).forEach(i => { ls.set("mhk-" + i.key, 1); i.nw = false; });
     SRC.flt.forEach(i => { if (i.fl) { ls.set("mhk-flt:" + i.fl[0], i.fl[1]); i.nw = false; } });
     if (SU) { const a = ls.get("mhk-jr:" + SU.uid, {}); SRC.req.forEach(i => a[i.jr] = i.st); ls.set("mhk-jr:" + SU.uid, a);
       if (SRC.cqd.length) ls.set("mhk-creq:" + low(SU.email), 0); const b = ls.get("mhk-sr:" + SU.uid, {}); SRC.sim.forEach(i => b[i.sr] = i.st); ls.set("mhk-sr:" + SU.uid, b);

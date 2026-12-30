@@ -5,9 +5,9 @@
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
 (() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=53f0431d"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=32b90492"; s.async = true; document.head.appendChild(s); })();
 // live sessions (assets/live.js): invitations, the host's bar and following the host's page; the build stamps its version
-(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=64b3e533"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=b701bed2"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
 (() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=5d03362f"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
@@ -459,7 +459,6 @@ function simFull() {
   const st = document.createElement("style");
   st.textContent = `.mhk-fsb{position:sticky;top:6px;z-index:50;float:inline-end;margin:0 0 6px 8px;font:inherit;font-size:14px;font-weight:700;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid #1f4a60;background:#0f2633;color:#cfeaf5;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .mhk-fsb:hover{background:#174055}
-@media(max-width:760px){.mhk-fsb{position:static}}
 .mhk-fs{background:var(--bg,#fff);overflow:auto;padding:10px 12px;width:100vw;max-width:none!important;margin:0!important;box-sizing:border-box}
 .mhk-fsx{position:fixed!important;inset:0;z-index:9990;height:100vh;height:100dvh}
 .mhk-fs #mpanel,.mhk-fs #dpanel,.mhk-fs .mstage>svg{max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);width:100%;}
