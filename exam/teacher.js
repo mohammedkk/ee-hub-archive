@@ -249,9 +249,10 @@ function staffUI() {
       IB.t = pend.length; $("ib-tn").textContent = pend.length; ibTotal();
       const card = d => { const r = d.data();
         return `<details class="card" style="margin:8px 0;padding:10px"><summary>${wantOf(r).icon} ${bi(`طلب صفة «${wantOf(r).ar}»`, `asks to be: ${wantOf(r).en}`)} · <b>${esc(r.title || "")} ${esc(r.name || "")}</b> · ${esc(r.inst || "")} · ${esc(r.examSubj || r.dept || "")} ${r.status === "rejected" ? bi("(مرفوض)", "(rejected)") : ""}</summary>
-          <div style="margin-top:8px">${RQ.map(([k, a, e]) => r[k] ? `<div><span style="opacity:.7">${bi(a, e)}:</span> ${esc(r[k]).replace(/\n/g, "<br>")}</div>` : "").join("")}<div dir="ltr">${esc(d.id)}</div></div>${r.status === "pending" ? vWhy("tch", r, d.id) : ""}
+          <div style="margin-top:8px">${RQ.map(([k, a, e]) => r[k] ? `<div><span style="opacity:.7">${bi(a, e)}:</span> ${esc(r[k]).replace(/\n/g, "<br>")}</div>` : "").join("")}<div dir="ltr">${esc(d.id)}</div></div>${r.status === "pending" ? vWhy("tch", r, d.id) + (wantOf(r).k === "tch" ? `<div data-tt="${esc(d.id)}"></div>` : "") : ""}
           <div class="row" style="margin-top:8px">${wantOf(r).k === "tch" ? `<button class="btn" type="button" data-acc="${esc(d.id)}">${bi("قبول ← اختر بنوكه", "Accept → choose banks")}</button>` : `<button class="btn" type="button" data-app="${esc(d.id)}">${bi(`قبول ← تعيينه «${wantOf(r).ar}»`, `Accept → appoint as ${wantOf(r).en}`)}</button>`}${r.status === "rejected" ? "" : `<button class="btn ghost" type="button" data-rej="${esc(d.id)}">${bi("رفض", "Reject")}</button>`}</div></details>`; };
       $("rq-rows").innerHTML = pend.length ? pend.map(card).join("") : `<p style="opacity:.7">${bi("لا توجد طلبات جديدة.", "No new requests.")}</p>`;
+      if (window.TTME) $("rq-rows").querySelectorAll("[data-tt]").forEach(e => TTME.proof(e, T.db, e.dataset.tt, q.docs.find(d => d.id === e.dataset.tt).data()));   // what the weekly timetable says about the name
       $("rq-old").hidden = !rej.length; $("ib-rn").textContent = rej.length; $("rq-rej").innerHTML = rej.map(card).join("");
       $("ib-tch").querySelectorAll("[data-acc]").forEach(b => b.onclick = () => { const r = q.docs.find(d => d.id === b.dataset.acc).data(); $("st-em").value = b.dataset.acc; $("st-nm").value = r.name || ""; $("st-em").scrollIntoView({behavior: "smooth", block: "center"}); $("st-em").focus({preventScroll: true}); say("st-msg", bi("اختر بنوك مواده ثم اضغط «إضافة أو تحديث الأستاذ».", "Choose the banks, then press Add or update."), true); });
       // coordinator or head: the appointment form opens filled from the request (exam/roles-admin.js), and closes it once saved
@@ -740,6 +741,8 @@ function mineUI() {
       $("cl-subj").innerHTML = opts; $("be-subj").innerHTML = opts; groupFields(subjects.filter(s => s.ownerEmail === em)); if (window.AUTOLISTS) AUTOLISTS.show($("sj-lists"), T.db, em, subjects.filter(s => s.ownerEmail === em), X).catch(() => {});
     } catch (e) { $("sj-rows").innerHTML = esc(e.code || String(e)); }
   };
+  // named in the weekly timetable? «هل أنت الأستاذ …؟» and their courses are registered (exam/ttme.js)
+  if (window.TTME) Promise.all([T.db.collection("profiles").doc(T.user.uid).get().then(d => d.data() || {}, () => ({})), T.db.collection("teachers").doc(em).get().then(d => d.data() || {}, () => ({}))]).then(([p, t]) => TTME.card($("sj-tt"), {db: T.db, em, name: p.name || t.name || "", dept: p.dept || t.dept, did: CRD.did(p.univ || t.inst, p.dept || t.dept), again: true, done: () => drawSubjects()})).catch(e => console.warn("ttme", e.code || e));
   $("sj-add").onclick = async () => {
     const name = $("sj-name").value.trim(); if (!name) return say(bi("اكتب اسم المقرر الدراسي.", "Type the course name."));
     try { await T.db.collection("subjects").add({name: name.slice(0, 100), stage: $("sj-stage").value.trim().slice(0, 40), dept: $("sj-dept").value.trim().slice(0, 100), ownerEmail: em, teacher: T.tname || em, at: firebase.firestore.FieldValue.serverTimestamp()});

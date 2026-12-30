@@ -36,6 +36,12 @@ const move=(u,to,R,kind,keep={b:s('b')},got={a:s('ali')})=>{const d=db(u),b=writ
 test('transfers: any coordinator of the department, and nobody else',async()=>{
   for(const u of ['far','tch','ali'])await no(move(u,'الأولى_ب_صباحي',{section:'ب'},'sec'));await yes(move('c1','الأولى_ب_صباحي',{section:'ب'},'sec'))});
 test('morning to evening too',async()=>{await yes(move('c1','الأولى_أ_مسائي',{shift:'مسائي'},'shift'))});
+test('a new teacher with an official Wasit email reads the published timetables before being verified; nobody else outside does',async()=>{
+  const pub=d=>getDocs(query(collection(d,D,'tt'),where('pub','==',true)));await yes(pub(as('n1@uowasit.edu.iq')));await no(getDocs(collection(as('n1@uowasit.edu.iq'),D,'tt')));await no(getDoc(doc(as('n1@uowasit.edu.iq'),D,'tt','draft')));
+  await no(pub(as('n1@gmail.com')));await no(pub(as('n1@uowasit.edu.iq.evil.com')));await no(getDocs(collection(as('n1@uowasit.edu.iq'),D,'sent')));
+  await no(pub(env.authenticatedContext('n1',{email:'n1@uowasit.edu.iq',email_verified:false,firebase:{sign_in_provider:'password'}}).firestore()))});
+test('a teacher registers courses taken from the timetable, for themself only',async()=>{const o=u=>({name:'x',stage:'الأولى',ownerEmail:mail(u),src:'tt',secs:['الأولى_أ_صباحي'],at:now()});
+  await yes(setDoc(doc(db('tch'),'subjects','tt~a'),o('tch')));await yes(updateDoc(doc(db('tch'),'subjects','tt~a'),{secs:['الأولى_ب_صباحي']}));await no(setDoc(doc(db('tch'),'subjects','tt~b'),o('c1')));await no(setDoc(doc(db('ali'),'subjects','tt~c'),o('ali')))});
 test('timetables: published ones for verified people, drafts for the coordinator',async()=>{
   await yes(getDocs(query(collection(db('ali'),D,'tt'),where('pub','==',true))));await yes(getDocs(query(collection(db('tch'),D,'tt'),where('pub','==',true))));await no(getDoc(doc(db('ali'),D,'tt','draft')));await no(getDocs(collection(db('ali'),D,'tt')));await yes(getDocs(collection(db('c1'),D,'tt')));
   await yes(put('c1',D+'/tt/n',st('c1',{...ROLL,cells:[],pub:true})));await no(put('tch',D+'/tt/n',st('tch',{...ROLL,cells:[],pub:true})));

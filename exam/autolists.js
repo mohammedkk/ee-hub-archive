@@ -1,5 +1,5 @@
 /* Official lists reach teachers by themselves: a teacher registers a course and says its year (المرحلة), and every section list of that year
-   in the department is sent to them. window.AUTOLISTS
+   in the department is sent to them; a course taken from the weekly timetable brings the lists of its own sections alone. window.AUTOLISTS
    run(): with the rights of the department's coordinator, their deputy or the developer, when one of them has the site open (assets/bell.js, at
    most every 30 minutes, and exam/coordinator.js at each opening). It adds teachers to depts/{did}/sent/{rid}.to and never removes one.
    The teacher's side below shows the lists of each course's year in «المقررات الدراسية والشُّعب». */
@@ -10,8 +10,10 @@ A.year = s => { const t = bare(s).replace(/^المرحلة |^مرحلة /, ""), 
 // one entry per enrolled name, in one order: names, sids (the name's key), lk (its linked email or ""), ems (the emails)
 A.lists = st => { const K = Object.entries(st || {}).map(([sid, x]) => ({sid, ...x})).filter(x => (x.s || "on") === "on").sort((a, z) => a.n.localeCompare(z.n, "ar")); return {names: K.map(x => x.n), sids: K.map(x => x.sid), lk: K.map(x => low(x.e)), ems: [...new Set(K.map(x => low(x.e)).filter(Boolean))]}; };
 // what has to be written: rolls and sent are {rid: data}, subjects [{ownerEmail, stage}], teachers = emails of this department
-A.plan = (rolls, sent, subjects, teachers) => { const T = new Set(teachers.map(low)), by = {}; subjects.forEach(s => { const y = A.year(s.stage), e = low(s.ownerEmail); if (y && T.has(e)) (by[y] = by[y] || new Set()).add(e); });
-  return Object.entries(rolls).map(([rid, r]) => { const o = sent[rid], old = (o && o.to || []).map(low), add = [...(by[r.stage] || [])].filter(e => !old.includes(e)), L = A.lists(r.st); return L.names.length && (add.length || (o && !(o.sids || []).length)) ? {rid, r, add, to: [...old, ...add], cls: o && o.cls || [], L} : null; }).filter(Boolean); };
+A.plan = (rolls, sent, subjects, teachers) => { const T = new Set(teachers.map(low)), by = {}, at = {}, put = (o, k, e) => (o[k] = o[k] || new Set()).add(e);
+  // a course taken from the weekly timetable (exam/ttme.js) names its sections (secs): those lists only, not the whole year's
+  subjects.forEach(s => { const y = A.year(s.stage), e = low(s.ownerEmail); if (!y || !T.has(e)) return; if (Array.isArray(s.secs) && s.secs.length) s.secs.forEach(r => put(at, r, e)); else put(by, y, e); });
+  return Object.entries(rolls).map(([rid, r]) => { const o = sent[rid], old = (o && o.to || []).map(low), add = [...new Set([...(by[r.stage] || []), ...(at[rid] || [])])].filter(e => !old.includes(e)), L = A.lists(r.st); return L.names.length && (add.length || (o && !(o.sids || []).length)) ? {rid, r, add, to: [...old, ...add], cls: o && o.cls || [], L} : null; }).filter(Boolean); };
 A.run = async (db, o) => { const FV = root.firebase.firestore.FieldValue, D = db.collection("depts").doc(o.did), map = q => Object.fromEntries(q.docs.map(d => [d.id, d.data()]));
   const [R, S, sj, dir] = await Promise.all([o.rolls || D.collection("rolls").get().then(map), o.sent || D.collection("sent").get().then(map), db.collection("subjects").get(), db.collection("teacherDir").get()]);
   const T = dir.docs.filter(d => o.key(d.data().inst, d.data().dept) === o.did).map(d => d.id), P = A.plan(R, S, sj.docs.map(d => d.data()), T), news = {}, out = {};

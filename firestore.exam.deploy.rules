@@ -224,7 +224,8 @@ service cloud.firestore {
       }
       // The weekly timetable of each section; students and teachers read it once published.
       match /tt/{rid} {
-        allow read: if sees(did) || (person() && resource.data.pub == true);
+        // an official Wasit email may read it before its owner is verified: a new teacher is recognised by name (exam/ttme.js)
+        allow read: if sees(did) || (resource.data.pub == true && (person() || (verified() && officialMail(email()))));
         allow create, update: if crdAt(did, 1)
           && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'ay', 'cells', 'pub', 'pubAt', 'lg', 'by', 'at']) && logged()
           && request.resource.data.cells is list && request.resource.data.cells.size() <= 80 && request.resource.data.pub is bool
