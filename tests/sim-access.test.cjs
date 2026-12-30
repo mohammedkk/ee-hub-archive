@@ -9,14 +9,15 @@ const user = ({conf = false, seen = conf, claim = seen}) => ({uid: "u", email: E
   async reload() { this.emailVerified = conf; }, async getIdTokenResult() { return {claims: {email_verified: this.claim, firebase: {}}}; }, async getIdToken() { this.claim = this.emailVerified; }});
 const store = (u, docs, open) => ({collection: c => ({doc: id => ({collection: () => ({doc: () => ({get: async () => ({exists: false})})}),
   get: async () => { if (!open.includes(c) && !(u && u.claim)) denied(); const v = (docs[c] || {})[id]; return {exists: !!v, data: () => v}; }})})});
-async function run({site, exam, siteDocs = {}, examDocs = {}, key = "vlab/fund", cr = {}}) {
+async function run({site, exam, siteDocs = {}, examDocs = {}, key = "vlab/fund", cr = {}, live = null, asked = {}}) {
   const su = user(site), eu = exam && user(exam), CFG = {config: {sims: {all: true, open: ["fund", "del003"]}}};
   const db = store(su, {...CFG, ...siteDocs}, ["config", "blocked", "users"]), ed = store(eu, examDocs, ["blocked"]);
   const app = {auth: () => ({onAuthStateChanged: f => { setTimeout(() => f(eu || null)); return () => {}; }}), firestore: () => ed};
   const siteRole = async em => { const d = await db.collection("roles").doc(em).get(); return d.exists ? d.data().r : ""; };
-  const f = new Function("db", "navigator", "OWNERS", "SIM_KEY", "examApp", "siteRole", "roleLinked", "firebase", "usedSec", "canWrite", "credit", code.replace(/^function lockPaid[\s\S]*/m, "") + "\nreturn simAccess;")
+  const f = new Function("db", "navigator", "OWNERS", "SIM_KEY", "examApp", "siteRole", "roleLinked", "firebase", "usedSec", "canWrite", "credit", "sessionStorage", "window", "location", "const MHKLive = window.MHKLive;" + code.replace(/^function lockPaid[\s\S]*/m, "") + "\nreturn simAccess;")
     (db, {onLine: true}, ["o@x.com"], key, () => app, siteRole, false, {firestore: () => db}, async () => 0,
-      u => u.emailVerified, async () => ({bought: 0, left: 0, sims: [], open: false, req: null, ...cr}));
+      u => u.emailVerified, async () => ({bought: 0, left: 0, sims: [], open: false, req: null, ...cr}),
+      {getItem: () => live === null ? null : "{}"}, {MHKLive: {pass: async (p, k) => { asked.k = k; return live || null; }}}, {pathname: "/" + key + "/"});
   return f(su, key);
 }
 const stu = {approved: {[EM]: {at: 1}}}, role = {roles: {[EM]: {r: "stu"}}};
@@ -43,5 +44,12 @@ const stu = {approved: {[EM]: {at: 1}}}, role = {roles: {[EM]: {r: "stu"}}};
   await t("free simulator with zero credit", {...L, key: "vlab/fund"}, YES);
   await t("user with approved credit", {site: {conf: true}, exam: {conf: true}, key: "vlab/net", cr: {bought: 60, left: 60, sims: ["net"]}}, YES);
   await t("banned, with credit", {site: {}, exam: {conf: true}, siteDocs: {...role, blocked: {[EM]: {at: 1}}}, examDocs: stu, cr: {bought: 60, left: 60, open: true}}, no("ban"));
+  // the simulator a teacher has open in a live lecture
+  const LV = {ends() {}};
+  await t("locked simulator, shown in the lecture", {...L, live: LV}, YES);
+  await t("locked simulator, joined but the teacher is elsewhere", {...L, live: false}, no("tgrp"));
+  await t("banned, in a lecture", {site: {}, exam: {conf: true}, siteDocs: {...role, blocked: {[EM]: {at: 1}}}, examDocs: stu, live: LV}, no("ban"));
+  await t("email not confirmed, in a lecture", {site: {}, exam: {}, siteDocs: role, examDocs: stu, key: "vlab/net", live: LV}, no("mail"));
+  { const r = await run({...L, cr: {bought: 60, left: 60, sims: ["net"]}, live: LV}); assert(r.live && !r.credit, "no credit is used in the lecture"); const q = {}; await run({...L, live: LV, asked: q}); assert.strictEqual(q.k, "vlab/net"); }
   await t("banned", {site: {}, exam: {conf: true}, siteDocs: {...role, blocked: {[EM]: {at: 1}}}, examDocs: stu}, no("ban"));
 })().catch(e => { console.error("FAIL", e.message); process.exit(1); });
