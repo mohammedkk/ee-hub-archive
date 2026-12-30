@@ -16,22 +16,36 @@ let ST = load(); ST.l = ST.l || {}; ST.pts = ST.pts || 0; ST.rev = Array.isArray
 /* the review lesson: sentences finished with a mistake or a hint, until they are typed again without one */
 const revLesson = () => { const refs = ST.rev.map(r => { const [id, k] = r.split(":"), X = L.find(x => x.id === id); return X && X.s[+k] ? {r, s: X.s[+k]} : null; }).filter(Boolean);
   return {id: "rev", icon: "🔁", ar: "مراجعة أخطائي", en: "Review my mistakes", s: refs.map(x => x.s), refs: refs.map(x => x.r)}; };
+const GOAL = 5, today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const yday = () => { const d = new Date(Date.now() - 864e5); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+/* one finished sentence: counts toward today's goal; reaching the goal keeps the streak of days going */
+const tick = () => { const t = today(); if (!ST.day || ST.day.d !== t) ST.day = {d: t, n: 0}; ST.day.n++;
+  if (ST.day.n === GOAL) { const s = ST.streak || {}; ST.streak = {last: t, c: s.last === yday() ? (s.c || 0) + 1 : s.last === t ? s.c || 1 : 1}; return true; } return false; };
+const streak = () => { const s = ST.streak || {}; return s.last === today() || s.last === yday() ? s.c || 0 : 0; };
+const todayN = () => ST.day && ST.day.d === today() ? ST.day.n : 0;
 const TOUCH = window.matchMedia && matchMedia("(pointer:coarse)").matches;
 const isCh = c => /[a-z0-9']/i.test(c);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- speech ---------- */
+/* accent (US or UK) and speed are the student's choice, kept with the progress */
 let VOICE = null;
-const pickVoice = () => { const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
-  VOICE = vs.find(v => /en[-_]US/i.test(v.lang) && /Google|Samantha|Jenny|Aria|Natural/i.test(v.name)) || vs.find(v => /en[-_](US|GB)/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; };
+const pickVoice = () => { const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [], a = ST.acc === "GB" ? "GB" : "US", rx = new RegExp(`en[-_]${a}`, "i");
+  VOICE = vs.find(v => rx.test(v.lang) && /Google|Samantha|Jenny|Aria|Natural|Daniel|Serena|Libby|Sonia/i.test(v.name)) || vs.find(v => rx.test(v.lang)) || vs.find(v => /en[-_](US|GB)/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null; };
+const SPEED = {s: 0.8, n: 1, f: 1.15};
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 const speak = (text, rate) => { if (!window.speechSynthesis) return false; speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; if (VOICE) u.voice = VOICE; u.rate = rate || 0.92; speechSynthesis.speak(u); return true; };
+  const u = new SpeechSynthesisUtterance(text); u.lang = ST.acc === "GB" ? "en-GB" : "en-US"; if (VOICE) u.voice = VOICE; u.rate = (rate || 0.92) * (SPEED[ST.sp] || 1); speechSynthesis.speak(u); return true; };
 
 /* ---------- lesson list ---------- */
 function home() {
   const done = id => (ST.l[id] || {}).done || 0;
-  root.innerHTML = `<div class="en-stats"><b>⭐ ${ST.pts}</b> ${bi("نقطة", "points")}</div>
+  const tn = Math.min(todayN(), GOAL), seg = (k, v, a, e) => `<button type="button" class="en-seg${(ST[k] || (k === "acc" ? "US" : "n")) === v ? " on" : ""}" data-k="${k}" data-v="${v}">${bi(a, e)}</button>`;
+  root.innerHTML = `<div class="en-stats"><span><b>⭐ ${ST.pts}</b> ${bi("نقطة", "points")}</span>
+      <span title="${ar() ? "أيام متتالية حققت فيها هدف اليوم" : "Days in a row you met the daily goal"}">🔥 ${bi("أيام متتالية", "Day streak")}: <b>${streak()}</b></span>
+      <span class="en-goal"><b>🎯 ${tn} / ${GOAL}</b> ${bi("هدف اليوم", "today's goal")}<span class="en-bar"><i style="width:${tn / GOAL * 100}%"></i></span></span></div>
+    <div class="en-set"><span>${bi("اللهجة", "Accent")}:</span>${seg("acc", "US", "أمريكية", "American")}${seg("acc", "GB", "بريطانية", "British")}
+      <span>${bi("سرعة النطق", "Speed")}:</span>${seg("sp", "s", "بطيئة", "Slow")}${seg("sp", "n", "عادية", "Normal")}${seg("sp", "f", "سريعة", "Fast")}</div>
     <div class="en-grid">${L.map(x => { const d = done(x.id), acc = (ST.l[x.id] || {}).acc;
       return `<button type="button" class="en-card" data-l="${x.id}"><span class="en-ic">${x.icon}</span><b>${bi(esc(x.ar), esc(x.en))}</b>
         <span class="en-bar"><i style="width:${Math.round(d / x.s.length * 100)}%"></i></span>
@@ -40,6 +54,7 @@ function home() {
       ${ST.pts || Object.keys(ST.l).length ? `<button type="button" class="tbtn ghost" id="en-reset">↺ ${bi("تصفير التقدّم", "Reset progress")}</button>` : ""}</div>
     ${window.speechSynthesis ? "" : `<p class="en-warn">⚠️ ${bi("متصفحك لا يدعم النطق الصوتي؛ افتح الصفحة في Chrome أو Safari.", "Your browser cannot speak; open the page in Chrome or Safari.")}</p>`}`;
   root.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const X = L.find(x => x.id === b.dataset.l), d = done(X.id); lesson(X, d >= X.s.length ? 0 : d); });
+  root.querySelectorAll(".en-seg").forEach(b => b.onclick = () => { ST[b.dataset.k] = b.dataset.v; save(ST); pickVoice(); speak("Hello, let's practise English."); home(); });
   const rv = document.getElementById("en-rev"); if (rv) rv.onclick = () => { const X = revLesson(); if (X.s.length) lesson(X, 0); else { ST.rev = []; save(ST); home(); } };
   const rs = document.getElementById("en-reset"); if (rs) rs.onclick = () => { if (!confirm(ar() ? "تصفير كل التقدّم والنقاط على هذا الجهاز؟" : "Reset all progress and points on this device?")) return; ST = {l: {}, pts: 0, rev: []}; save(ST); home(); };
 }
@@ -83,7 +98,8 @@ function lesson(X, k) {
     if (X.refs) { if (!wrong && !hints) ST.rev = ST.rev.filter(r => r !== X.refs[k]); delete ST.l.rev; }
     else { Ls.done = Math.max(Ls.done || 0, k + 1); Ls.acc = Ls.acc == null ? acc : Math.round((Ls.acc + acc) / 2);
       const ref = X.id + ":" + k; if ((wrong || hints) && !ST.rev.includes(ref)) ST.rev.push(ref); }
-    save(ST);
+    const goal = tick(); save(ST);
+    if (goal) $("en-trx").insertAdjacentHTML("afterend", `<p class="en-good">🎯 ${bi(`حققت هدف اليوم (${GOAL} جمل)! 🔥 أيام متتالية: ${streak()}.`, `Daily goal reached (${GOAL} sentences)! 🔥 ${streak()}-day streak.`)}</p>`);
     $("en-sent").classList.add("ok"); $("en-trx").hidden = false;
     if (X.refs && !wrong && !hints) $("en-trx").insertAdjacentHTML("afterend", `<p class="en-good">✅ ${bi("أحسنت! خرجت هذه الجملة من قائمة المراجعة.", "Well done! This sentence left the review list.")}</p>`);
     const ch = shuffle(opts);
