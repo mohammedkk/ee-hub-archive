@@ -127,23 +127,26 @@
   const keep = (k, h) => { try { localStorage.setItem(k, h); } catch (e) {} }, kept = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   EXA.auth().onAuthStateChanged(async u => {
     JOIN = {u: null, em: "", state: ""};
-    if ($("dep-notes")) $("dep-notes").innerHTML = ""; if (!u) { joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
+    const plain = () => { if (window.MHKHome) MHKHome.off(); };   // the sections of exam/student-home.js are for an account that may use the page
+    if ($("dep-notes")) $("dep-notes").innerHTML = ""; if (!u) { plain(); joinFlow(); $("me-body").innerHTML = ""; X.authBox($("me-auth"), bi("خطوة واحدة لفتح ملفك وتعديل معلوماتك:", "One step to open your profile and edit your details:")); return; }
     $("me-auth").innerHTML = ""; $("me-qrjoin").innerHTML = "";
     const em = low(u.email), ver = u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com");
-    if (!ver) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); if (window.DEPTNOTES) DEPTNOTES.gate($("dep-notes")); return; }
+    if (!ver) { plain(); $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "verify"})}</p>`); if (window.DEPTNOTES) DEPTNOTES.gate($("dep-notes")); return; }
     const bl = await db.collection("blocked").doc(em).get().catch(() => null);
-    if (bl && bl.exists) { $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "blocked"})}</p>`); return; }
+    if (bl && bl.exists) { plain(); $("me-body").innerHTML = card(`<p class="msg err" style="margin:0">${X.gateMsg({why: "blocked"})}</p>`); return; }
     if (X.isAdmin(u)) {   // the owner: every place he manages from, with the count of requests waiting
       const A = "/exam/teacher.html?admin#tab=", L = [
         [A + "req", "📥", "الطلبات الجديدة", "New requests", "req"], [A + "alerts", "🚨", "التنبيهات", "Alerts", "al"], [A + "qr", "📷", "باركود تسجيل الطلاب", "Student sign-up QR", ""],
         [A + "stu", "🎓", "الطلاب وصلاحياتهم", "Students and permissions", ""], [A + "staff", "👨‍🏫", "الأساتذة وصلاحياتهم", "Teachers and permissions", ""], [A + "crs", "🏫", "كل المقررات والشُّعب", "All courses and sections", ""], [A + "insp", "🔎", "فحص حساب مستخدم", "Inspect an account", ""],
         [A + "crd", "🗂️", "المقررون وصلاحياتهم", "Coordinators and permissions", ""], ["/exam/coordinator.html", "🏛️", "لوحات الأقسام", "Department dashboards", ""], [A + "users", "👥", "المستخدمون ومطابقة الصفات", "Users and role comparison", ""], [A + "sys", "📨", "رسائل نظام المعلومات وسجلها", "Information system messages", ""], [A + "sims", "🎮", "المحاكيات والاشتراك والأكواد", "Simulators, subscriptions, codes", ""],
         ["/exam/teacher.html", "👨‍🏫", "لوحة الأستاذ", "Teacher dashboard", ""], ["/team/#all", "🗂️", "كل المجاميع", "All groups", ""], ["/admin.html", "📊", "لوحة الموقع", "Site dashboard", ""], [A + "head", "🏛️", "رؤساء الأقسام وصلاحياتهم", "Heads and permissions", ""]];
-      $("me-body").innerHTML = card(`<h2 style="margin-top:0">🛡️ ${bi("المطور", "Developer")}</h2><p>${bi("لديك كل الصلاحيات: توثيق الطلاب والأساتذة، والبنوك، والامتحانات. اختر ما تريد إدارته:", "You have every permission. Choose what to manage:")}</p>
+      const part = (id, h) => `<div class="card" id="${id}">${h}</div>`; document.querySelectorAll("#own-desk,#own-view").forEach(e => e.remove());
+      $("me-body").innerHTML = part("own-desk", `<h2 style="margin-top:0">🛡️ ${bi("المطور", "Developer")}</h2><p>${bi("لديك كل الصلاحيات: توثيق الطلاب والأساتذة، والبنوك، والامتحانات. اختر ما تريد إدارته:", "You have every permission. Choose what to manage:")}</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">${L.map(([h, ic, a, e, k]) => `<a class="btn${k ? "" : " ghost"}" href="${h}" style="justify-content:flex-start;text-align:start">${ic} ${bi(a, e)}${k ? ` <b id="me-${k}" style="margin-inline-start:auto;background:#fff;color:#b3261e;border-radius:999px;padding:0 9px">…</b>` : ""}</a>`).join("")}</div>`)
-        + (window.MHKVIEWAS ? card(`<h2 style="margin-top:0" id="view">👁️ ${bi("معاينة الصفحات كما يراها غيرك", "Preview pages as others see them")}</h2>${MHKVIEWAS.card()}`) : "");
+        + (window.MHKVIEWAS ? part("own-view", `<h2 style="margin-top:0" id="view">👁️ ${bi("معاينة الصفحات كما يراها غيرك", "Preview pages as others see them")}</h2>${MHKVIEWAS.card()}`) : "");
       Promise.all(["studentRequests", "teacherRequests"].map(c => db.collection(c).where("status", "==", "pending").get().then(q => q.size)))
-        .then(([a, b]) => { const n = a + b, el = $("me-req"); if (el) { el.textContent = n; if (!n) el.style.color = "#1f7a5a"; } }).catch(() => { const el = $("me-req"); if (el) el.remove(); });
+        .then(([a, b]) => { const n = a + b, el = $("me-req"); if (window.MHKHM) MHKHM("req", n); if (el) { el.textContent = n; if (!n) el.style.color = "#1f7a5a"; } }).catch(() => { const el = $("me-req"); if (el) el.remove(); });
+      if (window.MHKHome) MHKHome.on(u, {}, "own");
       return; }
     subLine().then(h => { $("me-sub").innerHTML = h; });
     if (window.MARKSTATE) { let b = $("mk-state"); if (!b) { b = document.createElement("div"); b.className = "card"; b.id = "mk-state"; $("me-body").before(b); } b.hidden = true; MARKSTATE.card(u, b); }
@@ -160,12 +163,12 @@
     }
     JOIN = {u, em, tch: !!(t && t.exists), state: (t && t.exists) || (a && a.exists) ? "has" : "free"};
     joinFlow();
-    if (t && t.exists) return teacherView(t.data());
+    if (t && t.exists) return teacherView(t.data(), u);
     if (a && a.exists) return studentView(u, a.data());
     return chooseView(u, em);
   });
 
-  function teacherView(p) {
+  function teacherView(p, u) {
     // the profile card above (exam/profile.js) already shows the name, the badge, the details and the dashboard button; this one
     // stays only when that card could not be drawn (no connection)
     window.MHKSubj = p.examSubj || ""; const sj = $("pf-subj"); if (sj && p.examSubj) sj.innerHTML = `${bi("المادة:", "Subject:")} <b>${esc(p.examSubj)}</b>`;
@@ -173,20 +176,23 @@
       <p>${esc([p.inst, p.college, p.dept].filter(Boolean).join(" · "))}</p><p>${esc([p.gen, p.spec].filter(Boolean).join(" · "))}</p>
       ${p.examSubj ? `<p>${bi("المادة:", "Subject:")} <b>${esc(p.examSubj)}</b></p>` : ""}
       <a class="btn" href="/exam/teacher.html">${bi("لوحة الأستاذ", "Teacher dashboard")}</a>`) + `</div>`;
+    if (window.MHKHome) MHKHome.on(u, p, "tch");
   }
 
   function studentView(u, p) {
-    $("me-body").innerHTML = card(`<h2 style="margin-top:0">🎓 ${esc(p.name || "")} <span class="tag">${bi("طالب موثّق", "Verified student")}</span></h2>${X.verifiedMsg("stu")}
+    const HM = (k, v) => window.MHKHM && MHKHM(k, v), LEC = {}, part = (id, h) => `<div class="card" id="${id}">${h}</div>`;
+    document.querySelectorAll("#sc-id,#sc-ex,#sc-cls,#sc-sheet,#sc-msgs").forEach(e => e.remove());
+    $("me-body").innerHTML = part("sc-id", `<h2 style="margin-top:0">🎓 ${esc(p.name || "")} <span class="tag">${bi("طالب موثّق", "Verified student")}</span></h2>${X.verifiedMsg("stu")}
         <p>${esc([p.univ, p.college, p.dept].filter(Boolean).join(" · "))}</p>
         <p>${bi("المرحلة:", "Year:")} <b>${esc(p.stage || "")}</b>${p.sno ? ` · ${bi("الرقم الجامعي:", "No.:")} <b dir="ltr">${esc(p.sno)}</b>` : ""}</p>
         <p style="opacity:.75" dir="ltr">${esc(u.email || "")}</p>`)
-      + card(`<h2 style="margin-top:0">📝 ${bi("الامتحانات المفتوحة الآن", "Exams open now")}</h2><div id="me-ex"></div>`)
-      + card(`<h2 style="margin-top:0">📚 ${bi("المقررات الدراسية المسجَّلة", "Registered courses")}</h2><p class="lead" style="margin-top:0">${bi("المقررات التي انضممت إليها أو أضافك إليها أساتذتك، مع الشعبة واسم الأستاذ.", "The courses you joined or your teachers added you to, with the section and the teacher.")}</p><div id="me-cls">…</div>
+      + part("sc-ex", `<h2 style="margin-top:0">📝 ${bi("الامتحانات المفتوحة الآن", "Exams open now")}</h2><div id="me-ex"></div>`)
+      + part("sc-cls", `<h2 style="margin-top:0">📚 ${bi("المقررات الدراسية المسجَّلة", "Registered courses")}</h2><p class="lead" style="margin-top:0">${bi("المقررات التي انضممت إليها أو أضافك إليها أساتذتك، مع الشعبة واسم الأستاذ.", "The courses you joined or your teachers added you to, with the section and the teacher.")}</p><div id="me-cls">…</div>
         <div class="row" style="margin-top:8px"><label>${bi("رمز الانضمام من أستاذك", "Join code from your teacher")}<input type="text" id="me-code" dir="ltr" maxlength="8" style="text-transform:uppercase"></label><button class="btn" type="button" id="me-join">${bi("طلب الانضمام", "Ask to join")}</button></div><p class="msg" id="me-cm" hidden></p>`)
-      + card(`<span id="me-paper"></span><h2 style="margin-top:0">📊 ${bi("كشف درجاتي", "My mark sheet")}</h2><p class="lead" style="margin-top:0">${bi("كل امتحان وكويز موثّق هنا، ما أُجري في التطبيق وما أُجري على الورق: المقرر والنوع والتاريخ والدرجة. لا يراه إلا أنت وأستاذ المقرر والمطوّر.", "Every exam and quiz on record, held in the app or on paper: subject, type, date and mark. Seen by you, the course teacher and the developer only.")}</p>
+      + part("sc-sheet", `<span id="me-paper"></span><h2 style="margin-top:0">📊 ${bi("كشف درجاتي", "My mark sheet")}</h2><p class="lead" style="margin-top:0">${bi("كل امتحان وكويز موثّق هنا، ما أُجري في التطبيق وما أُجري على الورق: المقرر والنوع والتاريخ والدرجة. لا يراه إلا أنت وأستاذ المقرر والمطوّر.", "Every exam and quiz on record, held in the app or on paper: subject, type, date and mark. Seen by you, the course teacher and the developer only.")}</p>
         <div id="me-sheet" style="overflow-x:auto">…</div>`)
-      + card(`<h2 style="margin-top:0">📬 ${bi("رسائل الدرجات من أساتذتك", "Mark messages from your teachers")}</h2><button class="btn ghost" type="button" id="me-export" disabled>${bi("تصدير درجاتي", "Export my marks")}</button><div id="me-sum"></div><div id="me-msgs">${bi("جارٍ التحميل…", "Loading…")}</div>`)
-      ;
+      + part("sc-msgs", `<h2 style="margin-top:0">📬 ${bi("رسائل الدرجات من أساتذتك", "Mark messages from your teachers")}</h2><button class="btn ghost" type="button" id="me-export" disabled>${bi("تصدير درجاتي", "Export my marks")}</button><div id="me-sum"></div><div id="me-msgs">${bi("جارٍ التحميل…", "Loading…")}</div>`);
+    if (window.MHKHome) MHKHome.on(u, p, "stu");
     // every course the student is in: by its join code, its QR, or added by the teacher; follows the changes by itself
     // My part of the section dashboard: my lab board and its members, my classmates (names only, from the roster the
     // teacher keeps on the section), my attendance and my graded reports. Nothing about a classmate but the name.
@@ -202,6 +208,7 @@
       const all = Object.entries(rep).filter(([, v]) => v && v.s === "g" && v.m != null), graded = all.filter(([k]) => !k.startsWith("t:")), tests = all.filter(([k]) => k.startsWith("t:")).map(([, v]) => v).sort((a, b) => String(a.d).localeCompare(b.d));
       const TK = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Monthly exam"], mid: ["امتحان نصف الفصل", "Mid-term exam"], final: ["امتحان نهائي", "Final exam"], practical: ["امتحان عملي", "Practical exam"], hw: ["واجب", "Homework"], act: ["حضور ومشاركة", "Attendance and participation"]};
       const day0 = new Date(Date.now() + 108e5).toISOString().slice(0, 10), lec = ["c1", "c2"].flatMap(k => (((x.sched || {})[k] || {}).rows || []).map((r, i) => ({...r, n: i + 1}))).filter(r => r.d).sort((a, b) => (a.d + a.s < b.d + b.s ? -1 : 1)), nxt = lec.find(r => r.d >= day0), lt = r => esc(r.t || (ar() ? "محاضرة " : "Lecture ") + r.n), lw = r => `<bdi dir="ltr">${esc(r.d)}${r.s ? " · " + esc(r.s) + (r.e ? "–" + esc(r.e) : "") : ""}</bdi>${r.room ? " · 🏛️ " + esc(r.room) : ""}`;
+      LEC[ref.id] = lec.filter(r => r.d >= day0).slice(0, 4).map(r => ({d: r.d, s: r.s || "", e: r.e || "", t: r.t || "", room: r.room || "", sub: x.subjectName || x.name || ""})); HM("lec", {...LEC});
       return `${nxt ? `<p style="margin:8px 0 0">🔔 ${bi("المحاضرة القادمة", "Next lecture")}: <b>${lt(nxt)}</b> · ${lw(nxt)}</p>` : ""}${lec.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">🗓️ ${bi(`جدول المحاضرات (${lec.length})`, `Lecture timetable (${lec.length})`)}</summary><ol style="margin:6px 0">${lec.map(r => `<li style="${r.d < day0 ? "opacity:.6" : ""}">${lt(r)} <small>${lw(r)}</small></li>`).join("")}</ol></details>` : ""}
         ${tests.length ? `<details open style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">📝 ${bi(`درجات اختباراتي (${tests.length})`, `My test marks (${tests.length})`)}</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>#</th><th>${bi("النوع", "Type")}</th><th>${bi("الاختبار", "Test")}</th><th>${bi("التاريخ", "Date")}</th><th>${bi("الدرجة", "Mark")}</th></tr></thead><tbody>${tests.map((v, i) => `<tr><td>${i + 1}</td><td>${bi(...(TK[v.k] || ["غير ذلك", "Other"]))}</td><td>${esc(v.t)}</td><td><bdi dir="ltr">${esc(v.d)}</bdi></td><td><b><bdi dir="ltr">${esc(v.m)} / ${esc(v.w)}</bdi></b></td></tr>`).join("")}</tbody></table></div></details>` : ""}
       <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">👥 ${bi("شعبتي وزملائي", "My section and classmates")}</summary>
@@ -213,12 +220,13 @@
       </details>`;
     };
     const drawCls = async q => {
+      HM("cls", q.docs.filter(d => d.data().status === "approved").length); Object.keys(LEC).forEach(k => { if (!q.docs.some(d => d.ref.parent.parent.id === k)) delete LEC[k]; });
       try { if (q.empty) { keep("mhk-cls-html:" + u.uid, ""); $("me-cls").innerHTML = `<p style="opacity:.75;margin:0">${bi("لا توجد مقررات مسجَّلة بعد. امسح باركود الشعبة من أستاذك أو اكتب رمز الانضمام.", "No courses yet. Scan your teacher's section QR or type the join code.")}</p>`; return; }
         const rows = await Promise.all(q.docs.map(async d => { const c = await d.ref.parent.parent.get().catch(() => null); if (c && !c.exists) return "";
           const x = c ? c.data() : {}, st = d.data().status, more = st === "approved" && c ? await sectionMine(c.ref, x).catch(() => "") : "", T = {approved: ["#1f7a5a", "✅ مسجَّل", "✅ Registered"], rejected: ["#b3261e", "✖ لم يُقبل الطلب", "✖ Not accepted"]}[st] || ["#8a5a00", "⏳ بانتظار موافقة الأستاذ", "⏳ Waiting for the teacher"];
           return `<div style="margin:8px 0;padding:10px 12px;border:1px solid rgba(127,127,127,.3);border-inline-start:4px solid ${T[0]};border-radius:12px"><b>${esc(x.subjectName || x.name || "")}</b>
             <div style="opacity:.8;font-size:.92em">${esc([x.subjectName ? x.name : "", x.stage && (document.documentElement.dataset.lang === "en" ? "Year " : "المرحلة ") + x.stage, String(x.name || "").includes(x.shift) ? "" : x.shift, x.teacher].filter(Boolean).join(" · "))}</div><small style="font-weight:700">${bi(T[1], T[2])}</small>${d.data().asst ? ` <small style="background:#c58a00;color:#fff;border-radius:999px;padding:0 8px">🎖️ ${bi("رشّحك أستاذك «طالباً مساعداً» في هذه الشعبة", "Your teacher named you this section's student assistant")}</small>` : ""}${more}</div>`; }));
-        $("me-cls").innerHTML = (rows.join("") || `<p style="opacity:.75;margin:0">${bi("لا توجد مقررات مسجَّلة بعد.", "No courses yet.")}</p>`) + `<p style="margin:10px 0 0"><a class="btn ghost" href="/exam/tasks.html">📝 ${bi("الواجبات واستبيان المادة", "Assignments and course survey")}</a> <a class="btn ghost" href="/exam/attendance.html">📋 ${bi("سجل حضور المختبر", "Lab attendance")}</a> <a class="btn ghost" href="/exam/safety.html">🛡️ ${bi("اختبار السلامة المختبرية", "Lab safety test")}</a> <a class="btn ghost" href="/exam/booking.html">🗓️ ${bi("حجز لوحات المختبر", "Lab board booking")}</a></p>`; keep("mhk-cls-html:" + u.uid, $("me-cls").innerHTML);
+        $("me-cls").innerHTML = (rows.join("") || `<p style="opacity:.75;margin:0">${bi("لا توجد مقررات مسجَّلة بعد.", "No courses yet.")}</p>`) + `<p class="cls-links" style="margin:10px 0 0"><a class="btn ghost" href="/exam/tasks.html">📝 ${bi("الواجبات واستبيان المادة", "Assignments and course survey")}</a> <a class="btn ghost" href="/exam/attendance.html">📋 ${bi("سجل حضور المختبر", "Lab attendance")}</a> <a class="btn ghost" href="/exam/safety.html">🛡️ ${bi("اختبار السلامة المختبرية", "Lab safety test")}</a> <a class="btn ghost" href="/exam/booking.html">🗓️ ${bi("حجز لوحات المختبر", "Lab board booking")}</a></p>`; keep("mhk-cls-html:" + u.uid, $("me-cls").innerHTML);
       } catch (e) { clsErr(e); } };
     const clsErr = e => { const h = kept("mhk-cls-html:" + u.uid); if ($("me-cls")) $("me-cls").innerHTML = h ? (offNote() || `<p class="msg" style="margin:0 0 8px">📴 ${bi("بدون اتصال: آخر نسخة محفوظة.", "Offline: last saved copy.")}</p>`) + h : esc(e.code || String(e)); };
     const live = openExams(u);
@@ -232,7 +240,7 @@
     const SH = {ex: null, pa: null, ab: [], err: ""}, em0 = String(u.email || "").toLowerCase(), day = d => (d ? d.toLocaleDateString(ar() ? "ar-IQ" : "en-GB", {timeZone: "Asia/Baghdad"}) : ""), noon = s => new Date(s + "T12:00:00+03:00");
     const paperRow = (r, m, id) => ({id, t: +noon(r.date) || 0, sub: r.subject || "", stage: "", cls: "", ex: r.title || "", ty: (PT[r.type] || PT.other)[ar() ? 0 : 1], date: r.date ? day(noon(r.date)) : "", mark: m === null ? (ar() ? "غائب" : "Absent") : m, w: r.weight ?? "", sc: ar() ? "ورقي" : "Paper", pct: m === null || !r.weight ? "" : Math.round(m / r.weight * 100) + "%", from: r.from || ""});
     const sheet = () => { if (!$("me-sheet") || (SH.ex === null && SH.pa === null)) return; const has = new Set((SH.pa || []).map(x => x.id)), R = [...(SH.ex || []), ...(SH.pa || []), ...SH.ab.filter(x => !has.has(x.id))].sort((x, y) => x.t - y.t);
-      const H = [["#", "#"], ["المقرر", "Course"], ["المرحلة", "Year"], ["الشعبة", "Section"], ["الامتحان", "Exam"], ["النوع", "Type"], ["التاريخ", "Date"], ["الدرجة", "Mark"], ["من", "Out of"], ["الإجابات", "Answers"], ["النسبة", "%"], ["الأستاذ", "Teacher"]], K = ["i", "sub", "stage", "cls", "ex", "ty", "date", "mark", "w", "sc", "pct", "from"]; R.forEach((x, i) => { x.i = i + 1; });
+      const H = [["#", "#"], ["المقرر", "Course"], ["المرحلة", "Year"], ["الشعبة", "Section"], ["الامتحان", "Exam"], ["النوع", "Type"], ["التاريخ", "Date"], ["الدرجة", "Mark"], ["من", "Out of"], ["الإجابات", "Answers"], ["النسبة", "%"], ["الأستاذ", "Teacher"]], K = ["i", "sub", "stage", "cls", "ex", "ty", "date", "mark", "w", "sc", "pct", "from"]; R.forEach((x, i) => { x.i = i + 1; }); HM("marks", R.map(x => ({t: x.t, sub: x.sub, ex: x.ex, ty: x.ty, date: x.date, mark: x.mark, w: x.w})));
       const warn = SH.err ? `<p class="msg err" style="margin:0 0 8px">${bi("تعذّرت قراءة بعض الدرجات الآن. أعد فتح الصفحة بعد قليل.", "Some marks could not be read now. Open the page again shortly.")} <small dir="ltr">${esc(SH.err)}</small></p>` : "";
       if (!R.length && SH.err && kept(KM)) return;   // offline: the last saved copy stays
       if (!R.length && (SH.ex === null || SH.pa === null) && !SH.err) return;   // one part is still on its way: no «no marks» yet
@@ -282,6 +290,7 @@
   }
 
   async function chooseView(u, em) {
+    if (window.MHKHome) MHKHome.on(u, {}, "sub");
     const r = await db.collection("studentRequests").doc(em).get().catch(() => null), old = r && r.exists ? r.data() : null;
     if (old && old.status === "pending") {
       $("me-body").innerHTML = card(`<p class="msg ok" style="margin-top:0">⏳ ${bi("طلب توثيق حسابك طالباً قيد المراجعة. سيصبح لك ملف كامل حين يوافق المطور.", "Your student request is under review.")}</p>${reqForm(old)}`);
@@ -329,6 +338,7 @@
       return x.status === "running" && (!ms(x.startAt) || n < ms(x.startAt) + dur + (+((o.a || {}).extra) || 0) * 6e4 + (+x.qtx || 0) * 1e3 + 2e4); };
     const draw = () => { const el = $("me-ex"); if (!el) return;
       const A = Object.entries(EX).filter(([, o]) => o.x && isOpen(o)).sort((a, b) => ms(b[1].x.created) - ms(a[1].x.created));
+      if (window.MHKHM) MHKHM("ex", A.filter(([, o]) => !(o.a && o.a.done)).length);
       el.innerHTML = A.map(([sid, o]) => { const x = o.x, c = o.c || {}, run = x.status === "running", done = o.a && o.a.done, t = x.title || {}, ty = X.typeName(x.type), hyb = x.status === "hybrid", scan = hyb || (x.rot && !o.a), at = ms(run ? x.startAt : x.created) || Date.now(), sub = x.subject || c.subjectName;
         const row = (a, e, v) => v ? `<div style="flex:1 1 200px"><small style="opacity:.75;display:block">${bi(a, e)}</small><b>${v}</b></div>` : "";
         return `<div data-ex="${esc(sid)}" style="margin:8px 0;padding:14px;border:1px solid rgba(127,127,127,.3);border-inline-start:5px solid ${done ? "#6b7280" : "#1f7a5a"};border-radius:12px">

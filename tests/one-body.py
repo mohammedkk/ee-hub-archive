@@ -41,6 +41,21 @@ async def main():
         if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + "/live.png")
         await p.click(".mhl-sims [data-u*='del003']"); await p.wait_for_timeout(5000); ok("live: the simulator opens and the session goes on", "/vlab/del003/" in p.url and await p.query_selector(".mhl-bar") is not None, p.url)
         r = await read(p, "Object.entries(S).filter(([k])=>/^live\\/.+\\/s\\/now$/.test(k)).map(([k,v])=>v.p)"); ok("live: the followers are sent to it", len(r) == 1 and r[0].startswith("/vlab/del003/"), r); await p.context.close()
+        # a simulator that is not free, in a lecture: open to the invited while the teacher shows it, closed otherwise
+        def lect(**o):
+            d = data(); d["site"].update({"config/sims": {"all": True, "open": ["fund"], "paid": [], "trial": {}, "locked": []}, "roles/s1@x.iq": {"r": "stu"}}); e = d["exam"]
+            e["live/L1"] = {"code": "123456", "title": "م", "host": "crd@x.iq", "hostName": "س", "kind": "cls", "cls": ["c1"], "clsNames": ["أ"], "did": "", "meet": "", "page": "/vlab/net/", "state": "live", "at": T(-0.01), "until": T(0.05), **o.get("d", {})}
+            e["live/L1/s/now"] = {"p": "/vlab/net/", "ok": 1, "pn": "", "y": 0, "t": T(0), **o.get("s", {})}; return d
+        async def stu(d, joined=True, wait=6000):
+            p = await g["page"](br, STU, d, "/exam/tasks.html", ss={}, role="stu"); await p.evaluate("([j,s])=>{if(j)sessionStorage.setItem('mhk-live-join',JSON.stringify({id:'L1',code:'123456',title:'م',hostName:'س',meet:'',follow:false}))}", [joined, 0]); await p.goto(g["B"] + "/vlab/net/"); await p.wait_for_timeout(wait); return p
+        locked = "document.documentElement.classList.contains('mhk-locked')"
+        p = await stu(lect()); ok("lecture: the teacher's simulator opens to an invited student", not await p.evaluate(locked), await p.evaluate("(document.querySelector('.mhk-ov')||{}).innerText")); ok("no script error", not p.errs, p.errs)
+        await p.evaluate("()=>{const S=__Sexam();S['live/L1'].state='ended'}"); await p.evaluate("()=>firebase.app('exam').firestore().collection('live').doc('L1').update({state:'ended'})"); await p.wait_for_timeout(7000); ok("lecture: it closes when the lecture ends", await p.evaluate(locked)); await p.context.close()
+        p = await stu(lect(), joined=False); ok("lecture: closed to one who did not join", await p.evaluate(locked)); await p.context.close()
+        for name, o in (("another lab group", {"d": {"uids": ["s9"]}}), ("a lecture hosted by a student", {"d": {"req": "q1"}}), ("another section", {"d": {"cls": ["c9"]}})):
+            p = await stu(lect(**o)); ok("lecture: closed for " + name, await p.evaluate(locked)); await p.context.close()
+        for name, o in (("the teacher has another page open", {"s": {"p": "/vlab/comm/"}}), ("the teacher has no access to it either", {"s": {"ok": 0}})):
+            p = await stu(lect(**o), wait=23500); ok("lecture: closed while " + name, await p.evaluate(locked)); await p.context.close()
         await br.close()
     print(f"{fails} problems"); sys.exit(1 if fails else 0)
 asyncio.run(main())
