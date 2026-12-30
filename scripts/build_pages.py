@@ -1203,8 +1203,10 @@ def write_sw(teach):
     for u in pages:
         hp = ROOT / (u.lstrip("/") + ("index.html" if u.endswith("/") else ""))
         if not hp.exists(): continue
-        for a in re.findall(r'(?:src|href)="(/[^"#?]+\.(?:js|css|png|webp|jpg|svg|json)(?:\?v=\w+)?)"', hp.read_text(encoding="utf-8")):
+        for a in re.findall(r'(?:src|href|poster)="(/[^"#?]+\.(?:js|css|png|webp|jpg|svg|json)(?:\?v=\w+)?)"', hp.read_text(encoding="utf-8")):
             if (ROOT / a.split("?")[0].lstrip("/")).exists(): assets.append(a)
+    # lists that pages fetch from script, not from a tag: the library and the lab-manual list must open with no connection
+    assets += [x for x in ("/manuals/index.json",) if (ROOT / x.lstrip("/")).exists()]
     assets = list(dict.fromkeys(assets))
     urls = pages + assets
     h = hashlib.sha1()
