@@ -17,6 +17,7 @@ C.LEVELS = [
     ["جلسة مباشرة لجميع طلبة القسم: صفحاتهم تتبع صفحته، والصوت والشاشة عبر Meet أو Zoom أو Teams", "A live session for the whole department: their pages follow his; voice and screen via Meet, Zoom or Teams"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
     ["إلغاء محاضرة أو تأجيلها أو تبديل قاعتها أو أستاذها في تاريخ محدد، والبحث عن القاعات الشاغرة", "Cancel, postpone, or change the hall or teacher of a lecture on one date; find free halls"],
+    ["متابعة إشغال القاعات والمختبرات، والموافقة على طلبات حجزها، والحجز المباشر", "See the halls and labs in use, answer booking requests, and book directly"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
     ["تكليف ممثل واحد لكل شعبة، والموافقة على طلباته الإدارية أو رفضها", "Name one representative for each section, and approve or refuse their requests"],
     ["لوحة مشاكل المستخدمين: سبب كل مشكلة وخطوات حلها، وتحويل ما يحتاج موافقة إلى المطور", "Users' problems: the cause and steps of each, and passing on what needs the developer's approval"],
@@ -65,6 +66,16 @@ C.leave = k => k === "hour" || k === "sick" || k === "case";
 C.EXTYPE = {m1: ["امتحانات الشهر الأول", "First monthly exams"], m2: ["امتحانات الشهر الثاني", "Second monthly exams"], c1: ["امتحانات نهاية الكورس الأول", "First-semester finals"], c2: ["امتحانات نهاية الكورس الثاني", "Second-semester finals"], r2: ["امتحانات الدور الثاني", "Second-attempt exams"], x: ["امتحانات أخرى", "Other exams"]};
 // may a coordinator of this level grant a leave of this kind and length (days)?
 C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >= 0)) return false; return kind === "hour" ? d <= 1 : d <= C.LEAVE_DAYS[lv]; };
+
+// The department's labs as places: {n name, fl floor, c: the practical courses held there}. The coordinator changes them in «القاعات والأوقات»
+// (depts/{did}.labs); until then, those of the department this portal began with.
+const LABS0 = {"واسط~الهندسه-الكهربائيه": [["مختبر الإلكترونيك", "مختبر الالكترونيك"], ["مختبر الاتصالات والتقنيات", "مختبر الاتصالات", "مختبر التقنيات"], ["مختبر المكائن", "مختبر المكائن"], ["مختبر الشبكات", "مختبر الشبكات"], ["مختبر الحاسبات المركزي"], ["مختبر الحاسبات الثانوي"], ["مختبر القياسات", "مختبر القياسات", "مختبر الأسس"], ["مختبر الذكاء الاصطناعي والسيرفر"]].map(([n, ...c]) => ({n, fl: "", c}))};
+C.labs = d => (d && Array.isArray(d.labs) ? d.labs : (d && LABS0[C.did(d.univ, d.dept)]) || []);
+C.FLOORS = ["الأرضي", "الأول", "الثاني", "الثالث", "الرابع"];
+// «مختبر الكترونيك» and «مختبر الإلكترونيك» are one
+C.labKey = s => norm(s).split(" ").map(w => w.replace(/^(ال)+(?=\S{2})/, "")).join(" ");
+// where a lecture is held: the hall written in it, or the lab of its course; "" when nobody has said
+C.placeOf = (v, d) => { const h = String(v.h || "").trim(), k = C.labKey(h || v.c), l = C.labs(d).find(x => C.labKey(x.n) === k || (x.c || []).some(c => C.labKey(c) === k)); return l ? l.n : h; };
 
 // "2:30–4:30" → ["14:30", "16:30"]: an hour before 7 is in the afternoon
 C.times = t => { const m = String(t || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/); if (!m) return null; const f = (h, i) => String(+h < 7 ? +h + 12 : +h).padStart(2, "0") + ":" + i, a = f(m[1], m[2]); let b = f(m[3], m[4]); if (b <= a) b = String(+m[3] + 12).padStart(2, "0") + ":" + m[4]; return [a, b]; };

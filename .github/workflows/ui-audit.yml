@@ -20,6 +20,7 @@ jobs:
       - run: python tests/two-editors.py
       - run: python tests/compare-decisions.py
       - run: python tests/one-body.py
+      - run: python tests/places-e2e.py
       - run: python tests/exam-exit-audit.py
       - run: python tests/exam-sim-audit.py
       - run: python tests/exam-sim-tasks.py

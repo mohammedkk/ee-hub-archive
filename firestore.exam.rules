@@ -133,7 +133,8 @@ service cloud.firestore {
       allow get: if verified();
       allow list: if owner();
       allow create, update: if crdAt(did, 1)
-        && request.resource.data.keys().hasOnly(['univ', 'college', 'dept', 'halls', 'slots', 'days', 'terms', 'absMax', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['univ', 'college', 'dept', 'halls', 'slots', 'days', 'terms', 'absMax', 'labs', 'by', 'at'])
+        && request.resource.data.get('labs', []) is list && request.resource.data.get('labs', []).size() <= 40
         && request.resource.data.halls is list && request.resource.data.halls.size() <= 80 && request.resource.data.at == request.time;
       allow delete: if owner();
 
@@ -251,6 +252,26 @@ service cloud.firestore {
         allow update: if crdAt(did, 1) && logged() && resource.data.st == 'new' && tq().diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'by', 'doneAt', 'lg'])
           && tq().st in ['ok', 'no'] && tq().by == email() && tq().doneAt == request.time && tq().reply is string && tq().reply.size() <= 500;
         allow delete: if owner() || (verified() && resource.data.em == email() && resource.data.st == 'new');
+      }
+      // A teacher asks for a hall or a lab (exam/places.js): their own request, withdrawn while it waits; once booked they may only ask to cancel it.
+      match /bookReqs/{id} {
+        function bq() { return request.resource.data; }
+        function txt(k, n) { return bq()[k] is string && bq()[k].size() <= n; }
+        allow read: if crdAt(did, 1) || (verified() && resource.data.em == email());
+        allow create: if staff() && bq().keys().hasOnly(['em', 'n', 'p', 'd', 'f', 'e', 'w', 'rid', 'kind', 'note', 'st', 'at']) && bq().em == email() && bq().st == 'new' && bq().at == request.time
+          && txt('n', 80) && txt('p', 60) && bq().p.size() > 0 && txt('w', 100) && bq().w.size() > 0 && txt('rid', 120) && txt('note', 300) && bq().kind in ['free', 'coord']
+          && bq().d is string && bq().d.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$') && bq().f is string && bq().f.matches('^[0-2][0-9]:[0-5][0-9]$') && bq().e is string && bq().e.matches('^[0-2][0-9]:[0-5][0-9]$') && bq().f < bq().e;
+        allow update: if (crdAt(did, 1) && logged() && bq().diff(resource.data).affectedKeys().hasOnly(['st', 'reply', 'got', 'by', 'doneAt', 'lg'])
+            && ((resource.data.st == 'new' && bq().st in ['ok', 'no']) || (resource.data.st in ['ok', 'drop'] && bq().st == 'off')) && bq().by == email() && bq().doneAt == request.time && txt('reply', 500))
+          || (staff() && resource.data.em == email() && resource.data.st == 'ok' && bq().st == 'drop' && bq().diff(resource.data).affectedKeys().hasOnly(['st']));
+        allow delete: if owner() || (verified() && resource.data.em == email() && resource.data.st == 'new');
+      }
+      // The approved bookings, one document a month; every teacher reads them to see what is free.
+      match /booked/{ym} {
+        allow read: if sees(did) || staff();
+        allow create, update: if crdAt(did, 1) && ym.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$') && request.resource.data.keys().hasOnly(['L', 'by', 'at', 'lg']) && logged()
+          && request.resource.data.L is list && request.resource.data.L.size() <= 400 && request.resource.data.by == email() && request.resource.data.at == request.time;
+        allow delete: if owner();
       }
       // Evening-study lecture pay (exam/evepay.js): one form a month for each teacher. The teacher sends their own and may change it until it is
       // approved; the coordinator (not the deputy) sets the hourly rate and approves or returns it, and prepares the paper form of a teacher
