@@ -81,6 +81,7 @@
     const o = {t: Date.now(), em, own, tch: !!tc, crd: cr ? {did: cr.did || "", name: cr.deptName || cr.dept || ""} : null, stu: !!ap, cls, did, reps};
     ss.set(KM, o); return o;
   }
+  const dept = m => !!m && (m.own || m.tch || m.crd || m.stu), open = m => { const q = DB.collection("live").where("state", "==", "live"); return dept(m) ? q : q.where("kind", "==", "all"); };   // as the rules allow
   const mayHost = m => m && (m.own || m.tch || m.crd);
   const meantFor = (d, m) => d.state === "live" && ms(d.until) > Date.now() && d.host !== m.em
     && (d.kind === "all" || (d.kind === "dept" && d.did && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c))) || m.own);
@@ -207,7 +208,7 @@
     return j;
   }
   async function byCode(code) {
-    const q = await DB.collection("live").where("code", "==", String(code).trim()).where("state", "==", "live").limit(1).get();
+    const q = await open(await me()).where("code", "==", String(code).trim()).limit(1).get();
     if (q.empty) throw new Error(ar() ? "لا توجد جلسة مباشرة بهذا الرمز الآن." : "No live session with this code now.");
     return {id: q.docs[0].id, d: q.docs[0].data()};
   }
@@ -216,7 +217,7 @@
   let invOff = null;
   function invites(m) {
     if (invOff) invOff();
-    invOff = DB.collection("live").where("state", "==", "live").limit(20).onSnapshot(q => {
+    invOff = open(m).limit(20).onSnapshot(q => {
       document.querySelectorAll(".mhl-iv").forEach(x => x.remove());
       if (ss.get(KJ) || ss.get(KH) || inExam() || /\/exam\/live\.html$/.test(location.pathname)) return;
       const hide = ss.get(KX) || [];
