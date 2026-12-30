@@ -204,7 +204,7 @@ function waitRoom() {
   }));
 }
 const setEnd = () => { if (S.mode === "on" && S.ex.startAt) S.end = S.ex.startAt.toMillis() + (S.ex.dur + (S.extra || 0)) * 60000;
-  if (S.ex && S.ex.qt && S.paper) { const own = (S.t0 || Date.now()) + (S.paper.reduce((t, q) => t + qSec(q), 0) + 120 + (S.extra || 0) * 60) * 1000; S.end = Math.max(S.end || 0, own); } };
+  if (S.ex && S.ex.qt && S.paper) { const own = (S.t0 || X.now()) + (S.paper.reduce((t, q) => t + qSec(q), 0) + 120 + (S.extra || 0) * 60) * 1000; S.end = Math.max(S.end || 0, own); } };
 
 // ---------- offline ----------
 async function startOffline(cfg) {
@@ -275,10 +275,11 @@ $("b-start").onclick = async () => {
       bank = S.ex.bank; filter = S.ex.filter; seed = S.sid + ":" + S.user.uid; S.pr = S.ex.pr;
     } else { key = S.cfg.k; bank = S.cfg.b; filter = S.cfg.f; seed = S.cfg.s + ":" + S.name + ":" + devId; S.pr = S.cfg.r; }
     S.seed = seed; S.sp = X.pracSpec(S.prac, seed);
+    if (S.mode === "on") await X.syncClock();
     const pack = await X.loadPack(bank);
     const qs = await X.decryptPack(pack, key);
     S.paper = [...X.pracItems(S.prac, seed), ...X.makePaper(qs, S.ex.n, seed, filter, S.pr)];
-    S.t0 = (LS.get("exam-t0-" + S.sid) || (LS.set("exam-t0-" + S.sid, Date.now()), Date.now()));
+    S.t0 = (LS.get("exam-t0-" + S.sid) || (LS.set("exam-t0-" + S.sid, X.now()), X.now()));
     if (S.mode === "on") {
       setEnd();
       const ref = S.db.collection("exams").doc(S.sid).collection("att").doc(S.user.uid);
@@ -293,7 +294,7 @@ $("b-start").onclick = async () => {
     } else {
       const prev = LS.get("exam-off-" + S.sid);
       if (prev && prev.started && prev.name === S.name) { S.ans = prev.ans || {}; S.photo = prev.photo || null; S.exits = (prev.exits || 0) + (prev.left ? 0 : 1); S.end = prev.end; }
-      else { S.end = Date.now() + S.ex.dur * 60000; setEnd(); }
+      else { S.end = X.now() + S.ex.dur * 60000; setEnd(); }
       saveLocal({started: Date.now()});
     }
     enterExam();
@@ -308,7 +309,7 @@ const qxKey = () => "exam-qx-" + S.sid + "-" + S.cur;
 function moreHere(m) {
   if (!S.paper) return; const q = S.paper[S.cur];
   if (S.ex.qt) return LS.set(qxKey(), (LS.get(qxKey()) || 0) + m * 60000);
-  if (q && q.v2 && !S.ans[q.id]) { const k = simEndKey(q), e = LS.get(k); if (e) LS.set(k, Math.max(e, Date.now()) + m * 60000); if (!SIM.q && e) render(); }
+  if (q && q.v2 && !S.ans[q.id]) { const k = simEndKey(q), e = LS.get(k); if (e) LS.set(k, Math.max(e, X.now()) + m * 60000); if (!SIM.q && e) render(); }
 }
 function moreTime(m) { const t = document.createElement("p"); t.className = "msg ok xmore"; t.setAttribute("role", "status"); t.innerHTML = bi(`⏱️ أضاف لك الأستاذ ${m} ${m > 10 ? "دقيقة" : "دقائق"}.`, `⏱️ The teacher gave you ${m} more minutes.`); $("exam").appendChild(t); setTimeout(() => t.remove(), 7000); }
 const saveLocal = extra => { const k = "exam-off-" + S.sid, o = LS.get(k) || {}; LS.set(k, {...o, name: S.name, stage: S.stage, board: S.board || "", ans: S.ans, exits: S.exits, end: S.end, ids: S.paper && S.paper.map(q => q.id), ...extra}); };
@@ -481,9 +482,9 @@ let keepT = null;
 const keepPush = () => { clearTimeout(keepT); keepT = null; if (S.mode === "on" && S.ref && !S.done) S.ref.update({ans: S.ans}).catch(() => {}); };
 const simKeep = (q, j) => { LS.set(simDraftKey(q), j); if (S.done || S.ans[q.id]) return; S.ans[X.simDraftId(q.id)] = j; if (S.mode === "on") { saveDraft({pending: false}); if (!keepT) keepT = setTimeout(keepPush, 25000); } };
 // work left on the simulator when its time ended, or when the paper is handed in, still counts
-const simSettle = all => (S.paper || []).forEach((q, i) => { if (!q.v2 || S.ans[q.id] || SIM.q === q) return; const d = simDraft(q), e = LS.get(simEndKey(q)); if (d && (all || (e && Date.now() >= e) || ((S.ex.nb || S.ex.qt) && i < S.cur))) simSend(q, d, "time"); });
+const simSettle = all => (S.paper || []).forEach((q, i) => { if (!q.v2 || S.ans[q.id] || SIM.q === q) return; const d = simDraft(q), e = LS.get(simEndKey(q)); if (d && (all || (e && X.now() >= e) || ((S.ex.nb || S.ex.qt) && i < S.cur))) simSend(q, d, "time"); });
 function simTaskBody(q, v, n) {
-  const a = X.simAns(v), d = simDraft(q), S0 = X.SIM[S.prac.sim.lab], end = LS.get(simEndKey(q)), out = end && !S.ex.qt && Date.now() >= end, idx = S.paper.indexOf(q) + 1;
+  const a = X.simAns(v), d = simDraft(q), S0 = X.SIM[S.prac.sim.lab], end = LS.get(simEndKey(q)), out = end && !S.ex.qt && X.now() >= end, idx = S.paper.indexOf(q) + 1;
   return `<div class="qn">${bi(`السؤال ${idx} من ${n} · عملي على المحاكي · يُحسب بـ ${X.nPts(q.pt)}`, `Question ${idx} of ${n} · practical on the simulator · ${q.pt} points`)}</div>
     <p class="qt" dir="${ar() ? "rtl" : "ltr"}">${ar() ? X.rtlHTML(q.t) : esc(q.te)}</p>
     ${a || out ? `<p class="msg ok">🔒 ${bi("أُرسلت نتائجك وقُفل المحاكي لهذا السؤال. انتقل إلى السؤال التالي.", "Your results are sent and the simulator is locked for this question. Go on to the next one.")}</p>` : `
@@ -510,7 +511,7 @@ function simLoad(q, k) {
   const t0 = Date.now(), fr = $("simx").querySelector("iframe"), box = $("sim-q");
   const h = setInterval(() => {
     if (SIM.q !== q || !fr.isConnected) return clearInterval(h);
-    if (simApi()) { clearInterval(h); if (box.dataset.load) { delete box.dataset.load; box.hidden = true; } if (!S.ex.qt && !LS.get(k)) LS.set(k, Date.now() + q.m * 60000); return; }
+    if (simApi()) { clearInterval(h); if (box.dataset.load) { delete box.dataset.load; box.hidden = true; } if (!S.ex.qt && !LS.get(k)) LS.set(k, X.now() + q.m * 60000); return; }
     if (Date.now() - t0 < 9000 || box.dataset.load) return;
     clearInterval(h); box.dataset.load = 1; box.hidden = false;
     box.innerHTML = `<b>📶 ${bi("لم يُفتح المحاكي، والسبب غالباً ضعف الإنترنت. إجاباتك محفوظة. تأكد من الاتصال ثم أعد المحاولة.", "The simulator did not open, most likely because of a weak connection. Your answers are safe. Check the connection and try again.")}${S.ex.qt || LS.get(k) ? "" : " " + bi("وقت المهمة لم يبدأ بعد.", "The task's time has not started.")}</b><div class="row"><button class="btn green" type="button" data-again>🔄 ${bi("إعادة المحاولة", "Try again")}</button></div>`;
@@ -534,13 +535,13 @@ function finishSim(by) {
 const qSec = q => q.v2 ? q.m * 60 : (S.ex.qt || 0) * (((q.c || "p") === "p" || /^prac|^sim/.test(q.ty || "")) ? 4 : 1);
 const qEnd = () => qEnd0() + (LS.get(qxKey()) || 0);
 const qEnd0 = () => { if (S.qAt && S.qAtCur === S.cur) return S.qAt + qSec(S.paper[S.cur]) * 1000;
-  const k = "exam-qend-" + S.sid + "-" + S.cur; let e = LS.get(k); if (!e) { e = Date.now() + qSec(S.paper[S.cur]) * 1000; LS.set(k, e); } return e; };
+  const k = "exam-qend-" + S.sid + "-" + S.cur; let e = LS.get(k); if (!e) { e = X.now() + qSec(S.paper[S.cur]) * 1000; LS.set(k, e); } return e; };
 function tick() {
   if (S.done) return;
-  const left = (S.end - Date.now()) / 1000;
-  if (SIM.q) { const sl = Math.min(SIM.end(), S.end || Infinity) - Date.now(); if (sl <= 0) finishSim("time"); else { const t = $("sim-t"); t.textContent = X.fmtTime(sl / 1000); t.classList.toggle("low", sl < 60000); } }
+  const left = (S.end - X.now()) / 1000;
+  if (SIM.q) { const sl = Math.min(SIM.end(), S.end || Infinity) - X.now(); if (sl <= 0) finishSim("time"); else { const t = $("sim-t"); t.textContent = X.fmtTime(sl / 1000); t.classList.toggle("low", sl < 60000); } }
   if (S.ex && S.ex.qt && S.paper) {
-    const ql = (qEnd() - Date.now()) / 1000;
+    const ql = (qEnd() - X.now()) / 1000;
     $("x-timer").textContent = (ar() ? "هذا السؤال " : "This question ") + X.fmtTime(Math.max(0, ql)); $("x-timer").classList.toggle("low", ql < 10);
     if (ql <= 0) {
       // a simulator task whose time ran out: ask the simulator for what the circuit reads now, then move on

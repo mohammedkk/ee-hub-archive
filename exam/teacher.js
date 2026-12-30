@@ -1579,6 +1579,7 @@ const markOf = (ok, n, w) => n ? Math.round(ok / n * w * 100) / 100 : 0;
 
 // ---------- online session ----------
 function openOnline(sid) {
+  let clockOk = false; X.syncClock().then(k => { clockOk = k; });   // the server's time decides when an exam is over
   T.unsub.forEach(f => f()); T.unsub = []; T.sess = {mode: "on", code: sid};
   const ref = T.db.collection("exams").doc(sid); let ex = null, atts = [];
   // the changing code: the last four are accepted (about two minutes), so a slow student still gets in
@@ -1589,8 +1590,8 @@ function openOnline(sid) {
   T.unsub.push(gate.onSnapshot(d => { const first = !sess.newRules; sess.newRules = true; toks = (d.exists && d.data().t) || []; if (!first) tokAt = Date.now(); if (ex && ex.rot && toks.length) joinQR(ex, joinUrl(), sid); if (ex) regrade(); }, () => {}));
   const regrade = () => {
     if (!ex) return; const b = T.banks[ex.bank];
-    const ended = ex.status === "ended" || (ex.startAt && Date.now() > ex.startAt.toMillis() + ex.dur * 60000 + 20000);
-    const over = a => ended && (!a.extra || !ex.startAt || Date.now() > ex.startAt.toMillis() + (ex.dur + a.extra) * 60000 + 20000);
+    const ended = ex.status === "ended" || (ex.startAt && X.now() > ex.startAt.toMillis() + ex.dur * 60000 + 20000);
+    const over = a => ended && (!a.extra || !ex.startAt || X.now() > ex.startAt.toMillis() + (ex.dur + a.extra) * 60000 + 20000);
     const list = atts.map(a => { const r = {...a, over: !a.done && over(a), answered: Object.values(a.ans || {}).filter(v => v !== "" && v !== null).length, n: (a.ids || []).length || ex.n};
       if (b && a.ids && (a.done || over(a))) {   // ended before the paper opened: nothing to mark
         const rc = X.simRecheck(ex, sid + ":" + a.uid, a.ans, () => { clearTimeout(T.rcT); T.rcT = setTimeout(() => { if (T.sess === sess) regrade(); }, 60); });
@@ -1674,8 +1675,9 @@ function openOnline(sid) {
     if (!ex || T.sess.code !== sid) return clearInterval(t);
     rotate();
     overLimit();
-    if (ex.status === "running" && ex.startAt) { const late = Math.max(0, ...atts.map(a => a.done ? 0 : a.extra || 0)) * 60, left = (ex.startAt.toMillis() + ex.dur * 60000 - Date.now()) / 1000; $("m-left").textContent = X.fmtTime(left);
-      if (left + late < -20) { ref.update({status: "ended"}).catch(() => {}); } }
+    if (ex.status === "running" && ex.startAt) { const late = Math.max(0, ...atts.map(a => a.done ? 0 : a.extra || 0)) * 60, left = (ex.startAt.toMillis() + ex.dur * 60000 - X.now()) / 1000; $("m-left").textContent = X.fmtTime(left);
+      if (left + late < -20 && !clockOk) X.syncClock().then(k => { clockOk = k; }); else if (left + late < -20) {   // never end everyone's exam on this device's own clock
+        ref.update({status: "ended"}).catch(() => {}); } }
     else $("m-left").textContent = ex.status === "ended" ? (ar() ? "انتهى" : "Ended") : "—";
   }, 1000);
   T.unsub.push(() => clearInterval(t));

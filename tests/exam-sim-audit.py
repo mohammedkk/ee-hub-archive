@@ -1,7 +1,7 @@
 """An exam built on the simulator, from the student's side: the real exam page on a phone with a touch screen and a made-up database.
 The bench is wired and set by touches alone, the reading is recorded, the results are sent, and the paper is handed in.
 Usage: python3 tests/exam-sim-audit.py        (CHROME=/path/to/chrome for a browser of your own)"""
-import asyncio, os
+import asyncio, os, re, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(HERE, "exam-exit-audit.py"), encoding="utf-8").read().split("ATT = ")[0].replace("os.path.abspath(__file__)", repr(os.path.abspath(__file__))))
 HIDE = "v=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>v});document.dispatchEvent(new Event('visibilitychange'))}"
@@ -66,7 +66,7 @@ async def main():
         ok("marking: kept work counts, the sent answer comes first, marks without work do not", g == [3, 1, 0, 0, 3], g); await p.context.close()
         # 3. time runs out with the bench open
         p = await stu(sim("fund", [1])); await begin(p); f = await to_sim(p); await touch(p, f, '.fj[data-j="S1+"]'); await touch(p, f, '.fj[data-j="M2.V"]'); await p.wait_for_timeout(600)
-        await p.evaluate("()=>{const n=Date.now;Date.now=()=>n()+9*60000}"); await p.wait_for_timeout(2500); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("time up: what was wired is sent", s.get("by") == "time" and len(s.get("cords", [])) == 1, at); await p.context.close()
+        await p.evaluate("()=>{const n=Date.now.bind(Date),q=performance.now.bind(performance);Date.now=()=>n()+9*60000;performance.now=()=>q()+9*60000}"); await p.wait_for_timeout(2500); at = await p.evaluate(ATT); s = json.loads(at["ans"].get("sim-1", "{}")); ok("time up: what was wired is sent", s.get("by") == "time" and len(s.get("cords", [])) == 1, at); await p.context.close()
         # the connection drops before the bench opens: told so, the clock does not start, and another try works
         p = await stu(sim("fund", [1])); await begin(p); stop = lambda r: r.abort(); await p.route("**/exam/sim.html", stop)
         for _ in range(12):
@@ -84,6 +84,14 @@ async def main():
             if not qt:
                 await f.evaluate("()=>{for(let i=0;i<130;i++)document.getElementById('frec').click()}"); ok("recording stops at 100 readings", len((await api(f))["rows"]) == 100)
             ok("no script error", not p.errs, p.errs); await p.context.close()
+        # a phone whose clock is wrong gets the same time as everyone else
+        for mn in (20, -20):
+            for qt in (0, 60):
+                p = await stu(sim("fund", [1], **({"qt": qt} if qt else {}))); await p.evaluate("m=>{const n=Date.now.bind(Date);window.__serverNow=n;Date.now=()=>n()+m*60000}", mn); await p.evaluate(STUB); await p.click("#b-start"); await p.wait_for_timeout(2500)
+                a = await p.evaluate(ATT); m, s = map(int, re.sub(r"[^0-9:]", "", await p.inner_text("#x-timer") or "0:0").split(":")); ok(f"phone clock {mn:+d} min, {'a clock per question' if qt else 'one clock'}: the right time is left", not a["done"] and (440 <= m * 60 + s <= 481 if qt else abs(m * 60 + s - (1080 - (time.time() - N["__ts"] / 1000))) < 8), (m, s, a.get("forced"))); await p.context.close()
+        # the student sets the clock back during the exam
+        p = await stu(sim("fund", [1])); await begin(p); sec = "()=>{const [m,s]=document.getElementById('x-timer').textContent.replace(/[^0-9:]/g,'').split(':').map(Number);return m*60+s}"; t0 = await p.evaluate(sec)
+        await p.evaluate("()=>{const n=Date.now.bind(Date);window.__serverNow=n;Date.now=()=>n()-9*60000}"); await p.wait_for_timeout(12500); t1 = await p.evaluate(sec); ok("setting the clock back during the exam gains nothing", t1 <= t0, (t0, t1)); await p.context.close()
         # 4. the digital trainer
         p = await stu(sim("del003", [4])); await begin(p); f = await to_sim(p); io = await f.evaluate("()=>MHKXM.q.io"); print("  digital", io); a, y = io["i"][0], io["o"][0]
         for x, z in (("VCC", "not1.14"), ("GND", "not1.7"), (a, "not1.1"), ("not1.2", y)):

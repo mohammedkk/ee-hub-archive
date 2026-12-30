@@ -197,6 +197,19 @@ X.bi = (a, e) => `<span lang="ar">${a}</span><span lang="en">${e ?? a}</span>`;
 X.TYPES = {quiz: ["كويز", "Quiz"], monthly: ["امتحان شهري", "Monthly exam"], final: ["امتحان نهائي", "Final exam"], practice: ["تجريبي", "Practice"]};
 X.typeName = t => X.TYPES[t] || [t, t];
 X.qr = (text, cell) => { const q = qrcode(0, "M"); q.addData(text, "Byte"); q.make(); return q.createSvgTag({cellSize: cell || 6, margin: 4 * (cell || 6), scalable: true}); };   // the white margin of four modules that readers need
+// The exam's clock is the server's, not the device's: a phone set ten minutes ahead would hand the paper in at once, one set back would gain time.
+// The difference is read from the site's own answer to a small request, kept for a reload with no connection, and read again when the
+// device's clock is changed (it stops agreeing with the browser's running counter) or the device wakes up.
+let skew = 0, ck = null, syncing = null; const CK = "exam-skew";
+try { const o = JSON.parse(localStorage.getItem(CK) || "null"); if (o && Math.abs(Date.now() - o.t) < 6 * 3600e3 && Number.isFinite(o.s)) skew = o.s; } catch (e) {}
+X.syncClock = () => syncing || (syncing = (async () => {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+  try { const t0 = Date.now(), p0 = performance.now(), r = await fetch("/assets/version.json?clock=" + t0, {cache: "no-store", signal: c.signal}), half = (performance.now() - p0) / 2, d = Date.parse(r.headers.get("date") || "");   // GitHub writes the present time here even on a cached copy: "age" must not be added
+    if (!Number.isFinite(d)) return false;
+    const s = Math.round(d + 500 + half - Date.now()); skew = Math.abs(s) < 3000 ? 0 : s; ck = Date.now() - performance.now(); localStorage.setItem(CK, JSON.stringify({s: skew, t: Date.now()})); return true;
+  } catch (e) { return false; } finally { clearTimeout(t); syncing = null; } })());
+let tried = 0;
+X.now = () => { const k = Date.now() - performance.now(); if (ck !== null && Math.abs(k - ck) > 5000 && performance.now() - tried > 10000) { tried = performance.now(); X.syncClock(); } return Date.now() + skew; };
 X.fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 // extra exam time set for a student in the section dashboard: a percent of the exam's time, in whole minutes
 X.extraMin = (dur, pct) => Math.ceil((+dur || 0) * (+pct || 0) / 100);
