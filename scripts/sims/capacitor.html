@@ -49,6 +49,8 @@ function draw(){const{R,C,V}=vals(),tau=R*C;$('Rv').textContent=fR(R);$('Cv').te
  <tr><td style="padding:6px;color:var(--mute)">${fT(tau)}×</td>${[1,2,3,4,5].map(k=>`<td style="padding:6px">${fT(k*tau)}</td>`).join('')}</tr>
  <tr><td style="padding:6px;color:var(--mute)">V<sub>C</sub></td>${pc.map((p,i)=>`<td style="padding:6px;font-weight:700;color:var(--cu)">${p}% · ${(V*p/100).toFixed(2)}V</td>`).join('')}</tr>`}
 const mode=c=>{charge=c;$('mc').className='tbtn'+(c?'':' ghost');$('md').className='tbtn'+(c?' ghost':'');frac=1;draw()};
+window.LIVEMODE={get:()=>({charge}),set:s=>mode(!!s.charge)}; // live sessions (assets/live.js)
+
 $('mc').onclick=()=>mode(true);$('md').onclick=()=>mode(false);
 $('play').onclick=()=>{cancelAnimationFrame(anim);const t0=performance.now();const go=n=>{frac=Math.min(1,(n-t0)/3000);draw();if(frac<1)anim=requestAnimationFrame(go)};anim=requestAnimationFrame(go)};
 ['R','C','V'].forEach(i=>$(i).addEventListener('input',()=>{frac=1;draw()}));

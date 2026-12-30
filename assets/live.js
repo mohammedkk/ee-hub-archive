@@ -25,7 +25,10 @@
 
   /* ---------- look ---------- */
   const css = document.createElement("style");
-  css.textContent = `.mhl-bar{position:fixed;inset-inline:0;bottom:10px;margin:auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  /* the host answers a raised hand with one press; the student sees the answer in the live bar */
+  const HA = [["ok", "✔ تمّت الإجابة", "✔ Answered"], ["re", "🔁 سأعيد الشرح الآن", "🔁 I will explain it again now"], ["wt", "⏳ سأجيبك بعد قليل", "⏳ I will answer you shortly"], ["mt", "🎧 تابع الصوت في الاجتماع", "🎧 Follow the voice in the meeting"]];
+  const HQ = [["n", "❓ لم أفهم الخطوة الحالية", "❓ I did not follow this step"], ["r", "🔁 أعد الشرح من فضلك", "🔁 Please explain again"], ["s", "🐢 أبطأ قليلاً من فضلك", "🐢 A little slower, please"], ["v", "🔇 الصوت أو الشاشة لا تصلني", "🔇 Voice or screen is not reaching me"], ["d", "✅ أكملت الخطوة", "✅ I finished the step"]];
+  css.textContent = `.mhl-ans{flex-basis:100%;padding:6px 8px;border-radius:8px;background:rgba(58,208,122,.18);font-size:14px}.mhl-hq{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}.mhl-hq button{font:inherit;font-size:13px}.mhl-bar{position:fixed;inset-inline:0;bottom:10px;margin:auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
     padding:7px 10px;border-radius:14px;background:#12212b;color:#fff;box-shadow:0 6px 22px #0007;font:600 14px/1.3 "IBM Plex Sans Arabic","IBM Plex Sans",Tahoma,sans-serif}
   .mhl-bar b.dot{width:10px;height:10px;border-radius:50%;background:#e5372c;box-shadow:0 0 0 0 #e5372c99;animation:mhlp 1.6s infinite}
   @keyframes mhlp{0%{box-shadow:0 0 0 0 #e5372c99}70%{box-shadow:0 0 0 9px #e5372c00}100%{box-shadow:0 0 0 0 #e5372c00}}
@@ -99,6 +102,21 @@
 
   /* ---------- the host ---------- */
   let hostOff = [];
+  /* the simple simulators (/sim/*) have no state object: their inputs, lists and switches are the state, sent by id (or place) and applied with the same events a hand would fire */
+  /* the host's simulator state is applied key by key onto the follower's own: no text that could be read as HTML (< > " ' & `), Sets and Maps kept (JSON cannot carry them), size bounded */
+  const okStr = v => typeof v !== "string" || (v.length < 300 && !/[<>"'&`]/.test(v));
+  const clean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === "number" || typeof v === "boolean") return v; if (typeof v === "string") return okStr(v) ? v : undefined;
+    if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => clean(x, d + 1)).filter(x => x !== undefined);
+    if (typeof v === "object") { const o = {}; for (const k of Object.keys(v)) { if (k === "__proto__" || k === "constructor" || !okStr(k)) continue; const c = clean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+  const xMerge = (dst, src, d = 0) => { if (!src || typeof src !== "object" || d > 5) return; for (const k of Object.keys(src)) { if (k === "__proto__" || k === "constructor" || !okStr(k)) continue; const a = dst[k], b = src[k];
+    if (a instanceof Set || a instanceof Map) continue;
+    if (a && typeof a === "object" && !Array.isArray(a) && b && typeof b === "object" && !Array.isArray(b)) xMerge(a, b, d + 1);
+    else { const c = clean(b, d); if (c !== undefined) dst[k] = c; } } };
+  const formCtl = () => /^\/sim\//.test(location.pathname) ? [...document.querySelectorAll("main input, main select, main textarea")].filter(e => !e.closest(".mhl-bar,.mhl-stack,header,nav,form[role=search]") && e.type !== "file" && e.type !== "password" && e.type !== "hidden") : [];
+  const formGet = () => { const c = formCtl(); if (!c.length) return null; const o = {}; c.forEach((e, i) => { o[e.id || "#" + i] = (e.type === "checkbox" || e.type === "radio") ? (e.checked ? 1 : 0) : e.value; }); return o; };
+  const formSet = f => { formCtl().forEach((e, i) => { const k = e.id || "#" + i; if (!(k in f)) return; const v = f[k];
+    if (e.type === "checkbox" || e.type === "radio") { if (!!v === e.checked) return; e.checked = !!v; } else { if (e.value === String(v)) return; e.value = v; }
+    e.dispatchEvent(new Event("input", {bubbles: true})); e.dispatchEvent(new Event("change", {bubbles: true})); }); };
   async function startHost(h) {
     hostOff.forEach(f => f()); hostOff = [];
     const ref = DB.collection("live").doc(h.id);
@@ -107,9 +125,9 @@
     let n = 0, hands = [], panel = null;
     const handsPanel = () => { if (panel) panel.remove(); panel = null; if (!hands.length) return;
       panel = document.createElement("div"); panel.className = "mhl-inv"; panel.innerHTML = `<h4>✋ ${bi("الأيدي المرفوعة", "Raised hands")} (${hands.length})</h4>` +
-        hands.map((x, i) => `<div style="padding:6px 0;border-top:1px solid #8883">${i + 1}. <b>${esc(x.name)}</b>${x.q ? `<div style="opacity:.85">${esc(x.q)}</div>` : ""}<div class="row"><button type="button" class="no" data-down="${esc(x.id)}">${bi("تمّت الإجابة", "Answered")}</button></div></div>`).join("");
+        hands.map((x, i) => `<div style="padding:6px 0;border-top:1px solid #8883">${i + 1}. <b>${esc(x.name)}</b>${x.q ? `<div style="opacity:.85">${esc(x.q)}</div>` : ""}<div class="row">${HA.map(([k, t, e]) => `<button type="button" class="${k === "ok" ? "no" : ""}" data-down="${esc(x.id)}" data-r="${k}">${bi(t, e)}</button>`).join("")}</div></div>`).join("");
       stack().appendChild(panel);
-      panel.onclick = e => { const b = e.target.closest("[data-down]"); if (b) ref.collection("joined").doc(b.dataset.down).update({hand: false}).catch(x => alert(x.code || x)); }; };
+      panel.onclick = e => { const b = e.target.closest("[data-down]"); if (!b) return; const r = HA.find(x => x[0] === b.dataset.r) || HA[0]; b.disabled = true; ref.collection("joined").doc(b.dataset.down).update({hand: false, a: r[1] + " | " + r[2] + " | " + Date.now().toString(36)}).catch(x => { b.disabled = false; alert(x.code || x); }); }; };
     const paint = () => putBar(`<b class="dot"></b><span class="t" title="${esc(d.title)}">${bi("جلستك المباشرة:", "Your live session:")} ${esc(d.title)}</span>
       <span>${bi("الرمز", "Code")}</span><span class="code">${esc(d.code)}</span>
       <button type="button" data-a="qr">📱 ${bi("الباركود", "QR")}</button>
@@ -137,6 +155,7 @@
       const o = {p: here(), ok: H.classList.contains("mhk-locked") ? 0 : 1, pn: window.mhkPanel || "", y: Math.round(Math.min(1, scrollY / max) * 100) / 100};
       try { const c = window.XLAB && XLAB.cur; if (c && c.E) o.x = {e: c.E.id, s: JSON.stringify(c.S)}; } catch (e) {}
       try { if (!o.x && window.LIVESYNC) o.g = JSON.stringify(LIVESYNC.get()); } catch (e) {}   // the other labs (assets/flab.js, dlab.js)
+      try { if (!o.x && !o.g) { const f = formGet(); if (f) o.f = f; if (window.LIVEMODE) o.m = JSON.stringify(LIVEMODE.get()); } } catch (e) {}   // LIVEMODE: a simple simulator's mode buttons
       return o; };
     const loop = setInterval(() => {
       const o = state(), k = JSON.stringify(o);
@@ -176,14 +195,20 @@
       <button type="button" data-a="f">${j.follow ? "⏸ " + bi("إيقاف المتابعة", "Stop following") : "▶ " + bi("متابعة الأستاذ", "Follow the host")}</button>
       <button type="button" data-a="x">✖ ${bi("مغادرة", "Leave")}</button>`);
     paint();
-    bar.onclick = e => { const a = e.target.closest("[data-a]"); if (!a) return;
+    bar.onclick = e => { const a = e.target.closest("[data-a],[data-q]"); if (!a) return;
       if (a.dataset.a === "f") { j.follow = !j.follow; ss.set(KJ, j); paint(); if (j.follow && lastSt) apply(lastSt); }
       if (a.dataset.a === "x") leave();
-      if (a.dataset.a === "h") { const up = !j.hand, q = up ? (prompt(ar() ? "سؤالك للأستاذ (اختياري):" : "Your question (optional):") || "").trim().slice(0, 200) : "";
-        if (up && q === null) return;
-        ref.collection("joined").doc(EU.uid).update(up ? {hand: true, q, qt: firebase.firestore.FieldValue.serverTimestamp()} : {hand: false}).then(() => { j.hand = up; ss.set(KJ, j); paint(); }).catch(x => alert(x.code || x)); } };
+      const send = (up, q) => ref.collection("joined").doc(EU.uid).update(up ? {hand: true, q: String(q || "").slice(0, 200), qt: firebase.firestore.FieldValue.serverTimestamp()} : {hand: false}).then(() => { j.hand = up; ss.set(KJ, j); paint(); }).catch(x => alert(x.code || x));
+      /* raising a hand: one press on the usual reasons, or a question written by hand */
+      if (a.dataset.a === "h") { if (j.hand) { send(false); return; } const old = bar.querySelector(".mhl-hq"); if (old) { old.remove(); return; }
+        const box = document.createElement("div"); box.className = "mhl-hq"; box.setAttribute("role", "menu");
+        box.innerHTML = HQ.map(([k, x, y]) => `<button type="button" data-q="${k}">${bi(x, y)}</button>`).join("") + `<button type="button" data-q="w">✍️ ${bi("سؤال أكتبه", "A question I write")}</button>`;
+        bar.appendChild(box); box.querySelector("button").focus(); return; }
+      if (a.dataset.q) { const k = a.dataset.q, h = HQ.find(x => x[0] === k); let q = h ? h[1] : (prompt(ar() ? "سؤالك للأستاذ:" : "Your question:") || "").trim(); bar.querySelector(".mhl-hq")?.remove(); if (!h && !q) return; send(true, q); } };
     // the host lowers my hand once answered
-    folOff.push(ref.collection("joined").doc(EU.uid).onSnapshot(s => { const x = s.data(); if (x && !x.hand && j.hand) { j.hand = false; ss.set(KJ, j); paint(); } }, () => {}));
+    let lastA; folOff.push(ref.collection("joined").doc(EU.uid).onSnapshot(s => { const x = s.data(); const newA = x && x.a !== lastA && lastA !== undefined; if (x) lastA = x.a || "";
+      if (x && !x.hand && j.hand) { j.hand = false; ss.set(KJ, j); paint(); }
+      const t = newA ? String(x.a || "").split(" | ")[ar() ? 0 : 1] || "" : ""; if (t) { const n = document.createElement("div"); n.className = "mhl-ans"; n.setAttribute("role", "status"); n.textContent = (ar() ? "الأستاذ: " : "Host: ") + t; bar.appendChild(n); setTimeout(() => n.remove(), 9000); } }, () => {}));
     let lastSt = null, tries = 0;
     const apply = st => {
       if (!j.follow || !st || inExam()) return;
@@ -195,9 +220,11 @@
         if (Math.abs(scrollY / max - st.y) > 0.02) scrollTo({top: st.y * max, behavior: "smooth"}); }
       if (st.g) { if (!window.LIVESYNC) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
         try { const now = JSON.stringify(LIVESYNC.get()); if (now !== st.g) LIVESYNC.set(JSON.parse(st.g)); } catch (e) {} }
+      if (st.m && window.LIVEMODE) try { if (JSON.stringify(LIVEMODE.get()) !== st.m) LIVEMODE.set(JSON.parse(st.m)); } catch (e) {}
+      if (st.f) try { formSet(st.f); } catch (e) {}
       if (st.x) { const c = window.XLAB && XLAB.cur;
         if (!c) { if (tries++ < 30) setTimeout(() => apply(lastSt), 500); return; }
-        try { if (!c.E || c.E.id !== st.x.e) { c.selectExp(st.x.e); const sel = document.getElementById("xexp"); if (sel) sel.value = st.x.e; } if (JSON.stringify(c.S) !== st.x.s) c.S = JSON.parse(st.x.s); } catch (e) {} }
+        try { if (!c.E || c.E.id !== st.x.e) { c.selectExp(st.x.e); const sel = document.getElementById("xexp"); if (sel) sel.value = st.x.e; } if (JSON.stringify(c.S) !== st.x.s) { const S2 = c.S; xMerge(S2, JSON.parse(st.x.s)); c.S = S2; } } catch (e) {} }
     };
     folOff.push(ref.collection("s").doc("now").onSnapshot(s => { lastSt = s.data() || null; apply(lastSt); }, () => {}));
     folOff.push(ref.onSnapshot(s => { const d = s.data();
@@ -276,7 +303,7 @@
       notice("rq:" + d.id, `<h4>📥 ${bi("طلب محاضرة أونلاين", "Online lecture request")}</h4><div><b>${esc(r.title)}</b></div><div style="opacity:.8">${esc(r.byName)} · ${bi("ممثل الشعبة", "Section representative")} · ${esc(r.clsName)}</div>
         <div style="opacity:.8">${r.kind === "propose" ? bi("يطلب موافقتك ليقدّمها بنفسه", "Asks your approval to host it himself") : bi("يطلب أن تقدّمها أنت", "Asks you to give it")}</div>`, "/exam/live.html#req"); }), () => {});
     if ((m.reps || []).length) DB.collection("liveReq").where("by", "==", m.em).limit(30).onSnapshot(q => q.docs.forEach(d => { const r = d.data(); if (!/^(approved|refused)$/.test(r.status)) return;
-      notice("ra:" + d.id + ":" + r.status, `<h4>${r.status === "approved" ? "✅ " + bi("وافق الأستاذ على طلبك", "The teacher approved your request") : "❌ " + bi("اعتذر الأستاذ عن طلبك", "The teacher declined your request")}</h4><div><b>${esc(r.title)}</b></div>${r.reply ? `<div style="opacity:.8">${esc(r.reply)}</div>` : ""}`, "/exam/live.html#req"); }), () => {});
+      notice("ra:" + d.id + ":" + r.status, `<h4>${r.status === "approved" ? "✅ " + bi("وافق الأستاذ على طلبك", "The teacher approved your request") : "❌ " + bi("اعتذر الأستاذ عن طلبك", "The teacher declined your request")}</h4><div><b>${esc(r.title)}</b></div>${r.reply ? `<div style="opacity:.8">${esc(String(r.reply).split(" | ").length === 2 ? String(r.reply).split(" | ")[ar() ? 0 : 1] : r.reply)}</div>` : ""}`, "/exam/live.html#req"); }), () => {});
   }
 
   /* ---------- the 🔴 button on lab pages (hosts only) ---------- */

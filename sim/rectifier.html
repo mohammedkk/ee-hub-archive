@@ -79,6 +79,8 @@ function run(){const Vm=+$('Vm').value,C=CS[+$('C').value]*1e-6,RL=RS[+$('RL').v
  x.strokeStyle=cu;x.lineWidth=3.2;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(px(p[0]),mid-p[2]*sc):x.moveTo(px(p[0]),mid-p[2]*sc));x.stroke();
  x.fillStyle=ink;x.textAlign='center';for(let k=0;k<=4;k++)x.fillText(k*20+' ms',px(k*T),H-6)}
 const mode=m=>{full=m;$('mh').className='tbtn'+(m?' ghost':'');$('mf').className='tbtn'+(m?'':' ghost');run()};
+window.LIVEMODE={get:()=>({full}),set:s=>mode(!!s.full)}; // live sessions (assets/live.js)
+
 $('mh').onclick=()=>mode(false);$('mf').onclick=()=>mode(true);
 ['Vm','C','RL','dd'].forEach(k=>$(k).addEventListener('input',run));
 new MutationObserver(run).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});run();
@@ -88,7 +90,7 @@ new MutationObserver(run).observe(document.documentElement,{attributes:true,attr
 <script>document.querySelectorAll("main label:not([for])").forEach((l,i)=>{if(l.querySelector("input,select,textarea"))return;const f=l.nextElementSibling,q="input,select,textarea",c=f&&(f.matches(q)?f:f.querySelector(q));if(!c)return;if(!c.id)c.id="fl"+i;l.htmlFor=c.id})</script>
 </main>
 <footer><span lang="ar">بوابة الهندسة الكهربائية · إعداد م. محمد حمزة خضر، قسم الهندسة الكهربائية، جامعة واسط</span><span lang="en">Electrical Engineering Hub · by Mohammed Hamzah Khudhur, Department of Electrical Engineering, University of Wasit</span></footer>
-<script src="/assets/app.js?v=3355c2a8"></script>
+<script src="/assets/app.js?v=972af2fb"></script>
 <script>(()=>{const r=document.documentElement,b=document.getElementById('lng');
 const set=()=>{b.textContent=r.dataset.lang==='ar'?'English':'العربية'};set();
 b.addEventListener('click',()=>{const l=r.dataset.lang==='ar'?'en':'ar';r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('mhk-lang',l)}catch(e){}set()});
@@ -99,6 +101,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 <script src="/assets/appcheck.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="/assets/viewas.js?v=abb1ff90"></script><script src="/assets/db.js?v=1c5cd2c5"></script>
-<script src="/assets/account.js?v=ffb39c21"></script>
+<script src="/assets/account.js?v=a5f71e6e"></script>
 </body>
 </html>

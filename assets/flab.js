@@ -652,7 +652,14 @@ function humStop() { if (!SND.hum) return; const h = SND.hum, t = SND.ac.current
 const LIM = {V1: [0, 30, 0.5], V2: [0, 30, 0.5], I1: [0, 3, 0.1], I2: [0, 3, 0.1], V1f: [0, 30, 0.01, 1], V2f: [0, 30, 0.01, 1], I1f: [0, 3, 0.001, 0.1], I2f: [0, 3, 0.001, 0.1], P10: [0, 100, 0.1], P500: [0, 100, 0.1]};
 const baseK = k => k.replace(/f$/, '');
 function setVal(k, v) { const [a, b] = LIM[k]; k = baseK(k); const nv = Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)); if (nv !== S[k]) { S[k] = nv; dirty = true; snd('tick'); save(); } }
-const save = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-flab2', {cords, e: E.id, rows, S: Object.assign({}, S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, sw: {run: 0, t: 0, v0: 0}})});
+const save0 = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-flab2', {cords, e: E.id, rows, S: Object.assign({}, S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, sw: {run: 0, t: 0, v0: 0}})});
+/* undo for wiring (in an exam exam/sim.js has the button: two undos on one press cancel each other): each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+const UNDO = (() => { let h = [], last = null, skip = false;
+  const btn = () => XM ? null : document.getElementById('fundo');
+  return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
+    reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
+    undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); dirty = true; } }; })();
+const save = () => { UNDO.track(); return save0(); };
 function capV() { const b = BOARD.find(x => x.pol && cords.some(c => c.some(id => id.startsWith(x.id + '.')))) || BMAP[C32]; return TS.vc ? (TS.vc[b.id] || 0) : 0; }
 function swStart() { S.sw = {run: 1, t: 0, v0: capV()}; }
 let capSig = '', lastDraw = 0;
@@ -730,7 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // exam mode (الامتحان الأونلاين المدمج بالمحاكي): opened inside the exam page with ?exam=1&task=…
   const XQ = new URLSearchParams(location.search), XT = (() => { try { return XQ.get('exam') && window.parent !== window ? JSON.parse(decodeURIComponent(escape(atob(XQ.get('task') || '')))) : null; } catch (e) { return null; } })();
   const d = XM ? XM.state : store.get('mhk-flab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.S) Object.assign(S, XM ? xmClean(d.S) : d.S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, f1: 0, f2: 0, sw: {run: 0, t: 0, v0: 0}});
-  cords = (d.cords || []).filter(([a, b]) => JX[a] && JX[b]);
+  cords = (d.cords || []).filter(([a, b]) => JX[a] && JX[b]); UNDO.reset();
   const qe = !XM && new URLSearchParams(location.search).get('e'); if (qe) { const m = EXPS.find(x => x.id === qe) || EXPS.find(x => x.id.startsWith(qe)); if (m) E = m; }
   if (XT) examMode(XT);
   const warn = () => { snd('warn'); $('fstat').insertAdjacentHTML('afterbegin', `<span class="chip bad">🔒 ${tx('أطفئ OUTPUT في المجهزين قبل تغيير الأسلاك', 'Switch both supplies’ OUTPUT off before changing cords')}</span>`); };
@@ -782,6 +789,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const setZoom = (z, cx, cy) => { const old = viewK; viewK = Math.max(1, Math.min(ZMAX(), z)); if (Math.abs(viewK - old) < 1e-3) return;
     const r = stg.getBoundingClientRect(), fx = cx == null ? r.width / 2 : cx - r.left, fy = cy == null ? r.height / 2 : cy - r.top, sx = stg.scrollLeft + fx, sy = stg.scrollTop + fy, k = viewK / old;
     P.style.width = (100 * viewK) + '%'; stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy; };
+  if (!XM && $('fundo')) { $('fundo').onclick = () => UNDO.undo(); $('fundo').disabled = true; }
+  addEventListener('keydown', ev => { if (!XM && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('fzin').onclick = () => setZoom(viewK * 1.25);
   $('fzout').onclick = () => setZoom(viewK / 1.25);
   stg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom(viewK * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, {passive: false});
@@ -876,8 +885,16 @@ if (window.XLABR) window.XLABR.use({
   parts: () => [$('fpanel')], step: () => (G.list && G.list[G.i - 1] ? G.list[G.i - 1].t : null)
 });
 // live sessions (assets/live.js): the host's experiment, cords and instrument settings, applied on a follower's page
+/* a live session's state is someone else's data: no text that could be read as HTML (< > " ' & `), no prototype keys, Sets kept, size bounded */
+const liveOk = v => typeof v !== 'string' || (v.length < 300 && !/[<>"'&`]/.test(v));
+const liveClean = (v, d = 0) => { if (d > 6) return undefined; if (v === null || typeof v === 'number' || typeof v === 'boolean') return v; if (typeof v === 'string') return liveOk(v) ? v : undefined;
+  if (Array.isArray(v)) return v.length > 4096 ? undefined : v.map(x => liveClean(x, d + 1)).filter(x => x !== undefined);
+  if (typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const c = liveClean(v[k], d + 1); if (c !== undefined) o[k] = c; } return o; } return undefined; };
+const liveMerge = (dst, src, d = 0) => { if (!src || typeof src !== 'object' || d > 5) return; for (const k of Object.keys(src)) { if (k === '__proto__' || k === 'constructor' || !liveOk(k)) continue; const a = dst[k], b = src[k];
+  if (a instanceof Set || a instanceof Map) continue;
+  if (a && typeof a === 'object' && !Array.isArray(a) && b && typeof b === 'object' && !Array.isArray(b)) liveMerge(a, b, d + 1); else { const c = liveClean(b, d); if (c !== undefined) dst[k] = c; } } };
 if (!XM) window.LIVESYNC = {get: () => ({e: E.id, c: cords, s: S}), set: st => { if (!st) return;
   if (st.e && E.id !== st.e) { E = EXPS.find(x => x.id === st.e) || E; $('fexp').value = E.id; capSig = ''; gReset(); renderAll(); }
-  if (st.s) Object.assign(S, st.s); if (st.c) cords = st.c; dirty = true; renderAll(); }};
+  if (st.s) liveMerge(S, st.s); if (Array.isArray(st.c)) cords = st.c.filter(c => Array.isArray(c) && JX[c[0]] && JX[c[1]]); dirty = true; renderAll(); }};
 if (!XM) window.FLAB = {fCircuit, gNext, gPrev, get G() { return G; }, on, MG, PS, EXPS, BOARD, J, SND, eqR, buildCirc, record, rowFrom, get S() { return S; }, get RES() { return RES; }, get cords() { return cords; }, set cords(v) { cords = v; dirty = true; }, get E() { return E; }, setE: id => { E = EXPS.find(x => x.id === id); renderAll(); }, get rows() { return rows; }, solveNow};
 })();

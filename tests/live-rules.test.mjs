@@ -60,7 +60,9 @@ test('A section representative asks the section teacher; only that teacher answe
   await no(updateDoc(doc(db('ali'),'liveReq/q1'),{status:'approved'}));
   const L=base('ali',{kind:'cls',cls:['c1'],clsNames:['A'],req:'q1'});
   await no(setDoc(doc(db('ali'),'live/r1'),L));
-  await yes(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok'}));
+  await no(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok',ansBy:mail('own'),ansAt:now()}));   // the answer is signed by whoever gives it
+  await no(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok',ansBy:mail('tch'),ansAt:Timestamp.fromMillis(0)}));
+  await yes(updateDoc(doc(db('tch'),'liveReq/q1'),{status:'approved',reply:'ok',ansBy:mail('tch'),ansAt:now()}));
   await yes(setDoc(doc(db('ali'),'live/r1'),L));
   await no(setDoc(doc(db('ali'),'live/r2'),{...L,cls:['c2']}));
   await no(setDoc(doc(db('sara'),'live/r3'),{...base('sara'),req:'q1'}));
@@ -79,6 +81,10 @@ test('Raising a hand: the student himself while live; the host only lowers it',a
   await no(updateDoc(doc(db('sara'),'live/L0/joined/ali'),{hand:false}));
   await no(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:true}));
   await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false}));
+  await yes(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{hand:true,q:'again',qt:now()}));
+  await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{hand:false,a:'answered myself'}));   // only the host answers
+  await no(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false,a:'x'.repeat(161)}));
+  await yes(updateDoc(doc(db('tch'),'live/L0/joined/ali'),{hand:false,a:'✔ تمّت الإجابة | ✔ Answered | k1'}));
   await no(updateDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'other'}));
 });
 test('the developer removes a join record',async()=>{await yes(setDoc(doc(db('ali'),'live/L0/joined/ali'),{name:'ali',email:mail('ali'),at:now()}));await no(deleteDoc(doc(db('sara'),'live/L0/joined/ali')));await yes(deleteDoc(doc(db('own'),'live/L0/joined/ali')))});
