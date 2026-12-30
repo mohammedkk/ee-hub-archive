@@ -91,17 +91,17 @@ CHECK = """()=>({raw:[...document.querySelectorAll('img[src="xq"]')].map(i=>i.pa
 own, crd, head, stu, new, lkd = [({"uid": u, "email": e, "name": P}, r) for u, e, r in [("o1", O, "own"), ("u1", "crd@x.iq", "tch"), ("h1", "hd@x.iq", "tch"), ("s1", "s1@x.iq", "stu"), ("s2", "s2@x.iq", "sub"), ("lockedperson1", "lk@x.iq", "tch")]]
 PAGES = [(own, "/exam/teacher.html?admin"), (own, "/account.html"), (own, "/account.html?id=lockedperson1"), (lkd, "/account.html#edit"), (own, "/team/"), (own, "/admin.html"), (crd, "/exam/coordinator.html"), (crd, "/exam/teacher.html"), (crd, "/account.html"), (crd, "/team/"), (crd, "/teachers/"),
          (crd, "/exam/section.html#c=c1"), (crd, "/exam/dept.html"), (crd, "/exam/invigilator.html"), (crd, "/timetable/"), (head, "/exam/coordinator.html"), (head, "/exam/dept.html"), (stu, "/account.html"), (stu, "/exam/dept.html"), (stu, "/exam/tasks.html"), (stu, "/exam/my-section.html"), (crd, "/exam/my-section.html"), (crd, "/exam/my-section.html#c=c1"), (own, "/exam/my-section.html#c=c1"), (stu, "/exam/"), (stu, "/team/"),
-         (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html"), (crd, "/exam/live.html#s=lv1"), (stu, "/exam/live.html"), (own, "/exam/live.html")]
+         (stu, "/teachers/?t=u1"), (stu, "/exam/device.html?id=d1"), (stu, "/exam/section.html?c=c1"), (stu, "/"), (stu, "/credit/"), (crd, "/exam/attendance.html"), (new, "/account.html"), (new, "/exam/role-request.html"), (crd, "/exam/live.html#s=lv1"), (stu, "/exam/live.html"), (own, "/exam/live.html"), (head, "/exam/committee.html"), (crd, "/exam/tasks.html"), (crd, "/exam/booking.html"), (crd, "/exam/devices.html"), (stu, "/exam/safety.html")]
 async def main():
     bad = shown = 0
     async with async_playwright() as pw:
         br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"])
         for (u, role), url in PAGES:
             p = await page(br, u, full(), url, role=role, w=390, h=800); await p.wait_for_timeout(1200)
-            tabs = [None] + await p.evaluate("[...new Set([...document.querySelectorAll('main button[data-tab]')].filter(b=>b.offsetParent).map(b=>b.dataset.tab))]")
+            tabs = [None] + await p.evaluate("[...new Set([...document.querySelectorAll('main button[data-tab]')].filter(b=>b.offsetParent||b.closest('.dk-nav')).map(b=>b.dataset.tab))]")
             for t in tabs:
                 n = len(p.errs)
-                if t: await p.evaluate("t=>{const b=[...document.querySelectorAll('main button[data-tab]')].find(b=>b.dataset.tab===t&&b.offsetParent);b&&b.click()}", t); await p.wait_for_timeout(450)
+                if t: await p.evaluate("t=>{const b=[...document.querySelectorAll('main button[data-tab]')].find(b=>b.dataset.tab===t&&(b.offsetParent||b.closest('.dk-nav')));b&&b.click()}", t); await p.wait_for_timeout(450)
                 await p.evaluate("document.querySelectorAll('main details').forEach(d=>d.open=true)"); await p.wait_for_timeout(150)
                 r = await p.evaluate(CHECK); shown += r["txt"]; w = [k for k, v in (("HTML injected " + str(r["raw"][:2]), r["raw"]), ("javascript: link", r["js"]), ("injected script ran", r["ran"]), ("sideways scroll %s px" % r["ovf"], r["ovf"] > 1), ("script error " + str(p.errs[0 if not t else n:][:2]), p.errs[0 if not t else n:])) if v]
                 bad += bool(w); print("✗" if w else "✓", role, url, t or "", "; ".join(w), flush=True)

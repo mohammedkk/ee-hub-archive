@@ -188,6 +188,7 @@ def sync_sitenav():
         t = p.read_text(encoding="utf-8")
         t2 = re.sub(r'src="/exam/([\w-]+\.js)(?:\?v=\w+)?"', lambda m: 'src="/exam/' + m.group(1) + "?v=" + ver("exam/" + m.group(1)) + '"', t)
         t2 = re.sub(r'href="/exam/exam\.css(?:\?v=\w+)?"', 'href="/exam/exam.css?v=' + ver("exam/exam.css") + '"', t2)
+        t2 = re.sub(r'href="/exam/desk\.css(?:\?v=\w+)?"', 'href="/exam/desk.css?v=' + ver("exam/desk.css") + '"', t2)
         t2 = re.sub(r'href="/exam/crd\.css(?:\?v=\w+)?"', 'href="/exam/crd.css?v=' + ver("exam/crd.css") + '"', t2)
         t2 = re.sub(r"/assets/alerts\.js\?v=\w+", "/assets/alerts.js?v=" + ver("assets/alerts.js"), t2)
         t2 = re.sub(r"/assets/bell\.js\?v=\w+", "/assets/bell.js?v=" + ver("assets/bell.js"), t2)
@@ -616,7 +617,7 @@ def account_page(teach):
 <script defer src="/assets/mylib.js?v={ver('assets/mylib.js')}"></script>
 <div id="dep-notes"></div>
 </div></div>
-<script>window.LABS={json.dumps(labs, ensure_ascii=False)};</script>
+<script>window.LABS={json.dumps(labs, ensure_ascii=False)};window.MHKHQ=[];window.MHKHM=(k,v)=>MHKHQ.push([k,v]);</script>
 <script defer src="/exam/exam-core.js?v={ver('exam/exam-core.js')}"></script>
 <script defer src="/exam/exam-fb.js?v={ver('exam/exam-fb.js')}"></script>
 <script defer src="/exam/owner-live.js?v={ver('exam/owner-live.js')}"></script>
@@ -626,6 +627,7 @@ def account_page(teach):
 <script defer src="/exam/problems.js?v={ver('exam/problems.js')}"></script>
 <script defer src="/exam/rollmatch.js?v={ver('exam/rollmatch.js')}"></script>
 <script defer src="/exam/markstate.js?v={ver('exam/markstate.js')}"></script>
+<script defer src="/exam/student-home.js?v={ver('exam/student-home.js')}"></script>
 <script defer src="/exam/me.js?v={ver('exam/me.js')}"></script>
 <script defer src="/exam/profile-lists.js?v={ver('exam/profile-lists.js')}"></script>
 <script defer src="/assets/combo.js?v={ver('assets/combo.js')}"></script>
@@ -636,6 +638,7 @@ def account_page(teach):
     # one personal page: the old "My profile" (exam/me.html) now lives here, each section shown by the account's role
     head = f'''<meta name="robots" content="noindex">
 <link rel="stylesheet" href="/exam/exam.css?v={ver('exam/exam.css')}">
+<link rel="stylesheet" href="/exam/student-home.css?v={ver('exam/student-home.css')}">
 <style>#ex-acct{{display:none}}.ahead.ahead-slim #a-av,.ahead.ahead-slim .anm{{display:none}}.ahead.ahead-slim{{padding:12px 18px}}#me-wrap.ex{{max-width:none;margin:0;padding:0}}#acct-root .card{{background:var(--bg);margin:14px 0 0}}#me-wrap>div:not(:empty),#me-prof:not(:empty),#me-chat:not(:empty),#me-team:not(:empty){{margin-top:14px}}</style>
 '''
     return page("account.html", "صفحتي | My page – بوابة الهندسة الكهربائية", "Your page: profile, role, messages, classes, marks, lab progress and notes.", body, None,
@@ -1184,8 +1187,8 @@ def write_sw(teach):
     assets += imgs
     # exam system: scripts, QR libraries and the encrypted question packs (questions only, no answers)
     assets += ["/exam/settle.js", "/exam/board.js", "/exam/my-section.js"]
-    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/sim-judge.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
-    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/sim-judge.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/owner-profile.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/decide.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
+    assets += ["/assets/live.js", "/exam/live-page.js", "/assets/tables.js", "/assets/combo.js", "/assets/calendar.js", "/exam/evepay.js", "/exam/role-request.js", "/exam/dept-notes.js", "/exam/problems.js", "/exam/courses.js", "/assets/merit.js", "/assets/library-titles.json", "/assets/alerts.js", "/exam/exam.css", "/exam/exam-core.js", "/exam/simtasks.js", "/exam/sim.js", "/exam/exam-fb.js", "/exam/role-perms.js", "/exam/me.js", "/exam/work-core.js", "/exam/tasks.js", "/exam/profile-lists.js", "/exam/scholar.js", "/exam/teachers.js", "/exam/profile.js", "/exam/teacher-ui.js", "/exam/papers.js", "/exam/saai.js", "/exam/rollfile.js", "/exam/committee.js", "/exam/crd.css", "/exam/crd-core.js", "/exam/crd-student.js", "/exam/autolists.js", "/exam/rollmatch.js", "/exam/rollphoto.js", "/exam/coordinator.js", "/exam/dept.js", "/exam/invigilator.js", "/exam/role-perms.js", "/exam/decide.js", "/exam/match-admin.js", "/exam/roles-admin.js", "/exam/owner-live.js", "/exam/student.js", "/exam/teacher.js", "/exam/lib/qrcode.min.js", "/exam/lib/jsQR.min.js"]
     assets += sorted("/" + str(q.relative_to(ROOT)).replace("\\", "/") for q in (ROOT / "exam" / "banks").glob("*.pack.json"))
     if (ROOT / "hub" / "index.html").exists():
         pages.append("/hub/")

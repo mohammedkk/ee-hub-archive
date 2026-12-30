@@ -148,7 +148,8 @@
     // send the page, place and simulator state once it settles (0.7 s without change), at most every 2 s
     const now = ref.collection("s").doc("now"); let last = "", pend = null, changedAt = 0, pendSince = 0, sentAt = 0;
     const state = () => { const H = document.documentElement, max = Math.max(1, H.scrollHeight - innerHeight);
-      const o = {p: here(), y: Math.round(Math.min(1, scrollY / max) * 100) / 100};
+      // ok: the simulator is open on the host's own page (the gate in assets/account.js), so the students invited may use it now
+      const o = {p: here(), ok: H.classList.contains("mhk-locked") ? 0 : 1, pn: window.mhkPanel || "", y: Math.round(Math.min(1, scrollY / max) * 100) / 100};
       try { const c = window.XLAB && XLAB.cur; if (c && c.E) o.x = {e: c.E.id, s: JSON.stringify(c.S)}; } catch (e) {}
       try { if (!o.x && window.LIVESYNC) o.g = JSON.stringify(LIVESYNC.get()); } catch (e) {}   // the other labs (assets/flab.js, dlab.js)
       try { if (!o.x && !o.g) { const f = formGet(); if (f) o.f = f; if (window.LIVEMODE) o.m = JSON.stringify(LIVEMODE.get()); } } catch (e) {}   // LIVEMODE: a simple simulator's mode buttons
@@ -248,6 +249,19 @@
     return {id: q.docs[0].id, d: q.docs[0].data()};
   }
 
+  /* ---------- a simulator that is not free, during the lecture ----------
+     The simulator a teacher has open in a lecture opens to the verified students invited to it, free, while the lecture lasts and the teacher
+     stays on it. A part of a page with its own access ("vlab/machines:nv7012") needs the teacher to have that part open. Asked by assets/account.js (simAccess). → {ends: cb} or null. A lecture hosted by a student (req) opens nothing. */
+  async function pass(path, key = "") { const j = ss.get(KJ); if (!j || !j.id) return null; const r = await ready(); if (!r) return null; DB = r.a.firestore(); EU = r.u;
+    const m = await me().catch(() => null), ref = DB.collection("live").doc(j.id); if (!m || !m.stu) return null;
+    const mine = d => !!d && d.state === "live" && ms(d.until) > Date.now() && !d.req && (d.kind === "all" || (d.kind === "dept" && !!d.did && d.did === m.did) || (d.kind === "cls" && (d.cls || []).some(c => m.cls.includes(c)) && invited(d, EU.uid)));
+    const on = s => { try { return !!s && s.ok === 1 && (!key.includes(":") || s.pn === key) && new URL(s.p, location.origin).pathname.replace(/index\.html$/, "") === path.replace(/index\.html$/, ""); } catch (e) { return false; } };
+    let d = null, s = null, over = null, gone = 0; const watch = f => { const a = ref.onSnapshot(x => { d = x.data() || null; f(); }, () => { d = null; f(); }), b = ref.collection("s").doc("now").onSnapshot(x => { s = x.data() || null; f(); }, () => { s = null; f(); }), t = setInterval(f, 5000); return () => { a(); b(); clearInterval(t); }; };
+    // the teacher's page may still be opening: wait for it up to 20 s
+    const good = await new Promise(res => { let off = null, end = v => { clearTimeout(t); setTimeout(() => off && off()); res(v); }; const t = setTimeout(() => end(false), 20000); off = watch(() => { if (d && !mine(d)) end(false); else if (mine(d) && on(s)) end(true); }); });
+    if (!good) return null; const stop = watch(() => { if (!over) return; if (mine(d) && on(s)) { gone = 0; return; } gone = gone || Date.now(); if ((d && !mine(d)) || Date.now() - gone > 30000) { const f = over; over = null; stop(); f(); } });   // ended: at once; the teacher elsewhere or the line cut: after 30 s
+    return {ends: f => { over = f; }}; }
+
   /* ---------- invitations ---------- */
   let invOff = null;
   function invites(m) {
@@ -311,7 +325,7 @@
     requests(m);
   }
   window.MHKLive = {
-    join: (id, d) => join(id, d), byCode, invited, didOf, end, leave, me: () => me(), open, mayHost,
+    join: (id, d) => join(id, d), byCode, invited, pass, didOf, end, leave, me: () => me(), open, mayHost,
     host: id => { ss.set(KJ, null); ss.set(KH, {id}); return startHost({id}); },
     get db() { return DB; }, get user() { return EU; }, ready: () => ready().then(r => { if (r) { DB = r.a.firestore(); EU = r.u; } return r; })
   };

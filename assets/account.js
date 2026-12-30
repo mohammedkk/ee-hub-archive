@@ -7,7 +7,7 @@
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
 (() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=32b90492"; s.async = true; document.head.appendChild(s); })();
 // live sessions (assets/live.js): invitations, the host's bar and following the host's page; the build stamps its version
-(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=6175fcac"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=e2f2f44a"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
 (() => { if (window.MHKHelp || document.querySelector('script[src^="/assets/helper.js"]')) return; const s = document.createElement("script"); s.src = "/assets/helper.js?v=5d03362f"; s.async = true; document.head.appendChild(s); })();
 const HELP = c => { (window.MHKHQ = window.MHKHQ || []).push([c]); };
@@ -142,8 +142,18 @@ async function emailOk(u) {
   try { const c = (await u.getIdTokenResult()).claims; if (!c.email_verified && !(c.firebase && c.firebase.sign_in_provider === "google.com")) await u.getIdToken(true); } catch (e) {}
   return true;
 }
+async function livePass(key) { try { if (!sessionStorage.getItem("mhk-live-join")) return null; } catch (e) { return null; }
+  for (let i = 0; i < 40 && !(window.MHKLive && MHKLive.pass); i++) await new Promise(r => setTimeout(r, 200));
+  return window.MHKLive && MHKLive.pass ? MHKLive.pass(location.pathname, key) : null; }
+// the lecture ended or the teacher moved on: what the account has by itself decides again
+function liveOpen(u, key, live) { note3(bi("🔴 هذا المحاكي مفتوح لك مجاناً ما دام أستاذك يعرضه في المحاضرة المباشرة.", "🔴 This simulator is open to you free while your teacher shows it in the live lecture."));
+  live.ends(async () => { const a = await simAccess(u, key).catch(() => ({ok: false, need: "offline"})); if (a.live) return liveOpen(u, key, a.live); note3(bi("انتهى عرض هذا المحاكي في المحاضرة المباشرة، فعاد إلى صلاحية حسابك.", "The lecture no longer shows this simulator; your own account's access applies again."));
+    if (!a.ok) return lockPaid(u, a); if (a.credit) { await askCredit(a.credit); startMeter(u, a.credit); closeOverlay(); } if (a.trial) trackUse(u, key, a.trial.used, a.trial.limit); }); }
 async function simAccess(u, key = SIM_KEY) {
   const a = await freeAccess(u, key);
+  if (a.ok && !a.trial) return a;
+  // in a live lecture, the simulator the teacher has open is free to the students invited: no credit and no free hours are used
+  if (!["offline", "ban", "mail"].includes(a.need)) { const live = await livePass(key).catch(() => null); if (live) return {ok: true, live}; }
   if (a.ok || a.need === "offline" || a.need === "ban" || !canWrite(u) || !u.email) return a;
   // not open to this account by itself: it opens with credit, once the developer has approved this simulator for the person
   // (config/pay.open = true lifts the approval: any credit opens any simulator)
@@ -378,10 +388,11 @@ window.mhkSimGate = async key => {
   const a = await simAccess(u, key).catch(() => ({ok: false, need: "offline"}));
   if (!a.ok) lockPaid(u, {...a, panel: !a.need});
   else if (a.credit && !M.on) { if (!(await askCredit(a.credit, true))) { closeOverlay(); return false; } closeOverlay(); startMeter(u, a.credit, true); }
+  if (a.ok) { window.mhkPanel = key; if (a.live) liveOpen(u, key, a.live); }   // the open part, told to the followers of a live lecture
   return a.ok;
 };
 // back on the free panel of the same page: the credit stops counting
-window.mhkPanelFree = () => { if (M.on && M.panel) stopMeter(); };
+window.mhkPanelFree = () => { window.mhkPanel = ""; if (M.on && M.panel) stopMeter(); };
 /* ---------- capture guard on simulators: a moving name/email watermark, and a black screen whenever a
    screenshot or recording may be starting (page hidden or out of focus, Win/Cmd key held, Print Screen,
    printing). A web page cannot block the phone's own screenshot, so the watermark names whoever shared it. */
@@ -446,7 +457,7 @@ function gate(u) {
   try { if (u) localStorage.setItem(SEEN, "1"); else if (navigator.onLine) localStorage.removeItem(SEEN); } catch (e) {}
   if (SIM) { if (!u) { lockSim("out"); return; }
     creditBar(u).catch(() => {});
-    simAccess(u).then(async a => { if (!a.ok) return lockPaid(u, a); if (a.credit) { await askCredit(a.credit); startMeter(u, a.credit); } closeOverlay(); if (SIM_KEY) HELP("ok:sim"); if (!OWNERS.includes((u.email || "").toLowerCase()) || /[?&]guard=1/.test(location.search)) simGuard(u); if (a.trial) trackUse(u, SIM_KEY, a.trial.used, a.trial.limit); }).catch(() => lockSim("nofb")); return; }
+    simAccess(u).then(async a => { if (!a.ok) return lockPaid(u, a); if (a.credit) { await askCredit(a.credit); startMeter(u, a.credit); } closeOverlay(); if (SIM_KEY) HELP("ok:sim"); if (!OWNERS.includes((u.email || "").toLowerCase()) || /[?&]guard=1/.test(location.search)) simGuard(u); if (a.trial) trackUse(u, SIM_KEY, a.trial.used, a.trial.limit); if (a.live) liveOpen(u, SIM_KEY, a.live); }).catch(() => lockSim("nofb")); return; }
   if (NO_NAG) return;
   if (u) nagStop(); else if (!nagT && !nagOn) nagSchedule(NAG_FIRST);
 }
@@ -996,6 +1007,7 @@ function accountPage() {
       const withX = LABS.filter(l => l.n > 0);
       const tot = withX.reduce((a, l) => a + l.n, 0), got = withX.reduce((a, l) => a + Math.min(P[l.id] || 0, l.n), 0);
       $("a-sum").innerHTML = bi(`أنجزت ${got} من ${tot} تجربة في كل المختبرات`, `${got} of ${tot} experiments done across all labs`);
+      if (window.MHKHM) MHKHM("labs", {got, tot});
       const sb = $("a-sumbar"); if (sb) sb.style.width = (tot ? Math.round(100 * got / tot) : 0) + "%";
       // labs you have started come first; the rest fold away behind one button
       withX.sort((a, b) => (Math.min(P[b.id] || 0, b.n) / b.n) - (Math.min(P[a.id] || 0, a.n) / a.n));
@@ -1385,17 +1397,21 @@ if (PATH === "/account.html" && firebase.auth) firebase.auth().onAuthStateChange
 
 /* ---------- My page: the student's level, what it opens, and what the next ones add; level 5 prints a certificate
    and may join the distinguished board (stars/{uid}, which the rules allow only with 50 hours on the score card) ---------- */
+// the dial of «صفحتي» (exam/student-home.js): the level, how far through it, and what is left, in both languages
+function lvTell(SN, n, pct, left) { if (!window.MHKHM) return; const d = document.createElement("div"); if (left) d.innerHTML = SN.usageText(Math.max(1, left)); const w = k => ((d.querySelector(`[lang=${k}]`) || d).textContent || "").trim(); MHKHM("lvl", {n, pct, left: w("ar"), leftEn: w("en")}); }
 async function levelCard(u, host) {
   const SN = window.SiteNav; if (!SN || !SN.PERKS) return;
   const role = await roleOf(u).catch(() => "sub");
-  if (role === "tch") { const sc = await labScore(u.uid, (u.email || "").toLowerCase()).catch(() => null), pts = sc ? sc.points : 0; if (SN.level("tch", pts).n < SN.topLevel("tch")) return;   // the distinguished teacher's certificate
-    const b = document.createElement("section"); b.className = "card"; b.style.marginTop = "14px"; b.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك", "Your level")}</h2><p>${SN.levelBadge("tch", pts)}</p><button class="btn" type="button">🏆 ${bi("شهادة التميّز (PDF)", "Certificate of distinction (PDF)")}</button>`; b.querySelector("button").onclick = () => certificate(u.displayName || u.email, pts, true); host.appendChild(b); return; }
+  if (role === "tch") { const sc = await labScore(u.uid, (u.email || "").toLowerCase()).catch(() => null), pts = sc ? sc.points : 0; { const v = SN.level("tch", pts), E = [0].concat(SN.levelMins("tch").slice(1)), n0 = E[v.n - 1] || 0; lvTell(SN, v.n, v.next ? Math.round((pts - n0) / (v.next - n0) * 100) : 100, v.next ? v.next - pts : 0); }
+    if (SN.level("tch", pts).n < SN.topLevel("tch")) return;   // the distinguished teacher's certificate
+    const b = document.createElement("section"); b.id = "my-level"; b.className = "card"; b.style.marginTop = "14px"; b.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك", "Your level")}</h2><p>${SN.levelBadge("tch", pts)}</p><button class="btn" type="button">🏆 ${bi("شهادة التميّز (PDF)", "Certificate of distinction (PDF)")}</button>`; b.querySelector("button").onclick = () => certificate(u.displayName || u.email, pts, true); host.appendChild(b); return; }
   if (role !== "stu") return;
   const em = (u.email || "").toLowerCase(), sc = await labScore(u.uid, em).catch(() => null), min = sc ? sc.points : 0, lv = SN.level("stu", min), L = SN.LEVELS.stu;
   try { localStorage.setItem("mhk-lvl", JSON.stringify({role: "stu", n: lv.n})); } catch (e) {}
   dispatchEvent(new CustomEvent("mhk-level"));
   const box = document.createElement("section"); box.id = "my-level"; box.className = "card"; box.style.marginTop = "14px";
   const next = L[lv.n], left = lv.next ? lv.next - min : 0, from = SN.LEVEL_MIN[lv.n - 1], pct = lv.next ? Math.round((min - from) / (lv.next - from) * 100) : 100;
+  lvTell(SN, lv.n, pct, next ? left : 0);
   const row = (x, i) => `<li style="margin:3px 0">${i < lv.n ? "✅" : "🔒"} ${bi(x[0], x[1])}${i < lv.n ? "" : ` <small style="opacity:.7">(${bi("المستوى", "level")} ${i + 1})</small>`}</li>`;
   box.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك وصلاحياتك", "Your level and what it opens")}</h2>
     <p style="margin:0 0 8px">${SN.levelBadge("stu", min)} <b>${SN.nameHTML(u.displayName || em, "stu", lv.n, esc(u.displayName || em))}</b></p>
