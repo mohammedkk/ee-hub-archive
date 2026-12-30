@@ -1532,6 +1532,7 @@ function simPaper(q, v, i) {
   return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${g >= q.pt ? "✅" : g ? "🟡" : "❌"} ${i + 1}. 🧪 ${bi("على المحاكي", "On the simulator")} · ${g} / ${q.pt}</b> ${X.rtlHTML(ar() ? q.t : q.te)}
     ${o ? `<div class="meta">${K.map((k, n) => `<div><span>${bi(...k)}</span><b>${o.k[n] >= 1 ? "✅ 1" : o.k[n] > 0 ? "🟡 " + o.k[n] : "❌ 0"}</b></div>`).join("")}</div>
       ${o.by === "time" ? `<p class="msg">⏱️ ${bi("انتهى وقت المحاكي قبل أن يضغط الطالب «إرسال».", "The simulator's time ran out before the student pressed Send.")}</p>` : ""}
+      ${o.by === "kept" ? `<p class="msg">💾 ${bi("انتهى الامتحان قبل أن يرسل الطالب نتائجه، فاحتُسب آخر عمل محفوظ له على المحاكي.", "The exam ended before the student sent the results; the last work kept from the simulator is marked.")}</p>` : ""}
       ${(o.rows || []).length ? `<div style="overflow:auto;direction:ltr;text-align:left"><small><b>${esc((o.h || []).join(" | "))}</b><br>${o.rows.slice(0, 40).map(r => esc(r.x)).join("<br>")}</small></div>` : `<small>${bi("لم يسجّل أي قراءة.", "No reading recorded.")}</small>`}
       <button class="btn ghost" type="button" data-simv="${esc(q.id)}" style="min-height:36px;padding:6px 12px;margin-top:8px">🔍 ${bi("عرض توصيل الطالب", "See the student's wiring")}</button><div data-simb></div>` : `<div>${bi("لم ينفّذه الطالب.", "The student did not do it.")}</div>`}</div>`;
 }

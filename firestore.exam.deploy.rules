@@ -573,11 +573,13 @@ service cloud.firestore {
       function hand() { return (crd() && resource.data.did != '' && resource.data.did == crdDoc().did) || (teacher() && resource.data.tch != '' && resource.data.tch == email()); }
       function short(k, n) { return request.resource.data[k] is string && request.resource.data[k].size() <= n; }
       allow read: if owner() || (verified() && (own() || hand()));
-      allow create: if verified() && id == email() + '~' + request.resource.data.k && request.resource.data.em == email() && request.resource.data.by == email()
-        && request.resource.data.keys().hasOnly(['em', 'name', 'role', 'did', 'k', 'text', 'diag', 'tch', 'cls', 'to', 'st', 'ask', 'done', 'note', 'ans', 'by', 'byName', 'at'])
+      // who = the student a teacher or coordinator writes about: the approval is theirs, not the sender's
+      function about() { return request.resource.data.get('who', ''); }
+      allow create: if verified() && (about() == '' ? id == email() + '~' + request.resource.data.k : (staff() && about() is string && about().size() <= 120 && about() != email() && id == email() + '~' + request.resource.data.k + '~' + about())) && request.resource.data.em == email() && request.resource.data.by == email()
+        && request.resource.data.keys().hasOnly(['em', 'name', 'role', 'did', 'k', 'text', 'diag', 'tch', 'cls', 'to', 'st', 'ask', 'done', 'note', 'ans', 'by', 'byName', 'at', 'who'])
         && request.resource.data.k in ['login', 'notice', 'mail', 'verify', 'data', 'exam', 'other'] && request.resource.data.role in ['stu', 'sub', 'tch']
         && request.resource.data.to in ['tch', 'crd', 'own'] && request.resource.data.st == 'open' && request.resource.data.at == request.time
-        && request.resource.data.ask == '' && request.resource.data.note == '' && request.resource.data.ans == '' && request.resource.data.done == []
+        && (request.resource.data.ask == '' || (request.resource.data.ask == 'verify' && about() != '' && request.resource.data.to == 'own')) && request.resource.data.note == '' && request.resource.data.ans == '' && request.resource.data.done == []
         && short('name', 80) && short('byName', 80) && short('text', 600) && short('did', 200) && short('tch', 120) && short('cls', 100)
         && request.resource.data.diag is list && request.resource.data.diag.size() <= 8
         && (request.resource.data.to != 'tch' || exists(/databases/$(database)/documents/teachers/$(request.resource.data.tch)));
@@ -605,7 +607,9 @@ service cloud.firestore {
       allow update: if verified() && resource.data.st == 'new' && request.time < resource.data.until
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'em', 'usedAt'])
         && request.resource.data.st == 'used' && request.resource.data.em == email() && request.resource.data.usedAt == request.time
-        && !ownerEmail(email()) && !exists(/databases/$(database)/documents/teachers/$(email())) && !exists(/databases/$(database)/documents/coordinators/$(email()));
+        && !ownerEmail(email()) && !exists(/databases/$(database)/documents/teachers/$(email())) && !exists(/databases/$(database)/documents/coordinators/$(email()))
+        // one already tied to a name on the department's lists cannot use up a classmate's code
+        && !exists(/databases/$(database)/documents/depts/$(resource.data.did)/people/$(email()));
       // the name on the list has been tied to that account
       allow update: if (owner() || (crd() && resource.data.did == crdDoc().did)) && resource.data.st == 'used'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st']) && request.resource.data.st == 'done';
@@ -1418,32 +1422,37 @@ service cloud.firestore {
           && d.state in ['live', 'ended'] && d.until is timestamp
           && ((d.kind == 'all' && owner())
             || (d.kind == 'dept' && d.did is string && d.did != '' && (owner() || crdAt(d.did, 1)))
-            || (d.kind == 'cls' && staff() && d.cls is list && d.cls.size() >= 1 && d.cls.size() <= 20 && d.clsNames is list && d.clsNames.size() <= 20)
+            || (d.kind == 'cls' && staff() && sections(d) && d.cls is list && d.cls.size() >= 1 && d.cls.size() <= 20 && d.clsNames is list && d.clsNames.size() <= 20)
             || (d.kind == 'cls' && d.get('req', '') is string && d.get('req', '') != '' && repHost(d)));
       }
+      // the sections are the teacher's own (the first five are checked: a rule may read ten records at most)
+      function mineAt(d, i) { return d.cls.size() <= i || ownsClass(d.cls[i]); }
+      function sections(d) { return owner() || (mineAt(d, 0) && mineAt(d, 1) && mineAt(d, 2) && mineAt(d, 3) && mineAt(d, 4)); }
+      // a session holds its code and meeting link: the department's own people read it; an outside account only a session for everyone
+      function sees(d) { return insider() || (verified() && d.kind == 'all'); }
       // a section's representative hosts a lecture his section's teacher approved (liveReq, kind propose)
       function repHost(d) {
         let r = get(/databases/$(database)/documents/liveReq/$(d.req)).data;
-        return r.by == email() && r.kind == 'propose' && r.status == 'approved' && d.cls == [r.cid] && d.clsNames is list && d.clsNames.size() <= 1;
+        return r.by == email() && r.kind == 'propose' && r.status == 'approved' && r.at > request.time - duration.value(30, 'd') && d.cls == [r.cid] && d.clsNames is list && d.clsNames.size() <= 1;
       }
-      allow read: if signedIn();
-      allow create: if lv(request.resource.data) && request.resource.data.state == 'live' && request.resource.data.at == request.time
+      allow read: if sees(resource.data);
+      allow create: if verified() && lv(request.resource.data) && request.resource.data.state == 'live' && request.resource.data.at == request.time
         && request.resource.data.until > request.time && request.resource.data.until < request.time + duration.value(13, 'h');
-      allow update: if resource.data.host == email() && lv(request.resource.data) && request.resource.data.code == resource.data.code
+      allow update: if verified() && resource.data.host == email() && lv(request.resource.data) && request.resource.data.code == resource.data.code
         && request.resource.data.at == resource.data.at && request.resource.data.until <= resource.data.until + duration.value(4, 'h');
-      allow delete: if resource.data.host == email() || owner();
+      allow delete: if owner() || (verified() && resource.data.host == email());
       match /s/{doc} {
-        allow read: if signedIn();
-        allow write: if doc == 'now' && get(/databases/$(database)/documents/live/$(id)).data.host == email();
+        allow read: if sees(get(/databases/$(database)/documents/live/$(id)).data);
+        allow write: if verified() && doc == 'now' && get(/databases/$(database)/documents/live/$(id)).data.host == email();
       }
       match /joined/{uid} {
-        allow create: if signedIn() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['name', 'email', 'at'])
+        allow create: if sees(get(/databases/$(database)/documents/live/$(id)).data) && uid == request.auth.uid && request.resource.data.keys().hasOnly(['name', 'email', 'at'])
           && request.resource.data.email == email() && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && request.resource.data.at == request.time && get(/databases/$(database)/documents/live/$(id)).data.state == 'live';
-        allow read: if uid == request.auth.uid || owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email();
-        allow delete: if owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email();
+        allow read: if verified() && (uid == request.auth.uid || owner() || get(/databases/$(database)/documents/live/$(id)).data.host == email());
+        allow delete: if owner() || (verified() && get(/databases/$(database)/documents/live/$(id)).data.host == email());
         // raising a hand with a short question (the student), lowering it (the student or the host)
-        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt'])
+        allow update: if verified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hand', 'q', 'qt'])
           && request.resource.data.get('hand', false) is bool && request.resource.data.get('q', '') is string && request.resource.data.get('q', '').size() <= 200
           && ((uid == request.auth.uid && get(/databases/$(database)/documents/live/$(id)).data.state == 'live')
             || (get(/databases/$(database)/documents/live/$(id)).data.host == email() && request.resource.data.get('hand', false) == false));
@@ -1458,16 +1467,16 @@ service cloud.firestore {
       function depRep(d) { let c = cls(d.cid); let rid = c.get('stage', '') + '_' + c.get('section', '') + '_' + c.get('shift', '');
         return d.get('did', '') is string && d.get('did', '') != '' && get(/databases/$(database)/documents/depts/$(d.did)/reps/$(rid)).data.em == email()
           && c.ownerEmail in get(/databases/$(database)/documents/depts/$(d.did)/sent/$(rid)).data.to; }
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['did', 'cid', 'clsName', 'teacher', 'by', 'byName', 'kind', 'title', 'when', 'meet', 'note', 'status', 'at'])
+      allow create: if verified() && request.resource.data.keys().hasOnly(['did', 'cid', 'clsName', 'teacher', 'by', 'byName', 'kind', 'title', 'when', 'meet', 'note', 'status', 'at'])
         && request.resource.data.by == email() && request.resource.data.status == 'pending' && request.resource.data.at == request.time
         && request.resource.data.kind in ['ask', 'propose'] && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
         && request.resource.data.note is string && request.resource.data.note.size() <= 500 && request.resource.data.meet is string && request.resource.data.meet.size() <= 300
         && request.resource.data.byName is string && request.resource.data.byName.size() <= 80 && request.resource.data.clsName is string && request.resource.data.clsName.size() <= 120
-        && (email() in cls(request.resource.data.cid).get('reps', []) || (verified() && depRep(request.resource.data))) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
-      allow read: if signedIn() && (resource.data.by == email() || resource.data.teacher == email() || owner());
-      allow update: if (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
+        && (email() in cls(request.resource.data.cid).get('reps', []) || depRep(request.resource.data)) && request.resource.data.teacher == cls(request.resource.data.cid).ownerEmail;
+      allow read: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
+      allow update: if verified() && (resource.data.teacher == email() || owner()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'done'])
         && request.resource.data.status in ['pending', 'approved', 'refused', 'done'] && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 300;
-      allow delete: if resource.data.by == email() || resource.data.teacher == email() || owner();
+      allow delete: if verified() && (resource.data.by == email() || resource.data.teacher == email() || owner());
     }
 
     match /{document=**} { allow read, write: if false; }

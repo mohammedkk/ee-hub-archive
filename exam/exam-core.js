@@ -58,7 +58,9 @@ X.digits = s => String(s ?? "").replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0)
 X.normTxt = (s, any) => { let t = X.digits(s).replace(/[\s,\u060C;\-_.]/g, "").toUpperCase(); if (any) t = [...t].sort().join(""); return t; };
 X.gradeOne = (q, v) => {
   // done on the simulator (exam/sim.js): up to q.pt points, one for each of circuit, settings and readings
-  if (q.ty === "sim" && q.v2) { const o = X.simAns(v); return o ? Math.round(o.k.slice(0, 3).reduce((s, x) => s + (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0), 0) * 100) / 100 : 0; }
+  if (q.ty === "sim" && q.v2) { const o = X.simAns(v), c = o && Array.isArray(o.cords) ? o.cords.length : 0, r = o && Array.isArray(o.rows) ? o.rows.length : 0;
+    // the marks must rest on work: another task's answer, a circuit without cords or readings that were never recorded count nothing
+    return o && !(q.e && o.e !== q.e) ? Math.round([c ? o.k[0] : 0, c ? o.k[1] : 0, r ? o.k[2] : 0].reduce((s, x) => s + (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0), 0) * 100) / 100 : 0; }
   if (q.rejected || v === undefined || v === null || v === "" || !["string","number","boolean"].includes(typeof v)) return 0;
   if (q.ty === "txt" && q.k === "bits" && /^sim-\d+$/.test(q.id || "")) return typeof v === "string" && v === q.a ? 1 : 0;
   if (q.ty === "txt") return typeof v !== "boolean" && X.normTxt(v, q.any) === X.normTxt(q.a, q.any) ? 1 : 0;
@@ -109,6 +111,7 @@ X.assessPaper = (bank, cfg, seed, submittedIds, answers, photoOk) => {
   const km = Object.create(null); bank.questions.forEach(q => { km[q.id] = q; }); Object.assign(km, X.pracKey(cfg.prac, seed, photoOk));
   const clean = Object.create(null); if (answers && typeof answers === "object" && !Array.isArray(answers)) ids.forEach(id => {
     if (Object.prototype.hasOwnProperty.call(answers,id)) clean[id] = answers[id];
+    else if (X.simKept) { const k = X.simKept(id, answers); if (k) clean[id] = k; }   // work kept from a simulator task whose results were never sent
   });
   const matches = Array.isArray(submittedIds) && submittedIds.length === ids.length && ids.every((id,i) => submittedIds[i] === id);
   return {ids, ans:clean, matches, ...X.grade(km, ids, clean), ...X.gradeSplit(km, ids, clean)};

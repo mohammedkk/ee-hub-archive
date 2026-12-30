@@ -461,13 +461,17 @@ $("x-submit").onclick = () => {
 // device; "finish" or the end of its time sends it, locks the question and moves on (the server takes one answer only).
 let SIM = {q: null, end: null};
 const simEndKey = q => "exam-qend-" + S.sid + "-" + S.paper.indexOf(q), simDraftKey = q => `exam-simd-${S.user.uid}-${S.sid}-${q.id}`;
-const simDraft = q => X.simAns(LS.get(simDraftKey(q)));
-const simSend = (q, a, by) => { a = a || {k: [0, 0, 0], rows: []}; a.done = 1; if (by) a.by = by; LS.set(simDraftKey(q), null); setAns(q, JSON.stringify(a)); };
+const simDraft = q => X.simAns(LS.get(simDraftKey(q)) || S.ans[X.simDraftId(q.id)]);   // or from the server, on another phone
+const simSend = (q, a, by) => { a = a || {k: [0, 0, 0], rows: []}; a.done = 1; if (by) a.by = by; LS.set(simDraftKey(q), null); delete S.ans[X.simDraftId(q.id)]; setAns(q, JSON.stringify(a)); };
+// the open task's work on the server: at most every 25 s (each write counts in the daily quota), and at once when the student leaves
+let keepT = null;
+const keepPush = () => { clearTimeout(keepT); keepT = null; if (S.mode === "on" && S.ref && !S.done) S.ref.update({ans: S.ans}).catch(() => {}); };
+const simKeep = (q, j) => { LS.set(simDraftKey(q), j); if (S.done || S.ans[q.id]) return; S.ans[X.simDraftId(q.id)] = j; if (S.mode === "on") { saveDraft({pending: false}); if (!keepT) keepT = setTimeout(keepPush, 25000); } };
 // work left on the simulator when its time ended, or when the paper is handed in, still counts
 const simSettle = all => (S.paper || []).forEach((q, i) => { if (!q.v2 || S.ans[q.id] || SIM.q === q) return; const d = simDraft(q), e = LS.get(simEndKey(q)); if (d && (all || (e && Date.now() >= e) || ((S.ex.nb || S.ex.qt) && i < S.cur))) simSend(q, d, "time"); });
 function simTaskBody(q, v, n) {
   const a = X.simAns(v), d = simDraft(q), S0 = X.SIM[S.prac.sim.lab], end = LS.get(simEndKey(q)), out = end && !S.ex.qt && Date.now() >= end, idx = S.paper.indexOf(q) + 1;
-  return `<div class="qn">${bi(`السؤال ${idx} من ${n} · عملي على المحاكي · يُحسب بـ ${q.pt} درجات`, `Question ${idx} of ${n} · practical on the simulator · counts as ${q.pt}`)}</div>
+  return `<div class="qn">${bi(`السؤال ${idx} من ${n} · عملي على المحاكي · يُحسب بـ ${X.nPts(q.pt)}`, `Question ${idx} of ${n} · practical on the simulator · ${q.pt} points`)}</div>
     <p class="qt" dir="${ar() ? "rtl" : "ltr"}">${ar() ? X.rtlHTML(q.t) : esc(q.te)}</p>
     ${a || out ? `<p class="msg ok">🔒 ${bi("أُرسلت نتائجك وقُفل المحاكي لهذا السؤال. انتقل إلى السؤال التالي.", "Your results are sent and the simulator is locked for this question. Go on to the next one.")}</p>` : `
     <div class="card"><b>🖥️ ${bi("هذا السؤال يُنفَّذ على المحاكي", "This question is done on the simulator")}</b>
@@ -478,7 +482,7 @@ function openSim(q) {
   if (SIM.q || S.done || S.ans[q.id]) return;
   const k = simEndKey(q); if (!S.ex.qt && !LS.get(k)) LS.set(k, Date.now() + q.m * 60000);
   SIM = {q, end: S.ex.qt ? qEnd : () => LS.get(k)};   // with a clock per question the server's stamp counts
-  window.MHKSIM = {q, state: simDraft(q), saved: j => { if (SIM.q === q) LS.set(simDraftKey(q), j); }, away: () => { if (SIM.q && !document.hasFocus() && !document.hidden) exitEvent(); }};
+  window.MHKSIM = {q, state: simDraft(q), saved: j => { if (SIM.q === q) simKeep(q, j); }, away: () => { if (SIM.q && !document.hasFocus() && !document.hidden) exitEvent(); }};
   const d = document.createElement("div"); d.className = "simfull"; d.id = "simx";
   d.innerHTML = `<div class="xbar"><div class="who">🧪 ${bi("السؤال العملي على المحاكي", "Practical question on the simulator")}</div><div class="timer" id="sim-t">--:--</div><button class="btn green" type="button" id="sim-fin">✅ ${bi("إكمال وإرسال النتائج", "Finish and send")}</button></div>
     <div class="simq" id="sim-q" hidden role="alertdialog"></div><iframe src="/exam/sim.html" title="simulator"></iframe>`;
@@ -538,7 +542,7 @@ const quiet = f => { ignoreUntil = Date.now() + 600000; const r = f(); ignoreUnt
 function armGuards() {
   // an exit counts the moment the student leaves, not when they come back: whoever goes past the limit is submitted at once,
   // even if they never return. One absence is one exit, whichever events the device sends for it
-  const leave = () => { if (away || S.done) return; away = Date.now(); if (away - blurExit > 10000) exitEvent(true); if (!S.done) mark(true); };
+  const leave = () => { if (away || S.done) return; away = Date.now(); if (keepT) keepPush(); if (away - blurExit > 10000) exitEvent(true); if (!S.done) mark(true); };
   const back = () => { if (!away) return; away = 0; blurExit = 0; lastExit = Date.now(); if (!S.done) mark(false); };
   const mark = left => S.mode === "on" ? saveDraft({left}) : saveLocal({left});
   document.addEventListener("visibilitychange", () => document.hidden ? leave() : back());
@@ -610,7 +614,9 @@ function deliverPending(d){
   }).finally(()=>sending=false);
 }
 addEventListener("online",()=>{const d=draft();if(S.mode==="on"&&d?.pending&&S.ref)deliverPending(d);});
-function leaveExam() { wake(false); G.stop(); document.body.classList.remove("inexam"); $("exam").hidden = true; $("warn").hidden = true; try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+function leaveExam() { wake(false); clearTimeout(keepT); keepT = null;
+  if (SIM.q) { SIM = {q: null, end: null}; window.MHKSIM = null; } if ($("simx")) $("simx").remove();   // ended from outside with the bench open
+  G.stop(); document.body.classList.remove("inexam"); $("exam").hidden = true; $("warn").hidden = true; try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
 function whyMsg(f, a) { if (!f) return; $("d-why").hidden = false; $("d-why").innerHTML = f === "teacher" ? `⛔ ${bi("أنهى المراقب امتحانك.", "The invigilator ended your exam.")}<br><b>${bi("السبب: ", "Reason: ")}</b>${bi(esc(X.endWhy(a)), esc(X.endWhy(a, 1)))}<br>${bi("حُفظت إجاباتك حتى لحظة الإنهاء. راجع أستاذك إن كان لديك اعتراض.", "Your answers up to that moment are kept. See your teacher if you object.")}` : f === "time" ? bi("انتهى الوقت فسُلّم الامتحان تلقائياً.", "Time ran out, so the exam was submitted.") : bi("سُلّم الامتحان تلقائياً لأنك تجاوزت عدد مرات الخروج المسموح.", "The exam was submitted because you left the screen too many times."); }
 function finishedView(a) {
   show("done"); whyMsg(a.forced, a); G.doneNote();
