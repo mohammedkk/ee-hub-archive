@@ -25,7 +25,8 @@
 
   /* ---------- look ---------- */
   const css = document.createElement("style");
-  css.textContent = `.mhl-bar{position:fixed;inset-inline:0;bottom:10px;margin:auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  const HQ = [["n", "❓ لم أفهم الخطوة الحالية", "❓ I did not follow this step"], ["r", "🔁 أعد الشرح من فضلك", "🔁 Please explain again"], ["s", "🐢 أبطأ قليلاً من فضلك", "🐢 A little slower, please"], ["v", "🔇 الصوت أو الشاشة لا تصلني", "🔇 Voice or screen is not reaching me"], ["d", "✅ أكملت الخطوة", "✅ I finished the step"]];
+  css.textContent = `.mhl-hq{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}.mhl-hq button{font:inherit;font-size:13px}.mhl-bar{position:fixed;inset-inline:0;bottom:10px;margin:auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
     padding:7px 10px;border-radius:14px;background:#12212b;color:#fff;box-shadow:0 6px 22px #0007;font:600 14px/1.3 "IBM Plex Sans Arabic","IBM Plex Sans",Tahoma,sans-serif}
   .mhl-bar b.dot{width:10px;height:10px;border-radius:50%;background:#e5372c;box-shadow:0 0 0 0 #e5372c99;animation:mhlp 1.6s infinite}
   @keyframes mhlp{0%{box-shadow:0 0 0 0 #e5372c99}70%{box-shadow:0 0 0 9px #e5372c00}100%{box-shadow:0 0 0 0 #e5372c00}}
@@ -190,12 +191,16 @@
       <button type="button" data-a="f">${j.follow ? "⏸ " + bi("إيقاف المتابعة", "Stop following") : "▶ " + bi("متابعة الأستاذ", "Follow the host")}</button>
       <button type="button" data-a="x">✖ ${bi("مغادرة", "Leave")}</button>`);
     paint();
-    bar.onclick = e => { const a = e.target.closest("[data-a]"); if (!a) return;
+    bar.onclick = e => { const a = e.target.closest("[data-a],[data-q]"); if (!a) return;
       if (a.dataset.a === "f") { j.follow = !j.follow; ss.set(KJ, j); paint(); if (j.follow && lastSt) apply(lastSt); }
       if (a.dataset.a === "x") leave();
-      if (a.dataset.a === "h") { const up = !j.hand, q = up ? (prompt(ar() ? "سؤالك للأستاذ (اختياري):" : "Your question (optional):") || "").trim().slice(0, 200) : "";
-        if (up && q === null) return;
-        ref.collection("joined").doc(EU.uid).update(up ? {hand: true, q, qt: firebase.firestore.FieldValue.serverTimestamp()} : {hand: false}).then(() => { j.hand = up; ss.set(KJ, j); paint(); }).catch(x => alert(x.code || x)); } };
+      const send = (up, q) => ref.collection("joined").doc(EU.uid).update(up ? {hand: true, q: String(q || "").slice(0, 200), qt: firebase.firestore.FieldValue.serverTimestamp()} : {hand: false}).then(() => { j.hand = up; ss.set(KJ, j); paint(); }).catch(x => alert(x.code || x));
+      /* raising a hand: one press on the usual reasons, or a question written by hand */
+      if (a.dataset.a === "h") { if (j.hand) { send(false); return; } const old = bar.querySelector(".mhl-hq"); if (old) { old.remove(); return; }
+        const box = document.createElement("div"); box.className = "mhl-hq"; box.setAttribute("role", "menu");
+        box.innerHTML = HQ.map(([k, x, y]) => `<button type="button" data-q="${k}">${bi(x, y)}</button>`).join("") + `<button type="button" data-q="w">✍️ ${bi("سؤال أكتبه", "A question I write")}</button>`;
+        bar.appendChild(box); box.querySelector("button").focus(); return; }
+      if (a.dataset.q) { const k = a.dataset.q, h = HQ.find(x => x[0] === k); let q = h ? h[1] : (prompt(ar() ? "سؤالك للأستاذ:" : "Your question:") || "").trim(); bar.querySelector(".mhl-hq")?.remove(); if (!h && !q) return; send(true, q); } };
     // the host lowers my hand once answered
     folOff.push(ref.collection("joined").doc(EU.uid).onSnapshot(s => { const x = s.data(); if (x && !x.hand && j.hand) { j.hand = false; ss.set(KJ, j); paint(); } }, () => {}));
     let lastSt = null, tries = 0;
