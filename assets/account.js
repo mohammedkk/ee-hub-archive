@@ -979,7 +979,14 @@ function accountPage() {
   const LABS = window.LABS || [];
   auth.onAuthStateChanged(async u => {
     $("a-out").hidden = !!u; $("a-in").hidden = !u;
-    if (!u) { const l = $("a-out").querySelector("a.tbtn"); if (l) l.href = loginHref0(); return; }   // back to the same page after signing in (someone's QR: ?id=)
+    if (!u) { const l = $("a-out").querySelector("a.tbtn"); if (l) l.href = loginHref0();
+      // someone's shared link or QR (?u=username, ?id=): say whose page it is, instead of "my page"
+      const q = new URLSearchParams(location.search), h = String(q.get("u") || "").replace(/^@/, "").replace(/[^A-Za-z0-9_.]/g, "").slice(0, 30), o = $("a-out");
+      if ((h || q.get("id")) && o && !o.dataset.who) { o.dataset.who = 1; const t = o.querySelector("h1"), d = o.querySelector("p");
+        if (t) t.innerHTML = h ? bi("ملف المستخدم", "User profile") + ` <bdi dir="ltr">@${esc(h)}</bdi>` : bi("ملف مستخدم في البوابة", "A portal user's profile");
+        if (d) d.innerHTML = bi("فتحت رابط ملف شخصي شاركه صاحبه. سجّل دخولك بحسابك في البوابة لعرضه، وستعود إلى الملف نفسه بعد الدخول.", "You opened a profile link its owner shared. Sign in with your portal account to view it; you will come back to the same profile.");
+        if (l) l.innerHTML = bi("تسجيل الدخول لعرض الملف", "Sign in to view the profile"); }
+      return; }   // back to the same page after signing in (someone's QR: ?id=)
     $("a-name").textContent = nameOf(u); $("a-mail").textContent = u.email || "";
     const av = $("a-av"); if (av) { av.textContent = ""; if (u.photoURL) { const im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = u.photoURL; av.appendChild(im); } else av.textContent = (nameOf(u)[0] || "?").toUpperCase(); }
     roleCard(u);
