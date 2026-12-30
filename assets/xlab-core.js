@@ -297,17 +297,27 @@ function run(lab) {
     $('xgprog').style.width = (100 * gi / n) + '%';
     $('xprev').disabled = gi === 0; $('xnext').disabled = gi >= n;
   }
+  /* a "wait" step tells the student live whether its condition is met yet, and the Next button lights up the moment it is */
+  let cueWas = null;
+  function waitCue() {
+    const st = steps(), s = gi < st.length ? st[gi] : null, nb = $('xnext'); if (!nb) return;
+    let ok = null; if (s && s.wait) { try { ok = !!s.wait(S, R, X); } catch (e) { ok = null; } }
+    if (ok === cueWas) return; cueWas = ok;
+    nb.classList.toggle('xready', ok === true);
+    if (ok === true) { $('xnote2').textContent = tx(['✅ تحقق الشرط، اضغط التالي', '✅ Condition met: press Next']); SND.play && SND.play('ok'); }
+    else if (ok === false) $('xnote2').textContent = tx(['⏳ بانتظار تحقق الشرط… (المحاكاة تعمل)', '⏳ Waiting for the condition… (the simulation is running)']);
+  }
   function gNext() {
     const st = steps(); if (gi >= st.length) return; const s = st[gi];
     if (s.wait && !s.wait(S, R, X)) { $('xnote2').textContent = tx(['⏳ انتظر حتى يتحقق الشرط ثم اضغط التالي', '⏳ Wait for the condition, then press Next']); SND.play('warn'); HL = s.hl || []; hlUntil = performance.now() + 2500; return; }
     gsnap.push({S: clone(S), rows: clone(rows)});
     if (s.a) s.a(S, X); if (s.rec) record(); if (s.snd) SND.play(s.snd);
-    HL = s.hl || []; hlUntil = performance.now() + 2600; gi++; $('xnote2').textContent = ''; changed(); guide();
+    HL = s.hl || []; hlUntil = performance.now() + 2600; gi++; $('xnote2').textContent = ''; cueWas = null; changed(); guide();
   }
   function gPrev() { if (!gi) return; const z = gsnap.pop(); S = z.S; rows = z.rows; gi--; HL = []; changed(); table(); guide(); }
 
   function selectExp(id, keep) {
-    E = lab.exps.find(e => e.id === id) || lab.exps[0]; gi = 0; gsnap = []; allOk = false;
+    E = lab.exps.find(e => e.id === id) || lab.exps[0]; gi = 0; gsnap = []; allOk = false; uHist = []; uLast = null;
     if (!keep) X.reset();
     history.replaceState(null, '', location.pathname + '?e=' + E.id);
     if (window.XLABR) try { window.XLABR.onExp(); } catch (e) {}
@@ -321,7 +331,11 @@ function run(lab) {
     try { X.reset(); S.cords = (E.w || []).map(w => w.slice()); if (E.set) Object.assign(S, clone(E.set)); if (lab.solve) R = lab.solve(S, R, 0, X) || R; draw(); return await cb(); }
     finally { S = keepS; if (R && rc) { Object.keys(R).forEach(k => delete R[k]); Object.assign(R, rc); } changed(); draw(); }
   }
-  function changed() { if (lab.solve) R = lab.solve(S, R, 0, X) || R; dirty = true; chips(); checklist(); save(); }
+  /* undo for wiring: every change to the cords is kept (up to 60 steps) so a wrong or deleted cord comes back with ↶ or Ctrl+Z */
+  let uHist = [], uLast = null, uSkip = false;
+  const uTrack = () => { const c = JSON.stringify(S.cords || []); if (uLast !== null && c !== uLast && !uSkip) { uHist.push(uLast); if (uHist.length > 60) uHist.shift(); } uLast = c; uSkip = false; const b = $('xundo'); if (b) b.disabled = !uHist.length; };
+  function undo() { if (!uHist.length) return; S.cords = JSON.parse(uHist.pop()); uSkip = true; pend = null; changed(); SND.play && SND.play('click'); }
+  function changed() { if (lab.solve) R = lab.solve(S, R, 0, X) || R; dirty = true; uTrack(); chips(); checklist(); save(); }
 
   /* -------- pointer handling -------- */
   let drag = null;
@@ -397,6 +411,8 @@ function run(lab) {
     stg.scrollLeft = sx * k - fx; stg.scrollTop = sy * k - fy;
   };
   $('xzin').onclick = () => setZoom(zoom + 0.3);
+  if ($('xundo')) { $('xundo').onclick = undo; $('xundo').disabled = true; }
+  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z' || ev.code === 'KeyZ') && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target.tagName || '')) && !ev.target.isContentEditable) { ev.preventDefault(); undo(); } });
   $('xzout').onclick = () => setZoom(zoom - 0.3);
   stg.addEventListener('wheel', ev => { if (!ev.ctrlKey && !ev.metaKey) return; ev.preventDefault(); setZoom(zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY); }, {passive: false});
   const tp = new Map(); let pinch = null, pan = null;
@@ -440,7 +456,7 @@ function run(lab) {
     for (let i = pulses.length - 1; i >= 0; i--) if (now >= pulses[i].t) { S[pulses[i].key] = false; pulses.splice(i, 1); dirty = true; }
     if (lab.tick) { const sub = (lab.sub || 1) * speed; for (let k = 0; k < sub; k++) R = lab.tick(S, R, dt / (lab.sub || 1), X) || R; dirty = true; }
     if (dirty && now - lastDraw > 45) { draw(); lastDraw = now; dirty = false; }
-    if (now - lastChk > 250) { chips(); checklist(); lastChk = now; if (lab.tick) save(); }
+    if (now - lastChk > 250) { chips(); checklist(); lastChk = now; if (lab.tick) save(); waitCue(); }
     if (now > hlUntil && HL.length) { HL = []; dirty = true; }
     requestAnimationFrame(frame);
   }

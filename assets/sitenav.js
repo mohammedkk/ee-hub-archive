@@ -85,7 +85,7 @@ const PAY_QI = "71144578002";
 // every simulator with its id, the calculators too
 const simNames = () => SIMS.concat([["s-engineer", "/sim/engineer.html", "🧮 حاسبات المهندس العملية", "Engineer calculators"], ["s-laws", "/sim/laws.html", "📐 حاسبات قوانين الكهرباء", "Electrical law calculators"], ["s-resistor", "/sim/resistor.html", "🎨 حاسبة ألوان المقاومات", "Resistor colour codes"], ["s-units", "/sim/units.html", "🔁 محوّل الوحدات الهندسية", "Unit converter"]]);
 const CSS = `@media (max-width:760px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}}.snav{background:var(--pet,#0b4f6c);border-top:1px solid rgba(255,255,255,.14);color:#fff;position:relative;z-index:30}
-.snav .sw{max-width:1100px;margin:auto;display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:thin;padding:2px max(2vw,10px)}
+.snav .sw{max-width:1100px;margin:auto;display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:thin;padding:2px max(2vw,10px)}.snav .sw.more{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 40px);mask-image:linear-gradient(to left,transparent 0,#000 40px)}html .snav .sw.more-r{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 40px);mask-image:linear-gradient(to right,transparent 0,#000 40px)}
 .snav a,.snav .ddb{flex:none;font:inherit;font-size:14.5px;font-weight:700;color:#fff;background:transparent;border:0;padding:9px 11px;border-radius:6px;text-decoration:none;cursor:pointer;white-space:nowrap;opacity:.95}
 .snav a:hover,.snav .ddb:hover,.snav .ddb[aria-expanded=true],.snav .cur{background:rgba(255,255,255,.16);opacity:1}
 .snav .nsub{flex:none}
@@ -166,6 +166,9 @@ function mount() {
   if (!nav) { const top = document.querySelector("header.top"); if (!top || document.body.dataset.nonav !== undefined) return; nav = document.createElement("nav"); nav.id = "sitenav"; top.after(nav); }
   nav.className = "snav"; nav.setAttribute("aria-label", document.documentElement.lang === "en" ? "Main menu" : "القائمة الرئيسية");
   nav.innerHTML = `<div class="sw">${html(false)}</div>`; wire(nav.firstChild);
+  /* on a phone the menu row scrolls sideways: its far edge fades while more items lie beyond it */
+  { const sw = nav.firstChild, more = () => { const max = sw.scrollWidth - sw.clientWidth; const m = max - Math.abs(sw.scrollLeft) > 4, r = getComputedStyle(sw).direction === "rtl"; sw.classList.toggle("more", m && r); sw.classList.toggle("more-r", m && !r); };
+    sw.addEventListener("scroll", more, {passive: true}); addEventListener("resize", more); setTimeout(more, 50); }
 }
 // ---------- «حول التطبيق»: the version this device runs and the latest one published ----------
 const runningVer = () => new Promise(res => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (!c) return res(null);
