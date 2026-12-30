@@ -601,7 +601,7 @@ service cloud.firestore {
       function subj() { return resource.data.get('who', '') != '' ? resource.data.who : resource.data.em; }
       function settled() { return resource.data.ask == 'unblock' ? !exists(/databases/$(database)/documents/blocked/$(subj()))
         : (resource.data.k == 'verify' || resource.data.ask == 'verify') ? exists(/databases/$(database)/documents/approved/$(subj())) : true; }
-      allow update: if verified() && (own() || hand()) && resource.data.st == 'open' && request.resource.data.st == 'done'
+      allow update: if verified() && (hand() || (own() && resource.data.k == 'verify')) && resource.data.st == 'open' && request.resource.data.st == 'done'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'ans', 'upBy', 'upName', 'upAt']) && short('ans', 400) && short('upName', 80)
         && request.resource.data.upBy == email() && request.resource.data.upAt == request.time && settled();
       // a closed problem may be sent again by the same person
