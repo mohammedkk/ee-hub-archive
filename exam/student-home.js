@@ -39,7 +39,10 @@ const coming = () => { const kept = (ls.get("mhk-dep:" + U.uid, {}) || {}).V || 
   return kept.map(r => ({ex: 1, d: r.date, s: r.from, e: r.to, t: r.c, p: [r.h && tx("قاعة ", "Hall ") + r.h, r.s && tx("مقعد ", "Seat ") + r.s]})).concat(W, L.map(r => ({d: r.d, s: r.s || "", e: r.e || "", t: r.sub || r.t, p: [r.sub ? r.t : "", r.room]})))
     .filter(r => r.d && Date.parse(`${r.d}T${r.e || r.s || "23:59"}:00+03:00`) > Date.now()).sort((a, b) => (a.d + a.s).localeCompare(b.d + b.s)); };
 // a teacher's lectures in the department's published weekly timetables, on the days of the coming week
-const week = () => (D.week || []).flatMap(c => { for (let n = 0; n < 7; n++) { const d = today(n), wd = (new Date(d + "T12:00:00+03:00").getUTCDay() + 1) % 7; if (wd === c.d) return [{d, s: c.s, e: c.e, t: c.c, p: [c.who, c.h && tx("قاعة ", "Hall ") + c.h]}]; } return []; });
+// the teacher's weekly lectures in the next seven days, with the changes made on one date (depts/{did}/ttx): V = {me: mine, k, rid, d, f, e, c, h, to, who}
+const week = () => { const V = D.chg || [], hall = h => h && tx("قاعة ", "Hall ") + h, row = (d, s, e, t, who, h) => ({d, s, e, t, p: [who, hall(h)]});
+  return (D.week || []).flatMap(c => { for (let n = 0; n < 7; n++) { const d = today(n), wd = (new Date(d + "T12:00:00+03:00").getUTCDay() + 1) % 7; if (wd !== c.d) continue; const x = V.find(y => y.me && y.rid === c.rid && y.d === d && y.f === c.s && y.c === c.c); return x && x.k !== "hall" ? [] : [row(d, c.s, c.e, c.c, c.who, x ? x.to.h : c.h)]; } return []; })
+    .concat(V.filter(x => (x.k === "move" && x.me) || x.sub).map(x => x.sub ? row(x.d, x.f, x.e, x.c, x.who, x.h) : row(x.to.d, x.to.f, x.to.e, x.c, x.who, x.to.h))); };
 const EXW = () => K === "tch" ? ["مراقبة امتحانية: ", "Invigilation: "] : ["امتحان: ", "Exam: "];
 const scored = () => (D.marks || []).filter(r => typeof r.mark === "number" && +r.w > 0).map(r => ({...r, pc: Math.max(0, Math.min(100, Math.round(r.mark / r.w * 100)))})), avg = () => { const R = scored(); return R.length ? Math.round(R.reduce((a, r) => a + r.pc, 0) / R.length) : null; };
 const newsRow = (n, i, full) => `<li><span class="i">${i + 1}</span><div class="t"><b>${n.at > seenAt ? `<span class="sh-new">${bi("جديد", "New")}</span>` : ""}${esc(n.t)}</b><small>${n.k === "dep" ? bi(...({dept: ["رئاسة القسم", "Head of department"], dean: ["عمادة الكلية", "Deanship"], univ: ["رئاسة الجامعة", "University"]}[n.src] || ["إعلان القسم", "Department"])) : bi("رسالة إليك", "To you")}${n.by ? " · " + esc(n.by) : ""} · ${esc(F(n.at, {dateStyle: "medium"}))}</small>${full && n.x ? `<p class="sh-x">${esc(n.x)}</p>` : ""}${full && path(n.u) ? `<a class="sh-lk" href="${esc(path(n.u))}">${bi("فتح التفاصيل", "Open")}</a>` : ""}</div></li>`;
@@ -179,17 +182,18 @@ async function news() {
   if (sh && tab === "news") ls.set("mhk-news-seen:" + u.uid, Date.now()); draw();
 }
 
-/* ---------- a teacher's sections and weekly lectures; kept three hours on the device, so opening the page costs nothing ---------- */
+/* ---------- a teacher's sections and weekly lectures; kept an hour on the device, so opening the page costs nothing ---------- */
 async function work() {
-  const u = U, KW = "mhk-work:" + u.uid, c = ls.get(KW, null), use = o => { D.classes = o.C; D.week = o.W; D.lec = o.X; draw(); }; if (c) { use(c); if (Date.now() - c.t < 180 * 60e3) return; }
+  const u = U, KW = "mhk-work:" + u.uid, c = ls.get(KW, null), use = o => { D.classes = o.C; D.week = o.W; D.chg = o.V; D.lec = o.X; draw(); }; if (c) { use(c); if (c.V && Date.now() - c.t < 60 * 60e3) return; }
   const db = EXA.firestore(), em = low(u.email);
   try {
     if (!window.CRD) await loadCRD(); const CR = window.CRD, p = await whole(), did = CR.did(p.univ || p.inst, p.dept), R = did && db.collection("depts").doc(did);
-    const [q, d, t] = await Promise.all([db.collection("classes").where("ownerEmail", "==", em).get(), R ? R.get().then(x => x.data() || {}).catch(() => ({})) : {}, R ? R.collection("tt").where("pub", "==", true).get().catch(() => ({docs: []})) : {docs: []}]);
+    const [q, d, t, h] = await Promise.all([db.collection("classes").where("ownerEmail", "==", em).get(), R ? R.get().then(x => x.data() || {}).catch(() => ({})) : {}, R ? R.collection("tt").where("pub", "==", true).get().catch(() => ({docs: []})) : {docs: []}, R ? R.collection("ttx").get().catch(() => ({docs: []})) : {docs: []}]);
     const C = q.docs.map(x => { const v = x.data(); return {id: x.id, sub: String(v.subjectName || ""), name: String(v.name || ""), stage: String(v.stage || "")}; }), slots = d.slots || CR.dept0.slots, Z = {};
-    q.docs.forEach(x => { const v = x.data(); Z[x.id] = ["c1", "c2"].flatMap(k => ((v.sched || {})[k] || {}).rows || []).filter(r => r.d >= today()).slice(0, 4).map(r => ({d: r.d, s: r.s || "", e: r.e || "", t: r.t || "", room: r.room || "", sub: v.subjectName || v.name || ""})); });
-    const W = t.docs.flatMap(x => { const v = x.data(); return CR.blocks((v.cells || []).filter(c => CR.isTch(c, em, p.name)), slots[v.shift]).filter(b => b.tm).map(b => ({d: b.d, s: b.tm[0], e: b.tm[1], c: String(b.c || ""), h: String(b.h || ""), who: CR.rname(v, !ar())})); });
-    const o = {t: Date.now(), C, W, X: Z}; ls.set(KW, o); if (U === u) use(o);
+    for (const x of q.docs) { const v = x.data(), sc = await CR.follow(db, v.sched).catch(() => v.sched || {}); Z[x.id] = ["c1", "c2"].flatMap(k => ((sc || {})[k] || {}).rows || []).filter(r => r.d >= today() && r.st !== "off").slice(0, 4).map(r => ({d: r.d, s: r.s || "", e: r.e || "", t: r.t || "", room: r.room || "", sub: v.subjectName || v.name || ""})); }
+    const W = t.docs.flatMap(x => { const v = x.data(); return CR.blocks((v.cells || []).filter(c => CR.isTch(c, em, p.name)), slots[v.shift]).filter(b => b.tm).map(b => ({d: b.d, s: b.tm[0], e: b.tm[1], c: String(b.c || ""), h: String(b.h || ""), rid: x.id, who: CR.rname(v, !ar())})); });
+    const V = h.docs.flatMap(x => { const v = x.data(); return (v.L || []).filter(y => (y.to && y.to.d ? y.to.d : y.d) >= today()).map(y => ({me: CR.isTch({t: y.t, te: y.te}, em, p.name), sub: y.k === "sub" && CR.isTch({t: y.nt, te: y.ne}, em, p.name), k: y.k, rid: x.id, d: y.d, f: y.f, e: y.e, c: String(y.c || ""), h: String(y.h || ""), to: y.to || null, who: CR.rname(v, !ar())})).filter(y => y.me || y.sub); });
+    const o = {t: Date.now(), C, W, V, X: Z}; ls.set(KW, o); if (U === u) use(o);
   } catch (e) { console.warn("work", e.code || e); if (U === u && !D.classes) { D.classes = []; draw(); } }
 }
 
