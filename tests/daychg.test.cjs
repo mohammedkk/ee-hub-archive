@@ -29,3 +29,6 @@ test("the 15-lecture timetable follows a change and returns when it is taken bac
   const m = go(R, [P.entry("move", v, {d: "2027-01-17", f: "10:30", e: "12:30", h: "2"})]); assert.deepEqual([m[0].d, m[0].s, m[0].hid, m[0].st, m[0].t], ["2027-01-17", "10:30", "h2", "move", "1"]); assert.deepEqual(m.slice(1), R.slice(1));
   assert.deepEqual(go(m, [P.entry("move", v, {d: "2027-01-17", f: "10:30", e: "12:30", h: "2"})]), m); const f = go(m, [P.entry("off", v)]); assert.deepEqual([f[0].d, f[0].st, f[0].room], ["2027-01-14", "off", "1"]); assert.deepEqual(go(f, []), R);
   assert.deepEqual(ch(m, [], "الدوائر", () => null, "2027-09-01")[0], m[0]); });
+test("gaps of the published timetable: free halls only, and suggestions with a reason", () => {
+  const b = T("صباحي", [{d: 5, s: 0, c: "الدوائر", t: "", te: "", h: ""}, {d: 2, s: 0, c: "الرياضيات", t: "x y", te: "", h: "2"}], "ب"), G = P.gaps([am, b], dept); assert.equal(G.length, 1); const g = G[0]; assert.deepEqual(plain(g.free).map(h => h.n), ["2"]); assert.equal(g.hall.n, "2"); assert.equal(g.tch, null);   // the same teacher has the other section at this hour
+  assert.deepEqual(b.cells.map(c => g.on(c)), [true, false]); const c = T("صباحي", [{d: 3, s: 1, c: "الدوائر", t: "", te: "", h: ""}], "ج"), k = P.gaps([am, c], dept)[0]; assert.equal(k.tch.te, "s@x.iq"); assert.equal(k.hall.n, "1"); });
