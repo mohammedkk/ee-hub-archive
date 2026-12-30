@@ -72,7 +72,13 @@ C.slotTimes = slots => { let last = ""; const up = x => String(+x.slice(0, 2) + 
 // the people named in a timetable cell («م.م سالم + م.م هدى»), without their titles
 C.names = t => String(t || "").replace(/\([^)]*\)/g, "").split(/\+|،|\n/).map(x => norm(x.replace(/^\s*(?:[أام]\s*\.\s*)*(?:[دمأا]\s*[.\s]\s*)?/, ""))).filter(Boolean);
 // is this teacher in the cell: by the linked email, or by a name of two words or more that lies inside theirs, in order from the first
-C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = norm(String(name || "").replace(/^.*[:：]/, "")).split(" "); return C.names(c.t).some(n => { const w = n.split(" "); return w.length > 1 && w[0] === W[0] && w.every(x => W.includes(x)); }); };
+// compound names are one word however they are written: «عبد الحسين», «عبدالحسين» and «عبد حسين» are the same, so are «ابو بكر» and «ابوبكر»
+C.joinName = n => String(n || "").replace(/(^| )(عبد|ابو|بو) (?=\S)/g, "$1$2").split(" ").map(x => x.replace(/^(عبد|ابو)ال(?=\S{2})/, "$1")).join(" ");
+// is this teacher in the cell: by the linked email, or by a name of two words or more that lies inside theirs, in order from the first.
+// The person's own name is read like the cell's, without a title («م.م.»، «د.») or a label before a colon; when it is the shorter
+// of the two (two words), it must lie inside the cell's name instead
+C.isTch = (c, em, name) => { if (c.te && c.te === em) return true; const W = C.joinName(C.names(String(name || "").replace(/^.*[:：]/, ""))[0] || "").split(" ").filter(Boolean); if (!W.length) return false;
+  return C.names(c.t).some(n => { const w = C.joinName(n).split(" "); return w[0] === W[0] && ((w.length > 1 && w.every(x => W.includes(x))) || (W.length > 1 && W.every(x => w.includes(x)))); }); };
 // an invigilator's hall is written beside the name: «سالم ناصر (قاعة 2)»; without it they are for all the row's halls
 C.invHall = n => (/\(\s*قاعة\s+([^)]+?)\s*\)/.exec(String(n || "")) || [])[1] || "";
 C.invOf = (r, em, name) => (r.inv || []).filter(v => (v.e && v.e === em) || (!v.e && C.isTch({t: v.n}, em, name)));

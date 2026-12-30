@@ -419,6 +419,8 @@ service cloud.firestore {
       allow read: if owner();
       allow write: if owner();
     }
+    // an official email of the University of Wasit proves who the person is: a complete student request from it is accepted at once
+    function officialMail(e) { return e.matches('^[a-z0-9._%+-]+@([a-z0-9-]+[.])*uowasit[.]edu[.]iq$'); }
     function autoOn(k) { return get(/databases/$(database)/documents/settings/verify).data[k].on == true
       && request.time < get(/databases/$(database)/documents/settings/verify).data[k].until; }
     function filled(d, ks) { return d.keys().hasAll(ks); }
@@ -514,8 +516,8 @@ service cloud.firestore {
         && request.resource.data.by == claim(request.resource.data.code).by
         && request.resource.data.diff(claim(request.resource.data.code)).unchangedKeys().hasAll(['name', 'univ', 'college', 'dept', 'stage', 'section', 'shift', 'ay', 'by'])
         && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.code)).data.em == em;
-      // automatic: a complete request while the developer has it switched on, in one write with the request
-      allow create: if verified() && email() == em && unverifiedYet() && autoOn('stu')
+      // automatic: a complete request while the developer has it switched on, or from an official university email, in one write with the request
+      allow create: if verified() && email() == em && unverifiedYet() && (officialMail(em) || autoOn('stu'))
         && request.resource.data.keys().hasOnly(['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift', 'ay', 'sno', 'phone', 'by', 'via', 'at'])
         && filled(request.resource.data, ['name', 'univ', 'college', 'dept', 'spec', 'stage', 'section', 'shift'])
         && fullName(request.resource.data.name) && txt(request.resource.data.univ) && txt(request.resource.data.college) && txt(request.resource.data.dept) && txt(request.resource.data.spec)
