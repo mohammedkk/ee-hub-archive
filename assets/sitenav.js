@@ -180,9 +180,11 @@ async function about() {
     <h2 style="margin:8px 0 2px">${bi("بوابة الهندسة الكهربائية", "Electrical Engineering Hub")}</h2>
     <p style="margin:0 0 12px;opacity:.75">${bi("إعداد م. محمد حمزة خضر – جامعة واسط", "By Mohammed Hamzah Khudhur, University of Wasit")}</p>
     <div id="ab-v" style="border:1px solid #d5e0e5;border-radius:12px;padding:10px;line-height:1.9">…</div>
+    <label id="mhk-ab" style="display:flex;gap:10px;align-items:center;text-align:start;margin-top:12px;min-height:44px;cursor:pointer;font-weight:600"><input type="checkbox" id="ab-auto" style="width:24px;height:24px;flex:none;margin:0"><span>${bi("التحديث التلقائي عند الاتصال بشبكة Wi-Fi", "Update automatically on Wi-Fi")}</span></label>
     <div style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button type="button" id="ab-up" style="font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 16px;background:#b8571f;color:#fff;cursor:pointer">🔄 ${bi("تحديث الآن", "Update now")}</button>
     <button type="button" id="ab-x" style="font:inherit;font-weight:700;border:1px solid #0b4f6c;border-radius:10px;padding:8px 16px;background:transparent;color:#0b4f6c;cursor:pointer">${bi("إغلاق", "Close")}</button></div></div>`;
   document.body.appendChild(ov);
+  { const c = ov.querySelector("#ab-auto"), U = window.MHKAppUpdate; if (U) { c.checked = U.auto(); c.onchange = () => U.allow(c.checked); } else c.closest("label").remove(); }
   ov.addEventListener("click", e => { if (e.target === ov || e.target.closest("#ab-x")) ov.remove(); });
   const [run, last] = await Promise.all([runningVer(), fetch("/assets/version.json", {cache: "no-store"}).then(r => r.ok?r.json():null).catch(() => null)]);
   const validVersion = v => v && Number.isSafeInteger(v.n) && v.n >= 0 && typeof v.date === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v.date) ? v : null;
@@ -196,6 +198,7 @@ async function about() {
   ov.querySelector("#ab-up").onclick = async () => {
     const button=ov.querySelector("#ab-up"); button.disabled=true;
     if (window.MHKAppUpdate && !window.MHKAppUpdate.manualAllowed()) { button.disabled=false; ov.querySelector("#ab-v").textContent=bi("احفظ عملك وأنهِ الامتحان أولاً، ثم اضغط التحديث يدوياً.", "Finish the exam or save your work before updating.").replace(/<[^>]+>/g,""); return; }
+    if (window.MHKAppUpdate) { ov.remove(); return MHKAppUpdate.now(); }
     try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (_) {}
     location.reload();
   };
@@ -271,87 +274,8 @@ function presence() {
   }, 3000);
 }
 
-// ---------- updates reach the installed app at once ----------
-// The app is the site installed from the browser: it asks for a new version every time it opens or comes back to the
-// screen, and when one takes over it reloads (right after opening) or offers a one-tap refresh (if you are mid-work).
-function updates() {
-  if (!("serviceWorker" in navigator)) return;
-  const sw=navigator.serviceWorker, WAIT=30*60*1000, CHECK=60*1000;
-  let available=null, deadline=0, dirty=false, checking=false, reloading=false;
-  const storageKey="mhk-update-deadline";
-  const activeExam=()=>{
-    const path=location.pathname;
-    if (/^\/exam\/(index\.html)?$/.test(path)) return true;
-    if (/^\/exam\/teacher\.html$/.test(path) && (location.hash || /[?&]embed=1/.test(location.search))) return true;
-    if (/^\/team\//.test(path) && document.querySelector('iframe[src*="/exam/teacher"]')) return true;
-    return false;
-  };
-  const register=/^\/exam\/(attendance|live|booking|safety)\.html$/.test(location.pathname);   // a register or a live lecture may be open on the hall screen: never reload under it
-  const protectedWork=()=>activeExam() || register || dirty || !!document.querySelector("input:focus,textarea:focus,select:focus,[contenteditable=true]:focus");
-  const manualAllowed=()=>!activeExam() && (!protectedWork() || confirm("تأكد من حفظ عملك قبل التحديث. هل تريد المتابعة؟ / Save your work before updating. Continue?"));
-  window.MHKAppUpdate={protectedWork,manualAllowed};
-  // Unsaved edits must not disappear because a background update arrived.
-  document.addEventListener("input",e=>{if(e.target?.matches?.("input,textarea,select,[contenteditable=true]")) dirty=true;},true);
-  document.addEventListener("change",e=>{if(e.target?.matches?.("input,textarea,select")) dirty=true;},true);
-  const indicator=()=>{
-    let marker=document.getElementById("mhk-update-indicator");
-    if(marker || !available) return;
-    const host=document.querySelector('[data-aboutmenu] .ddb')||document.querySelector('a[data-about]');
-    if(!host) return;
-    marker=document.createElement("span");marker.id="mhk-update-indicator";
-    marker.setAttribute("role","status");marker.setAttribute("aria-label","Update available");
-    marker.title="تحديث جديد · Update available";marker.textContent=" ⚠";marker.style.cssText="color:#c03221;background:#ffdf63;border-radius:6px;margin-inline-start:4px;padding:1px 4px;font-weight:bold";
-    host.appendChild(marker);
-  };
-  const bar=()=>{
-    indicator();
-    let d=document.getElementById("mhk-update-bar");
-    if(!d){
-      d=document.createElement("div");d.id="mhk-update-bar";d.setAttribute("role","status");
-      d.style.cssText="position:fixed;inset-inline:12px;bottom:12px;z-index:9998;display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:620px;margin:auto;padding:10px 14px;border-radius:12px;background:#fff4c4;color:#742c18;border:1px solid #e0ac23;box-shadow:0 8px 24px rgba(0,0,0,.3);font-weight:700";
-      const msg=document.createElement("span");msg.id="mhk-update-message";d.append(msg);
-      const b=document.createElement("button");b.type="button";b.textContent=document.documentElement.dataset.lang==="en"?"Update now":"تحديث الآن";
-      b.style.cssText="font:inherit;font-weight:700;border:0;border-radius:8px;padding:7px 14px;background:#9c381d;color:#fff;cursor:pointer";
-      b.onclick=async()=>{if(!manualAllowed()){msg.textContent=document.documentElement.dataset.lang==="en"?"Save your work and reopen the page to update.":"احفظ عملك وأنهِ الامتحان ثم أعد فتح الصفحة للتحديث.";return;}await refresh(true);};
-      d.append(b);document.body.append(d);
-    }
-    const mins=Math.max(0,Math.ceil((deadline-Date.now())/60000)),m=document.getElementById("mhk-update-message");
-    m.textContent=document.documentElement.dataset.lang==="en" ? ("⚠ New version available. "+(protectedWork()?"Update postponed until work is safe.":"Automatic update in "+mins+" min.")) : ("⚠ تحديث جديد متوفر. "+(protectedWork()?"يؤجَّل التحديث حتى يصبح العمل آمناً.":"التحديث التلقائي خلال "+mins+" دقيقة."));
-  };
-  async function refresh(manual=false){
-    if(reloading || (!manual && protectedWork()) || activeExam() || !navigator.onLine) return;
-    reloading=true;
-    try{const r=await sw.getRegistration();if(r) await r.update();}catch(_){}
-    location.reload();
-  }
-  function pending(v){
-    if(!v || !Number.isSafeInteger(v.n))return;
-    if(available?.n!==v.n){
-      available=v;
-      try{const old=JSON.parse(localStorage.getItem(storageKey)||"null");deadline=old?.n===v.n&&Number.isFinite(old.deadline)?old.deadline:Date.now()+WAIT;localStorage.setItem(storageKey,JSON.stringify({n:v.n,deadline}));}
-      catch(_){deadline=Date.now()+WAIT;}
-    }
-    if(document.body)bar();
-    if(Date.now()>=deadline&&!protectedWork())refresh();
-  }
-  async function check(){
-    if(checking || !navigator.onLine)return;
-    checking=true;
-    try{
-      const [r,run,last]=await Promise.all([sw.getRegistration(), runningVer(), fetch("/assets/version.json",{cache:"no-store"}).then(x=>x.ok?x.json():null).catch(()=>null)]);
-      if(!r){await sw.register("/sw.js");return;}
-      if(run && last && Number.isSafeInteger(last.n) && last.n>run.n)pending(last);
-      await r.update();
-    }catch(_){}finally{checking=false;}
-  }
-  // A worker can activate while a tab still displays old code. Notify and reload only at the safe deadline.
-  let had=!!sw.controller;
-  sw.addEventListener("controllerchange",async()=>{if(!had){had=true;return;}const run=await runningVer();if(run)pending(run);});
-  addEventListener("load",check);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check();});
-  addEventListener("online",check);
-  setInterval(()=>{if(available){bar();if(Date.now()>=deadline&&!protectedWork())refresh();}check();},CHECK);
-}
+// ---------- updates: the red mark, the half-hourly notice and the required update after three hours (assets/update.js) ----------
+function updates() { if (window.MHKAppUpdate || document.getElementById("mhk-up-js")) return; const s = document.createElement("script"); s.id = "mhk-up-js"; s.src = "/assets/update.js"; document.head.append(s); }
 // ---------- levels: students and teachers rise with a score in hours (window.MHKLab.score): time in the app + time in
 // the labs + half an hour for each experiment marked done (one for every 10 minutes in the labs).
 // 1 new · 2 active (5 h) · 3 advanced (15 h) · 4 expert (30 h) · 5 distinguished (50 h). From level 2 a student may open a work group.
