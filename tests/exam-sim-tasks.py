@@ -12,17 +12,20 @@ HOST = '<!DOCTYPE html><body><script src="/exam/exam-core.js"></script><script s
 JUDGE = """([lab,q,v])=>new Promise(res=>{const X=EXAM,T=X.simTasks;X.simTasks=()=>[q];const go=()=>{X.simTasks=()=>[q];const r=X.simRecheck({prac:{sim:{v:2,lab}}},'s',{'sim-1':v},go);if(!r.wait){const o=JSON.parse(r.ans['sim-1']);X.simTasks=T;res([o.chk,o.k,o.was||0])}};go()})"""
 OPEN = """([lab,e,seed])=>{const T=EXAM.SIM[lab].tasks.find(t=>t.e===e);let q=null;for(let i=0;i<400&&!q;i++){const a=EXAM.simTasks({v:2,lab,k:12,m:8,x:[T.x]},seed+i).find(t=>t.e===e);if(a)q=a}
  window.MHKSIM={q,state:null,saved(){},away(){}};document.querySelectorAll('iframe').forEach(f=>f.remove());const f=document.createElement('iframe');f.src='/exam/sim.html';f.style='width:1200px;height:900px';document.body.append(f);return q}"""
-fails = 0
+fails, AT = 0, [""]
 async def main():
     global fails
     async with async_playwright() as pw:
-        br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"]); c = await br.new_context(service_workers="block"); p = await c.new_page(); p.on("pageerror", lambda e: print("  script error", e))
-        await p.route("**/host.html", lambda r: r.fulfill(content_type="text/html", body=HOST))
         async def lab(r):   # the test alone sees the experiment's wiring and the instruments
             t = open(os.path.join(ROOT, "assets", r.request.url.split("/")[-1].split("?")[0]), encoding="utf-8").read(); await r.fulfill(content_type="text/javascript", body=t.replace("XM.api.edit = {", "XM.api.edit = {get E() { return E; }, get S() { return S; }, ", 1))
-        await p.route("**/assets/flab.js*", lab); await p.route("**/assets/dlab.js*", lab); await p.goto(B + "/host.html")
+        async def fresh():   # one browser opening hundreds of benches in a row stops answering now and then: each few tasks get their own
+            br = await pw.chromium.launch(**({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}), args=["--no-sandbox"]); c = await br.new_context(service_workers="block"); p = await c.new_page(); p.on("pageerror", lambda e: print("  script error", e))
+            await p.route("**/host.html", lambda r: r.fulfill(content_type="text/html", body=HOST)); await p.route("**/assets/flab.js*", lab); await p.route("**/assets/dlab.js*", lab); await p.goto(B + "/host.html"); return br, p
+        br, p = await fresh()
         for name in ("fund", "del003"):
-            for e in await p.evaluate("l=>EXAM.SIM[l].tasks.map(t=>t.e)", name):
+            for i, e in enumerate(await p.evaluate("l=>EXAM.SIM[l].tasks.map(t=>t.e)", name)):
+                AT[0] = f"{name} {e}"
+                if i % 5 == 4: await br.close(); br, p = await fresh()
                 for seed in ("a", "b"):
                     q = await p.evaluate(OPEN, [name, e, seed]); await p.wait_for_function("()=>{const f=document.querySelector('iframe');return f.contentWindow.MHKXM&&f.contentWindow.MHKXM.api&&f.contentWindow.MHKXM.api.edit}"); await p.wait_for_timeout(120)
                     f = next(x for x in p.frames if "sim.html" in x.url)
@@ -54,4 +57,7 @@ async def main():
                     if not good or seed == "a": print("✓" if good else "✗", name, e, q["set"] or q["io"], "" if good else (m0, m), flush=True)
         await br.close()
     print(f"{fails} problems"); sys.exit(1 if fails else 0)
-asyncio.run(main())
+async def limited():
+    try: await asyncio.wait_for(main(), 1200)
+    except asyncio.TimeoutError: print("✗ stopped after 20 minutes at", AT[0], flush=True); os._exit(1)
+asyncio.run(limited())
