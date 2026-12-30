@@ -52,7 +52,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const f = q.lab === "fund"; $(f ? "dl" : "fl").remove(); document.body.classList.add("xm-" + q.lab); if (XM.view) document.body.classList.add("xm-view");
   if (q.warm) $("xm-top").hidden = true;   // the steps stand above the bench
   // on a phone the bench fills the screen; the task and the table open over it (the bar below)
-  const small = matchMedia("(max-width:820px),(max-height:520px)"), app = () => document.body.classList.toggle("xm-app", small.matches && !XM.view && !H.judged); app(); small.addEventListener("change", () => { app(); dispatchEvent(new Event("resize")); });
+  const small = matchMedia("(max-width:820px),(max-height:520px)"), app = () => { const on = !XM.view && !H.judged; document.body.classList.toggle("xm-app", on && small.matches); document.body.classList.toggle("xm-wide", on && !small.matches); }; app();
+  // on a computer the task and the table stand beside the bench
+  const L = $(f ? "fl" : "dl"), side = document.createElement("div"); side.className = "xm-side"; if (!XM.view && !H.judged) { side.append($("xm-top"), L.querySelector(".mgrid")); L.prepend(side); } small.addEventListener("change", () => { app(); dispatchEvent(new Event("resize")); });
   $("xm-task").innerHTML = `<b>🧪 ${bi("المطلوب تنفيذه", "Your task")}</b><p dir="auto"><span lang="ar" dir="rtl">${window.EXAM.rtlHTML(q.t)}</span><span lang="en">${window.EXAM.esc(q.te)}</span></p>`;
 });
 // after the lab script has started: the circuit diagram of a bench task (the trainer's tasks ask the student to work it out);
@@ -70,7 +72,7 @@ addEventListener("load", () => {
   const c = $("fpanel") ? "f" : "d", P = $(c + "panel"), st = P && P.closest(".mstage"); if (!st) return;
   const vb = P.viewBox.baseVal, MAX = 2600, cs = getComputedStyle(st);
   const inW = () => st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const maxH = () => (document.body.classList.contains("xm-app") ? st.clientHeight : parseFloat(cs.maxHeight) || innerHeight * 0.76) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+  const maxH = () => (/xm-(app|wide)/.test(document.body.className) ? st.clientHeight : parseFloat(cs.maxHeight) || innerHeight * 0.76) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
   const fit = () => Math.max(200, Math.min(inW(), maxH() * vb.width / vb.height));
   let W = 0;
   // keep the point of the bench under (cx, cy) where it is while the size changes
@@ -84,9 +86,9 @@ addEventListener("load", () => {
   };
   $(c + "zin").onclick = () => set(W * 1.25); $(c + "zout").onclick = () => set(W / 1.25); $(c + "zfit").onclick = () => set(0);
   // bring one instrument in front of the student: as large as the stage allows, in its middle
-  XM.jump = ([x, y, w, h]) => { const u = vb.width; set(Math.min(1.35 * u, inW() / w * u, Math.max(inW() / w * u * 0.6, maxH() / h * u))); const k = W / u, r = P.getBoundingClientRect(), s = st.getBoundingClientRect();
+  XM.jump = ([x, y, w, h]) => { const u = vb.width; set(Math.min(1.35 * u, inW() / w * u, Math.max(Math.min(inW() / w, 0.55) * u, maxH() / h * u))); const k = W / u, r = P.getBoundingClientRect(), s = st.getBoundingClientRect();
     st.scrollLeft += r.left + (x + w / 2) * k - (s.left + s.width / 2); st.scrollTop += r.top + (y + h / 2) * k - (s.top + s.height / 2); };
-  set(XM.view ? 0 : Math.max(inW(), innerWidth <= 820 ? 980 : 0)); st.scrollLeft = st.scrollTop = 0;
+  set(XM.view || (innerWidth > 820 && fit() >= 700) ? 0 : Math.max(inW(), innerWidth <= 820 ? 980 : 0)); st.scrollLeft = st.scrollTop = 0;
   addEventListener("resize", () => set(W));
   st.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopPropagation(); set(W * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 200), e.clientX, e.clientY); }, {passive: false, capture: true});
   if (XM.view) return;
@@ -134,7 +136,7 @@ addEventListener("load", () => {
   const say = bar.querySelector(".xb-say"), rd = bar.querySelector(".xb-read"); let sayT = 0, was = "";
   const tell = (h, bad) => { say.innerHTML = h; say.classList.toggle("bad", !!bad); say.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, bad ? 6000 : 3500); };
   // one sheet at a time; on a wide screen the task and the table are on the page itself, so the page goes to them
-  const sheet = k => { if (!app()) { if (k) (k === "task" ? $("xm-top") : $(c + "tab").closest("section")).scrollIntoView({block: "center"}); return; }
+  const sheet = k => { if (!app()) { if (k) (k === "task" ? $("xm-top") : $(c + "tab").closest("section")).scrollIntoView({block: "nearest"}); return; }
     const now = document.body.dataset.sheet === k ? "" : k; document.body.dataset.sheet = now; bar.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-expanded", b.dataset.s === now)); };
   bar.addEventListener("click", e => { const b = e.target.closest("[data-s]"), r = e.target.closest("[data-p]"); if (b) sheet(b.dataset.s); else if (r) { sheet(""); go(+r.dataset.p); } });
   st.addEventListener("pointerdown", () => { if (document.body.dataset.sheet) sheet(""); }, true);

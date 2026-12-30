@@ -28,6 +28,12 @@ body{margin:0;padding:10px 12px 40px;user-select:none;-webkit-user-select:none}
 #xm-bar button{font:inherit;font-weight:700;font-size:15px;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid #2a6079;background:#12384a;color:#e6f3fb;cursor:pointer}#xm-bar button[aria-expanded=true]{background:#1b5f7d;border-color:#4fb3d9}
 .xb-row,.xb-read{display:flex;gap:8px}.xb-read{margin-bottom:8px}#xm-bar .xb-read button{flex:1;min-height:44px;background:#061a24;font-variant-numeric:tabular-nums}.xb-read bdi{color:#7dffb0;font-size:17px}#xm-bar .xb-rec{flex:1;background:#1f7a5a;border-color:#2fa67c;color:#fff}#xm-n{display:inline-block;min-width:20px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.16);text-align:center}
 .xb-say{margin-bottom:8px;padding:8px 12px;border-radius:10px;background:#134f3a;font-weight:700;font-size:14.5px;line-height:1.6}.xb-say.bad{background:#7a1b14}.xb-say[hidden]{display:none}
+/* on a computer: the task and the table on one side, the whole bench on the other */
+.xm-app .xm-side{display:contents}.xm-wide{height:100vh;height:100dvh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;padding:10px 12px 0!important}
+.xm-wide #fl,.xm-wide #dl{flex:1;min-height:0;display:grid;grid-template:auto auto minmax(0,1fr) auto/clamp(270px,27vw,400px) minmax(0,1fr);gap:0 12px}.xm-wide .xm-side{grid-area:1/1/5/2;overflow:auto;min-height:0;padding-bottom:8px}
+.xm-wide #fl .mrow,.xm-wide #dl .mrow{grid-area:1/2;margin:0 0 8px}.xm-wide .xm-nav{grid-area:2/2;flex-wrap:wrap}.xm-wide #fl .mstage,.xm-wide #dl .mstage{grid-area:3/2;max-height:none;min-height:0;min-width:0}.xm-wide .mread{grid-area:4/2;margin:8px 0 0!important}
+.xm-wide .xm-side .mgrid{display:flex!important;flex-direction:column}.xm-wide .xm-side .mgrid>section:first-child{order:1}.xm-wide .xm-nav .vb{min-height:36px!important}.xm-wide .xb-shut{display:none}@media (max-height:760px){.xm-wide .xm-nav{flex-wrap:nowrap}}
+.xm-wide #xm-bar{position:static;flex:none;margin:8px -12px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.xm-wide .xb-say{flex:1 1 100%;margin:0}.xm-wide .xb-read{margin:0;flex:1}.xm-wide .xb-row{flex:1}
 /* on a phone: the bench takes the whole screen */
 .xm-app{height:100vh;height:100dvh;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;padding:6px 8px 0!important}
 .xm-app #fl,.xm-app #dl{flex:1;min-height:0;display:flex;flex-direction:column}.xm-app #fl .mrow,.xm-app #dl .mrow{flex-wrap:nowrap;overflow-x:auto;margin:0 0 6px;scrollbar-width:none}.xm-app .mrow>*{flex:none}.xm-app .xz{order:-1}.xm-app .mrow .vb{min-height:44px!important}
@@ -105,7 +111,7 @@ body{margin:0;padding:10px 12px 40px;user-select:none;-webkit-user-select:none}
 #dl .mtab{border-collapse:collapse;width:100%;font-size:14px}#dl .mtab th,#dl .mtab td{border:1px solid var(--line);padding:4px 7px;text-align:center}
 </style>
 <script src="/exam/exam-core.js?v=30694cf9"></script>
-<script src="/exam/sim.js?v=a48adec0"></script>
+<script src="/exam/sim.js?v=2e584a40"></script>
 <script src="/assets/vlab-engine.js?v=9c77e220"></script>
 <script src="/assets/vlab-logic.js?v=e5851807"></script>
 <script src="/assets/schem.js?v=1914e246"></script>

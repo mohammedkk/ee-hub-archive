@@ -175,8 +175,8 @@ async def main():
         ok("no script error", not p.errs, p.errs); await p.context.close()
         # 9. a phone, upright and on its side: the bench fills the screen, and one press brings every instrument whole into view
         for lab in ("fund", "del003"):
-            for w, h, need in ((800, 360, .8), (390, 800, .5)):
-                if w == 390: await p.context.close()
+            for w, h, need in ((1366, 680, .4), (800, 360, .8), (390, 800, .5)):
+                if w != 1366: await p.context.close()
                 p = await stu(sim(lab, [3] if lab == "fund" else [4]), w, h); await begin(p); f = await to_sim(p); c = "f" if lab == "fund" else "d"
                 g = await f.evaluate("""c=>{const st=document.querySelector('.mstage'),s=st.getBoundingClientRect(),P=document.getElementById(c+'panel'),A=MHKXM.api,bad=[];
                   A.places.forEach((q,i)=>{document.querySelector(`.xm-nav [data-i="${i}"]`).click();const r=P.getBoundingClientRect(),k=r.width/P.viewBox.baseVal.width,[x,y,w,h]=q[2],cx=r.left+(x+w/2)*k,cy=r.top+(y+h/2)*k,s=st.getBoundingClientRect();
