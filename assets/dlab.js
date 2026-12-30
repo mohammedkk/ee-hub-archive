@@ -601,8 +601,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const sb = () => { $('dsnd').innerHTML = (SND.on ? '🔊 ' : '🔇 ') + bi('الصوت', 'Sound'); }; sb();
   $('dsnd').onclick = () => { SND.on = SND.on ? 0 : 1; store.set('mhk-dlab-snd', SND.on); if (SND.on) { sndInit(); if (S.power) humStart(); snd('sw'); } else humStop(); sb(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) humStop(); else if (S.power && SND.on && SND.ac) humStart(); });
-  if ($('dundo')) { $('dundo').onclick = () => UNDO.undo(); $('dundo').disabled = true; }
-  addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
+  // inside an exam (exam/sim.js) the bench's own step back answers this button: binding it here too would undo twice and put the cord back
+  if ($('dundo') && !XM) { $('dundo').onclick = () => UNDO.undo(); $('dundo').disabled = true; }
+  if (!XM) addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.code === 'KeyZ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '') && !ev.target.isContentEditable) { ev.preventDefault(); UNDO.undo(); } });
   $('dzin').onclick = () => { viewK = Math.min(2.5, viewK * 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   $('dzout').onclick = () => { viewK = Math.max(1, viewK / 1.25); $('dpanel').style.width = (100 * viewK) + '%'; };
   new MutationObserver(renderAll).observe(document.documentElement, {attributes: true, attributeFilter: ['data-lang']});
