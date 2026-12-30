@@ -31,7 +31,8 @@ async def main():
             return next(f for f in p.frames if "sim.html" in f.url)
         async def touch(p, f, sel):
             # bring the part into the middle of the stage, then tap the glass there
-            await f.evaluate("s=>document.querySelector(s).scrollIntoView({block:'center',inline:'center'})", sel); await p.wait_for_timeout(150)
+            await f.evaluate("""s=>{const e=document.querySelector(s),st=e.closest('.mstage'),c=x=>{const r=x.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};   // WebKit does not scroll to a part of an SVG
+              scrollBy(0,st.getBoundingClientRect().top-10);const a=c(e),b=c(st);st.scrollLeft+=a[0]-b[0];st.scrollTop+=a[1]-b[1]}""", sel); await p.wait_for_timeout(150)
             x, y = await f.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel)
             b = await (await p.query_selector("#simx iframe")).bounding_box(); await p.touchscreen.tap(b["x"] + x, b["y"] + y); await p.wait_for_timeout(120)
         api = lambda f: f.evaluate("()=>MHKXM.api.answer()")
