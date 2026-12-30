@@ -67,9 +67,9 @@ C.EXTYPE = {m1: ["امتحانات الشهر الأول", "First monthly exams"
 // may a coordinator of this level grant a leave of this kind and length (days)?
 C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >= 0)) return false; return kind === "hour" ? d <= 1 : d <= C.LEAVE_DAYS[lv]; };
 
-// The department's labs as places: {n name, fl floor, c: the practical courses held there}. The coordinator changes them in «القاعات والأوقات»
+// The department's labs as places: {n name, fl floor, mt: 1 under maintenance (a hall may be too), c: the practical courses held there}. The coordinator changes them in «القاعات والأوقات»
 // (depts/{did}.labs); until then, those of the department this portal began with.
-const LABS0 = {"واسط~الهندسه-الكهربائيه": [["مختبر الإلكترونيك", "مختبر الالكترونيك"], ["مختبر الاتصالات والتقنيات", "مختبر الاتصالات", "مختبر التقنيات"], ["مختبر المكائن", "مختبر المكائن"], ["مختبر الشبكات", "مختبر الشبكات"], ["مختبر الحاسبات المركزي"], ["مختبر الحاسبات الثانوي"], ["مختبر القياسات", "مختبر القياسات", "مختبر الأسس"], ["مختبر الذكاء الاصطناعي والسيرفر"]].map(([n, ...c]) => ({n, fl: "", c}))};
+const LABS0 = {"واسط~الهندسه-الكهربائيه": [["مختبر الإلكترونيك", "مختبر الالكترونيك"], ["مختبر الاتصالات والتقنيات", "مختبر الاتصالات", "مختبر التقنيات"], ["مختبر المكائن", "مختبر المكائن"], ["مختبر الشبكات", "مختبر الشبكات"], ["مختبر الحاسبات المركزي"], ["مختبر الحاسبات الثانوي", "مختبر الحاسبات", "مختبر المعمارية", "مختبر السيطرة"], ["مختبر القياسات", "مختبر القياسات", "مختبر الأسس"], ["مختبر الذكاء الاصطناعي والسيرفر"]].map(([n, ...c]) => ({n, fl: "", c, ...(n === "مختبر الحاسبات المركزي" ? {mt: 1} : {})}))};
 C.labs = d => (d && Array.isArray(d.labs) ? d.labs : (d && LABS0[C.did(d.univ, d.dept)]) || []);
 C.FLOORS = ["الأرضي", "الأول", "الثاني", "الثالث", "الرابع"];
 // «مختبر الكترونيك» and «مختبر الإلكترونيك» are one

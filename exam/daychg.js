@@ -32,6 +32,7 @@ P.live = v => v.st !== "off" && v.st !== "move";
 const sameT = (a, b) => !!(a.te && a.te === b.te) || C.names(a.t).some(n => n.includes(" ") && C.names(b.t).includes(n));
 // who and what is taken at a time: {halls: {key: by whom}, sec, tch}. o = {d, f, e, rid, t, te, skip: the lecture being changed}
 P.taken = (o, cx) => { const r = {halls: {}, sec: null, tch: null}, D = P.day(o.d, cx.tts, cx.chg, cx.dept).filter(v => P.live(v) && over(v, o) && !(o.skip && v.rid === o.skip.rid && v.f === o.skip.f && v.c === o.skip.c && v.d === o.skip.d));
+  [...((cx.dept || {}).halls || []), ...C.labs(cx.dept)].filter(p => p.mt).forEach(p => { r.halls[hallKey(p.n)] = tx("قيد الصيانة", "Under maintenance"); });
   D.forEach(v => { const h = C.placeOf(v, cx.dept); if (h) r.halls[hallKey(h)] = `${v.c} · ${C.rname(v, en())}`; if (v.rid === o.rid) r.sec = v; if ((o.t || o.te) && sameT(o, v)) r.tch = v; });
   ((cx.dept || {}).booked || []).filter(b => b.d === o.d && over(b, o)).forEach(b => { r.halls[hallKey(b.p)] = tx("حجز: ", "Booked: ") + b.n; if (o.rid && b.rid === o.rid) r.sec = r.sec || {c: b.w}; });   // approved bookings (exam/places.js)
   list(cx.exams).filter(e => e.pub).flatMap(e => e.rows || []).filter(e => e.date === o.d && e.from < o.e && o.f < e.to).forEach(e => { (e.halls || []).forEach(h => { r.halls[hallKey(h)] = tx("امتحان ", "Exam: ") + e.c; });
