@@ -66,6 +66,7 @@ textarea{width:100%;font:inherit;font-size:15.5px;color:var(--ink);background:va
 .cmdel{margin-inline-start:auto;font:inherit;font-size:13px;background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline}
 .lfm{display:grid;gap:6px}.lfm input{font:inherit;font-size:16px;color:var(--ink);background:var(--pet2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
 .lnk{font:inherit;font-size:14px;background:none;border:0;color:var(--cu);cursor:pointer;justify-self:start;padding:4px 0}
+.pwm{font-size:13px;font-weight:700;margin:-2px 0 4px;padding:6px 10px;border-radius:10px;border:1px solid}.pwm.no{color:#ffcf8a;border-color:#7a5a1e;background:#2a1f0c}.pwm.ok{color:#9ff0c2;border-color:#1f6b45;background:#0c2a1b}
 .prl{display:grid;gap:8px}.pr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:12px;align-items:center;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .pr:hover{border-color:var(--cu)}.prb{height:8px;border-radius:5px;background:var(--pet2);overflow:hidden}.prb i{display:block;height:100%;background:var(--cu)}
 @media(max-width:600px){.ex li{grid-template-columns:1fr}.pr{grid-template-columns:1fr auto}.prb{grid-column:1/-1;grid-row:2}}

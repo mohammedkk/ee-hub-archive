@@ -49,7 +49,8 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <form id="lf" class="lfm" novalidate>
 <div id="lnmw" hidden><label for="lnm"><span lang="ar">الاسم الكامل</span><span lang="en">Full name</span></label><input id="lnm" autocomplete="name" maxlength="60"></div>
 <label for="lem"><span lang="ar">البريد الإلكتروني</span><span lang="en">Email</span> <small class="lup" hidden><span lang="ar">(إلزامي)</span><span lang="en">(required)</span></small></label><input id="lem" name="username" type="email" autocomplete="username" required dir="ltr">
-<label for="lpw"><span lang="ar">كلمة السر (6 أحرف على الأقل)</span><span lang="en">Password (at least 6 characters)</span></label><input id="lpw" type="password" autocomplete="current-password" minlength="6" required dir="ltr">
+<label for="lpw" id="lpwl"><span lang="ar">كلمة السر</span><span lang="en">Password</span></label><input id="lpw" type="password" autocomplete="current-password" minlength="6" required dir="ltr" passwordrules="minlength: 8; required: lower; required: digit;">
+<div id="lpwm" class="pwm" hidden aria-live="polite"></div>
 <button class="tbtn" type="submit" id="lsub" style="width:100%;justify-content:center;margin-top:6px"><span lang="ar">دخول</span><span lang="en">Sign in</span></button>
 <button class="lnk" type="button" id="lfg"><span lang="ar">نسيت كلمة السر؟</span><span lang="en">Forgot password?</span></button>
 </form>

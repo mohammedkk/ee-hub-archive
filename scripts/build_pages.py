@@ -584,7 +584,8 @@ def login_page():
 <form id="lf" class="lfm" novalidate>
 <div id="lnmw" hidden><label for="lnm">{bi('الاسم الكامل', 'Full name')}</label><input id="lnm" autocomplete="name" maxlength="60"></div>
 <label for="lem">{bi('البريد الإلكتروني', 'Email')} <small class="lup" hidden>{bi('(إلزامي)', '(required)')}</small></label><input id="lem" name="username" type="email" autocomplete="username" required dir="ltr">
-<label for="lpw">{bi('كلمة السر (6 أحرف على الأقل)', 'Password (at least 6 characters)')}</label><input id="lpw" type="password" autocomplete="current-password" minlength="6" required dir="ltr">
+<label for="lpw" id="lpwl">{bi('كلمة السر', 'Password')}</label><input id="lpw" type="password" autocomplete="current-password" minlength="6" required dir="ltr" passwordrules="minlength: 8; required: lower; required: digit;">
+<div id="lpwm" class="pwm" hidden aria-live="polite"></div>
 <button class="tbtn" type="submit" id="lsub" style="width:100%;justify-content:center;margin-top:6px">{bi('دخول', 'Sign in')}</button>
 <button class="lnk" type="button" id="lfg">{bi('نسيت كلمة السر؟', 'Forgot password?')}</button>
 </form>
