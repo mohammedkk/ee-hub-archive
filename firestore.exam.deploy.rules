@@ -225,6 +225,16 @@ service cloud.firestore {
           && request.resource.data.by == email() && request.resource.data.at == request.time;
         allow delete: if crdAt(did, 1);
       }
+      // Changes on one date (exam/daychg.js): cancelled, postponed, another hall or teacher. One document for a section; read as its timetable is.
+      match /ttx/{rid} {
+        allow read: if sees(did) || person();
+        allow create, update: if crdAt(did, 1)
+          && request.resource.data.keys().hasOnly(['stage', 'section', 'shift', 'L', 'by', 'at', 'lg']) && logged()
+          && rid == request.resource.data.stage + '_' + request.resource.data.section + '_' + request.resource.data.shift
+          && request.resource.data.L is list && request.resource.data.L.size() <= 80
+          && request.resource.data.by == email() && request.resource.data.at == request.time;
+        allow delete: if crdAt(did, 1);
+      }
       // Evening-study lecture pay (exam/evepay.js): one form a month for each teacher. The teacher sends their own and may change it until it is
       // approved; the coordinator (not the deputy) sets the hourly rate and approves or returns it, and prepares the paper form of a teacher
       // with no account (te = ''); the head of the department alone gives the last signature. The hours are the teacher's: nobody else edits them.

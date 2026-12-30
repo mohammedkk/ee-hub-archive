@@ -215,3 +215,7 @@ test('a request to verify a student names the student, so the approval is not th
 test('the bell\'s questions: each asks only for what waits for them',async()=>{
   const Q=(u,...w)=>getDocs(query(collection(u===own?as(own):db(u),'problems'),where('st','==','open'),...w,limit(30)));await yes(Q(own,where('to','==','own')));await yes(Q('c1',where('did','==','w~ee')));await yes(Q('tch',where('tch','==',mail('tch'))));await no(Q('ali',where('to','==','own')));await no(Q('far',where('did','==','w~ee')));
   await yes(getDocs(query(collection(db('c1'),D,'repReqs'),where('st','==','new'),limit(30))));await no(getDocs(query(collection(db('ali'),D,'repReqs'),where('st','==','new'),limit(30))))});
+test('changes to the timetable on one date: written by the coordinator or the deputy with a line in the register, read by the department',async()=>{
+  const o={stage:'الأولى',section:'أ',shift:'صباحي',L:[{i:'a',k:'off',d:'2026-12-31',f:'08:30',e:'10:30',c:'x'}]},id='الأولى_أ_صباحي',W=(u,x=o,k=id)=>put(u,D+'/ttx/'+k,st(u,x));
+  await yes(W('c1'));await no(W('tch'));await no(W('ali'));await no(W('far'));await no(W('c1',o,'other'));await no(W('c1',{...o,extra:1}));await no(W('c1',{...o,L:Array(81).fill(o.L[0])}));await no(setDoc(doc(db('c1'),D,'ttx',id),st('c1',o)));
+  await yes(getDoc(doc(db('ali'),D,'ttx',id)));await yes(getDocs(collection(db('tch'),D,'ttx')));await no(getDoc(doc(db('plain'),D,'ttx',id)))});

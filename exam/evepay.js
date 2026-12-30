@@ -30,8 +30,12 @@ P.inTerm = (terms, stage, s) => { const T = ["c1", "c2"].map(k => ((terms || {})
 const his = (c, w) => (w.k && !w.em ? C.names(c.t).includes(w.k) : C.isTch(c, w.em, w.name));   // k: a name as the timetable writes it, for a teacher with no account
 // the lectures of one person in a month. who = {em, name} or {k}; tts = the published timetables; on = ticked at first
 P.build = (ym, tts, dept, who, upto = P.today()) => { const slots = ((dept && dept.slots) || C.dept0.slots)[EVE] || [], out = [];
-  tts.filter(t => t.shift === EVE && t.pub !== false && (!t.ay || t.ay === P.ay(ym))).forEach(t => C.blocks((t.cells || []).filter(c => his(c, who)), slots).filter(b => b.tm).forEach(b => P.dates(ym).forEach(s => { if (s > upto || P.wd(s) !== b.d) return;
-    const q = P.inTerm((dept || {}).terms, t.stage, s); if (q === false) return; const o = holiday(s); out.push({d: s, f: b.tm[0], t: b.tm[1], c: b.c, g: P.group(t), stage: t.stage, k: b.k || "نظري", h: P.hours(b.tm[0], b.tm[1]), r: 0, x: "", on: !o, off: o, free: q === null}); })));
+  // changes on one date (exam/daychg.js, dept.chg): a cancelled or postponed lecture is not claimed, its new time is; a substitute claims what they gave
+  const NOT = {off: {ar: "أُلغيت في هذا التاريخ", en: "Cancelled on this date"}, move: {ar: "أُجّلت إلى موعد آخر", en: "Postponed"}, sub: {ar: "ألقاها أستاذ بديل", en: "Given by a substitute"}};
+  tts.filter(t => t.shift === EVE && t.pub !== false && (!t.ay || t.ay === P.ay(ym))).forEach(t => { const X = (((dept || {}).chg || {})[t.id] || {}).L || [], add = (s, f, e, c, k, q, more) => out.push({d: s, f, t: e, c, g: P.group(t), stage: t.stage, k: k || "نظري", h: P.hours(f, e), r: 0, x: "", on: true, off: null, free: q === null, ...more});
+    C.blocks(t.cells || [], slots).filter(b => b.tm).forEach(b => { const mine = his(b, who); P.dates(ym).forEach(s => { if (s > upto || P.wd(s) !== b.d) return; const x = X.find(y => y.d === s && y.f === b.tm[0] && C.norm(y.c) === C.norm(b.c)), sub = !!x && x.k === "sub" && his({t: x.nt, te: x.ne}, who); if (!mine && !sub) return;
+      const q = P.inTerm((dept || {}).terms, t.stage, s); if (q === false) return; const o = (x && !sub && NOT[x.k]) || holiday(s); add(s, b.tm[0], b.tm[1], b.c, b.k, q, {on: !o, off: o}); }); });
+    X.filter(y => y.k === "move" && y.to.d.slice(0, 7) === ym && y.to.d <= upto && his({t: y.t, te: y.te}, who)).forEach(y => add(y.to.d, y.to.f, y.to.e, y.c, y.kd, true, {x: `مؤجَّلة من ${y.d.split("-").reverse().join("/")}`})); });
   return P.sort(out); };
 P.sort = L => L.sort((a, b) => (a.d + a.f + a.g).localeCompare(b.d + b.f + b.g));
 P.id = r => [r.d, r.f, C.norm(r.c), r.g].join("|");

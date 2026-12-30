@@ -16,6 +16,7 @@ C.LEVELS = [
     ["إرسال القائمة الرسمية للشعبة إلى أساتذة المرحلة، ودعوة طلبتها إلى الشُّعب", "Send a section's official list to that year's teachers and invite its students"],
     ["جلسة مباشرة لجميع طلبة القسم: صفحاتهم تتبع صفحته، والصوت والشاشة عبر Meet أو Zoom أو Teams", "A live session for the whole department: their pages follow his; voice and screen via Meet, Zoom or Teams"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
+    ["إلغاء محاضرة أو تأجيلها أو تبديل قاعتها أو أستاذها في تاريخ محدد، والبحث عن القاعات الشاغرة", "Cancel, postpone, or change the hall or teacher of a lecture on one date; find free halls"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
     ["تكليف ممثل واحد لكل شعبة، والموافقة على طلباته الإدارية أو رفضها", "Name one representative for each section, and approve or refuse their requests"],
     ["لوحة مشاكل المستخدمين: سبب كل مشكلة وخطوات حلها، وتحويل ما يحتاج موافقة إلى المطور", "Users' problems: the cause and steps of each, and passing on what needs the developer's approval"],
