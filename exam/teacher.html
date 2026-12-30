@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b4f6c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="/assets/sub.css">
-<link rel="stylesheet" href="/exam/exam.css?v=ec4b57e8">
+<link rel="stylesheet" href="/exam/exam.css?v=2031e9b5">
 <link rel="stylesheet" href="/exam/desk.css?v=b149d837">
 <script>(()=>{const r=document.documentElement;let l='ar',m='auto';try{l=localStorage.getItem('mhk-lang')||'ar';m=localStorage.getItem('mhk-mode')||'auto'}catch(e){}
 r.dataset.lang=l;r.lang=l;r.dir=l==='ar'?'rtl':'ltr';
@@ -129,6 +129,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <label><span lang="ar">عدد مهامّ المحاكي</span><span lang="en">Simulator tasks</span><input type="number" id="sx-k" value="2" min="1" max="12"></label>
 <label><span lang="ar">وقت كل مهمة (دقيقة)</span><span lang="en">Minutes for each</span><input type="number" id="sx-m" value="8" min="2" max="60"></label></div>
 <p class="lead" id="sx-info" style="margin:10px 0 0"></p>
+<button type="button" class="btn ghost" id="sx-list" style="margin-top:8px;min-height:44px">🧪 <span lang="ar">استعراض المهام وتجربتها</span><span lang="en">See the tasks and try them</span></button>
 <p class="lead" style="margin:6px 0 0"><span lang="ar">لكل طالب مهمة وقيم مختلفة. تُحسب كل مهمة بثلاثة أسئلة: بناء الدائرة، وضبط الأجهزة، والقراءات. يعمل مع طريقة الاتصال «بالإنترنت» فقط، ويُضاف وقت المهام إلى وقت الأسئلة.</span><span lang="en">Each student gets their own task and values. A task counts as three questions: circuit, settings and readings. Online connection only; the tasks' time is added to the questions' time.</span></p></div></div>
 <div style="margin-top:14px"><b style="font-size:14.5px"><span lang="ar">طريقة الاتصال</span><span lang="en">Connection</span></b>
 <div class="chk" style="margin-top:8px"><label><input type="radio" name="mode" value="both" checked> <span lang="ar">🔀 كلاهما (يُنصح به): من عنده إنترنت تصلك إجاباته تلقائياً، ومن ليس عنده يعرض لك باركود نتيجته</span><span lang="en">🔀 Both (recommended): students with internet are sent automatically, others show you a result code</span></label>
@@ -337,6 +338,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="/exam/exam-core.js?v=42ca275b"></script>
 <script src="/exam/simtasks.js?v=16a32279"></script>
 <script src="/exam/sim-judge.js?v=a4cc9432"></script>
+<script src="/exam/sim-teacher.js?v=0541cdb5"></script>
 <script src="/exam/guard.js?v=0d7cca86"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
@@ -354,7 +356,7 @@ r.dataset.theme=(m==='dark'||(m==='auto'&&(h<6||h>=17)))?'dark':'light'})()</scr
 <script src="/exam/crd-core.js?v=11874038"></script>
 <script src="/assets/merit.js"></script>
 <script src="/exam/autolists.js?v=a8f90d9a"></script>
-<script src="/exam/teacher.js?v=4c9842a7"></script>
+<script src="/exam/teacher.js?v=2184feea"></script>
 <script src="/exam/decide.js?v=505007a2"></script>
 <script src="/exam/match-admin.js?v=d1a604c4"></script>
 <script src="/exam/role-perms.js?v=178eb422"></script>
