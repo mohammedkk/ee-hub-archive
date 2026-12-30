@@ -499,7 +499,8 @@ function table() {
 function announce(r) { const f = nets(), j = E.cols.map((c, k) => judge(r, k)); window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, need: 1, zero: r.v.every(v => v === null || Math.abs(v) <= 1e-9) && !j.some(x => x[0] === '❌'),
   wired: E.w.every(([a, b]) => f(a) === f(b)) && setItems().filter((x, k) => k < ['M1', 'M2'].filter(n => (E.set || {})[n]).length).every(x => x[1]),
   ok: r.v.some(v => v !== null && Math.abs(v) > 1e-9) && !j.some(x => x[0] === '❌') && (!E.th || j.some(x => x[0] === '✅'))}})); }
-function record() { const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); const sn = xmSnap(), l = rows.slice().reverse().find(r => r.s); if (!l || JSON.stringify(l.s) !== JSON.stringify(sn)) r0.s = sn; rows.push(r0); save(); table(); snd('rec'); return XM.push(); } rows.push(r0); announce(r0); save(); table(); snd('rec'); if (window.XLABR) window.XLABR.onRecord(rows.filter(r => r.e === E.id).length); }
+const xmFull = () => { if (!XM || rows.length < 100) return false; snd('warn'); $('fstat').insertAdjacentHTML('afterbegin', `<span class="chip bad">⛔ ${tx('سجّلت 100 قراءة، وهو الحد الأعلى. امسح الجدول إذا أردت تسجيل غيرها.', '100 readings is the most. Clear the table to record others.')}</span>`); return true; };   // an answer must stay small enough for the server
+function record() { if (xmFull()) return; const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); const sn = xmSnap(), l = rows.slice().reverse().find(r => r.s); if (!l || JSON.stringify(l.s) !== JSON.stringify(sn)) r0.s = sn; rows.push(r0); save(); table(); snd('rec'); return XM.push(); } rows.push(r0); announce(r0); save(); table(); snd('rec'); if (window.XLABR) window.XLABR.onRecord(rows.filter(r => r.e === E.id).length); }
 
 
 /* ---------------- inside an exam (exam/sim.js): the task's own values, and three points for the teacher ----------------

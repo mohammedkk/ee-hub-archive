@@ -1422,7 +1422,7 @@ function drawRows(list, weight) {
     if (T.sess.mode === "on") T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.pok).update({photoOk: ok === null ? firebase.firestore.FieldValue.delete() : false});
     else T.sess.regradeOff(b.dataset.pok, ok === null ? undefined : false); });
   $("s-csv").onclick = () => X.csv([[ar() ? "الاسم" : "Name", ar() ? "المرحلة" : "Stage", ar() ? "الصحيح" : "Correct", ar() ? "من" : "Of", ar() ? "الدرجة" : "Mark", ar() ? "من" : "Out of", ar() ? "العملي" : "Practical", ar() ? "من" : "Of", ar() ? "النظري" : "Theory", ar() ? "من" : "Of", ar() ? "مرات الخروج" : "Exits", ar() ? "اللوحة" : "Board", ar() ? "ملاحظة" : "Note", ar() ? "سجل الجهاز" : "Device log"],
-    ...list.map(r => [r.name, r.stage, r.score ?? "", r.total ?? "", r.mark ?? "", weight, r.sP ?? "", r.nP ?? "", r.sT ?? "", r.nT ?? "", r.exits || 0, r.board || "", r.forced === "exits" ? (ar() ? "سُلّم تلقائياً بسبب الخروج" : "auto-submitted: exits") : r.forced === "teacher" ? (ar() ? "أنهاه المراقب: " : "ended by the invigilator: ") + X.endWhy(r, !ar()) : r.forced === "time" ? (ar() ? "انتهى الوقت" : "time up") : "", GUARD.teacher.text(r)]), ...(T.sess.away || []).map(x => [x.name, "", "", "", "", weight, "", "", "", "", "", "", ar() ? "لم يدخل" : "absent"])], `exam-${T.sess.code}.csv`);
+    ...list.map(r => [r.name, r.stage, r.score ?? "", r.total ?? "", r.mark ?? "", weight, r.sP ?? "", r.nP ?? "", r.sT ?? "", r.nT ?? "", r.exits || 0, r.board || "", (r.forced === "exits" ? (ar() ? "سُلّم تلقائياً بسبب الخروج" : "auto-submitted: exits") : r.forced === "teacher" ? (ar() ? "أنهاه المراقب: " : "ended by the invigilator: ") + X.endWhy(r, !ar()) : r.forced === "time" ? (ar() ? "انتهى الوقت" : "time up") : "") + (Object.keys(r.ans || {}).some(k => /^sim-/.test(k) && (X.simAns(r.ans[k]) || {}).chk === "fix") ? (ar() ? " · مهمة محاكي لا تطابق إعادة التنفيذ" : " · a simulator task differs when run again") : ""), GUARD.teacher.text(r)]), ...(T.sess.away || []).map(x => [x.name, "", "", "", "", weight, "", "", "", "", "", "", ar() ? "لم يدخل" : "absent"])], `exam-${T.sess.code}.csv`);
 }
 // is this attempt one of the expected people? by account, by the email they scanned the QR with, or by name
 const here = (r, exp) => { const em = ((T.sess.inBy || {})[r.uid] || {}).email; return exp.some(x => (x.uid && x.uid === r.uid) || (em && x.em === em) || x.name === r.name); };
@@ -1551,7 +1551,9 @@ function simPaper(q, v, i) {
 function simView(q, v, btn) {
   const box = btn.nextElementSibling; if (box.childElementCount) { box.innerHTML = ""; return; }
   document.querySelectorAll("[data-simb]").forEach(x => { x.innerHTML = ""; });
-  window.MHKSIM = {q, state: X.simAns(v), view: 1}; box.innerHTML = `<iframe src="/exam/sim.html" title="simulator" style="width:100%;height:560px;border:1px solid rgba(127,127,127,.4);border-radius:12px;margin-top:8px"></iframe>`;
+  // the circuit the last reading was taken on, when the board was changed or cleared after it
+  const o = X.simAns(v), r = (Array.isArray(o.rows) ? o.rows : []).filter(x => x && x.s && Array.isArray(x.s.w)).pop(), rec = r && JSON.stringify(r.s.w) !== JSON.stringify(o.cords);
+  window.MHKSIM = {q, state: rec ? {...o, cords: r.s.w, S: r.s.S || o.S, tb: r.s.tb || o.tb} : o, view: 1}; box.innerHTML = (rec ? `<p class="msg">ℹ️ ${bi("هذه الدائرة التي سُجّلت عليها آخر قراءة. غيّر الطالب أسلاكه أو رفعها بعدها.", "This is the circuit the last reading was taken on. The student changed or removed the cords after it.")}</p>` : "") + `<iframe src="/exam/sim.html" title="simulator" style="width:100%;height:560px;border:1px solid rgba(127,127,127,.4);border-radius:12px;margin-top:8px"></iframe>`;
 }
 function expsHTML(cfg) {
   const b = T.banks[cfg.bank], ex = (b && b.experiments) || {};

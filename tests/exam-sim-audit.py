@@ -76,6 +76,14 @@ async def main():
         ok("no connection: the student is told and the task's time has not started", "لم يبدأ بعد" in await p.inner_text("#sim-q") and await p.evaluate(k) == 0)
         await p.unroute("**/exam/sim.html"); await p.tap("#sim-q [data-again]"); await p.wait_for_timeout(2500)
         ok("another try opens the bench and starts the time", any("sim.html" in f.url for f in p.frames) and await p.evaluate("()=>!!document.querySelector('#simx iframe').contentWindow.MHKXM.api&&document.getElementById('sim-q').hidden") and await p.evaluate(k) == 1); await p.context.close()
+        # extra minutes from the teacher reach the open task's own clock, and a question's own clock
+        for qt in (0, 60):
+            p = await stu(sim("fund", [1], **({"qt": qt} if qt else {}))); await begin(p); f = await to_sim(p); sec = "()=>{const [m,s]=document.getElementById('sim-t').textContent.split(':').map(Number);return m*60+s}"; t0 = await p.evaluate(sec)
+            await p.evaluate("EXA.firestore().collection('exams').doc('E1').collection('att').doc('s1').update({extra:5})"); await p.wait_for_timeout(1300); t1 = await p.evaluate(sec)
+            ok(f"five more minutes reach the open task ({'a clock per question' if qt else 'one clock'})", 285 <= t1 - t0 <= 301, (t0, t1))
+            if not qt:
+                await f.evaluate("()=>{for(let i=0;i<130;i++)document.getElementById('frec').click()}"); ok("recording stops at 100 readings", len((await api(f))["rows"]) == 100)
+            ok("no script error", not p.errs, p.errs); await p.context.close()
         # 4. the digital trainer
         p = await stu(sim("del003", [4])); await begin(p); f = await to_sim(p); io = await f.evaluate("()=>MHKXM.q.io"); print("  digital", io); a, y = io["i"][0], io["o"][0]
         for x, z in (("VCC", "not1.14"), ("GND", "not1.7"), (a, "not1.1"), ("not1.2", y)):
@@ -100,6 +108,7 @@ async def main():
             for x in o["rows"]:
                 if x.get("s"): x["s"]["w"] = fix(x["s"]["w"])
             o["done"] = 1; rows[u] = answers(o)[kind]
+            if u == "s1": rows[u] = {**rows[u], "cords": []}   # the board was cleared after recording
         sd = sim("del003", [4], review=0); sd["exam"]["examBanks/b"] = {"ownerEmail": "crd@x.iq", "json": json.dumps(bank)}
         at = lambda u, n: {"ids": dict(zip(("s1", "s2", "s3"), (x[1] for x in g)))[u], "uid": u, "name": n, "stage": "1", "joined": N, "started": N, "ans": {"sim-1": json.dumps(rows[u])}, "exits": 0, "done": True, "doneAt": N}
         for u, n in (("s1", "زينب علي حسن"), ("s2", "حسن كريم عبد"), ("s3", "مريم سعد جاسم")): sd["exam"][f"exams/E1/att/{u}"] = at(u, n)
@@ -109,8 +118,10 @@ async def main():
         ok("dashboard: a forged answer is corrected and marked", a["s2"].get("score") == 0 and "لا تطابق إعادة التنفيذ" in t["s2"], (t["s2"], a["s2"].get("score")))
         ok("dashboard: an answer without its circuits stands, and the teacher is told", a["s3"].get("score") == 3 and "لم يُتحقق" in t["s3"], (t["s3"], a["s3"].get("score")))
         await p.click("[data-see=s2]"); t = await p.inner_text("dialog[open]"); ok("dashboard: the paper says what was claimed and what is counted", "أرسل 3 من 3" in t, t[:300])
+        await p.evaluate("document.querySelector('dialog[open]').close()"); await p.click("[data-see=s1]"); await p.click("dialog[open] [data-simv]"); await p.wait_for_timeout(2500); n = await next(f for f in p.frames if "sim.html" in f.url).evaluate("()=>MHKXM.api.edit.cords.length")
+        ok("dashboard: a board cleared after recording is shown as it was when recorded", n == 4 and "سُجّلت عليها آخر قراءة" in await p.inner_text("dialog[open]"), n)
         if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"])
-        ok("no script error, nothing left behind", not p.errs and not await p.query_selector("body > iframe"), p.errs)
+        ok("no script error, nothing left behind", not p.errs and not await p.query_selector("body > iframe[aria-hidden]"), p.errs)
         await p.context.close(); await br.close()
     print(f"{fails} problems"); sys.exit(1 if fails else 0)
 asyncio.run(main())

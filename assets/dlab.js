@@ -437,7 +437,9 @@ function table() {
   const b = rows.filter(r => r.e === E.id).map((r, k) => `<tr><td>${k + 1}</td>${r.i.map(v => `<td>${v}</td>`).join('')}${r.o.map(v => `<td>${v}</td>`).join('')}${E.fx && !XM ? `<td>${r.ok ? '✅' : '❌ ' + r.th.join('')}</td>` : ''}</tr>`).join('');
   $('dtab').innerHTML = h + `<tbody>${b || `<tr><td colspan="${E.ins.length + E.outs.length + 2}">${tx('لا توجد قراءات بعد', 'No readings yet')}</td></tr>`}</tbody>`;
 }
+const xmFull = () => { if (!XM || rows.length < 100) return false; snd('warn'); xmMsg = {t: Date.now() + 6000, h: `<span class="chip bad" style="white-space:normal">⛔ ${tx('سجّلت 100 قراءة، وهو الحد الأعلى. امسح الجدول إذا أردت تسجيل غيرها.', '100 readings is the most. Clear the table to record others.')}</span>`}; return true; };   // an answer must stay small enough for the server
 function record() {
+  if (xmFull()) return;
   if (!S.power || !R) return;
   // in an exam a lamp of the task that is not wired would be written as 0: say so instead of recording it
   if (XM) { const f3 = nets(J, cords), loose = E.outs.filter(o => !cords.some(c => c.some(j => f3(j) === f3(o))));

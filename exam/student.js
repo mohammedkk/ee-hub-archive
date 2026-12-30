@@ -289,7 +289,7 @@ $("b-start").onclick = async () => {
         if (!a.ids) return ref.update({ids: S.paper.map(q => q.id)}); }).catch(() => { if (tries < 8 && !S.done) setTimeout(() => stamp(tries + 1), 3000); });
       stamp(0);
       S.ref = ref;
-      S.unsub.push(ref.onSnapshot(d => { const a = d.data(); if (a && S.ex.qt && typeof a.cur === "number") { if (a.cur > S.cur) { S.cur = a.cur; LS.set("exam-cur-" + S.sid, S.cur); if (!S.done) render(); } if (a.cur === S.cur && a.qAt && a.qAt.toMillis) { S.qAt = a.qAt.toMillis(); S.qAtCur = a.cur; } } if (a && (a.extra || 0) !== (S.extra || 0)) { const more = (a.extra || 0) - (S.extra || 0); S.extra = a.extra || 0; setEnd(); if (more > 0 && !S.done) moreTime(more); } if (a && a.done && !S.done) { S.done = true; leaveExam(); finishedView(a); } }));
+      S.unsub.push(ref.onSnapshot(d => { const a = d.data(); if (a && S.ex.qt && typeof a.cur === "number") { if (a.cur > S.cur) { S.cur = a.cur; LS.set("exam-cur-" + S.sid, S.cur); if (!S.done) render(); } if (a.cur === S.cur && a.qAt && a.qAt.toMillis) { S.qAt = a.qAt.toMillis(); S.qAtCur = a.cur; } } if (a && (a.extra || 0) !== (S.extra || 0)) { const more = (a.extra || 0) - (S.extra || 0); S.extra = a.extra || 0; setEnd(); if (more > 0 && !S.done) { moreHere(more); moreTime(more); } } if (a && a.done && !S.done) { S.done = true; leaveExam(); finishedView(a); } }));
     } else {
       const prev = LS.get("exam-off-" + S.sid);
       if (prev && prev.started && prev.name === S.name) { S.ans = prev.ans || {}; S.photo = prev.photo || null; S.exits = (prev.exits || 0) + (prev.left ? 0 : 1); S.end = prev.end; }
@@ -303,6 +303,13 @@ $("b-start").onclick = async () => {
   }
 };
 // the teacher gave this student more time
+// extra minutes also reach the clock of the question the student is on: a simulator task, or any question with a clock of its own
+const qxKey = () => "exam-qx-" + S.sid + "-" + S.cur;
+function moreHere(m) {
+  if (!S.paper) return; const q = S.paper[S.cur];
+  if (S.ex.qt) return LS.set(qxKey(), (LS.get(qxKey()) || 0) + m * 60000);
+  if (q && q.v2 && !S.ans[q.id]) { const k = simEndKey(q), e = LS.get(k); if (e) LS.set(k, Math.max(e, Date.now()) + m * 60000); if (!SIM.q && e) render(); }
+}
 function moreTime(m) { const t = document.createElement("p"); t.className = "msg ok xmore"; t.setAttribute("role", "status"); t.innerHTML = bi(`⏱️ أضاف لك الأستاذ ${m} ${m > 10 ? "دقيقة" : "دقائق"}.`, `⏱️ The teacher gave you ${m} more minutes.`); $("exam").appendChild(t); setTimeout(() => t.remove(), 7000); }
 const saveLocal = extra => { const k = "exam-off-" + S.sid, o = LS.get(k) || {}; LS.set(k, {...o, name: S.name, stage: S.stage, board: S.board || "", ans: S.ans, exits: S.exits, end: S.end, ids: S.paper && S.paper.map(q => q.id), ...extra}); };
 
@@ -525,7 +532,8 @@ function finishSim(by) {
 // per-question time (S.ex.qt seconds for theory, four times that for practical); the deadline of each question
 // is kept on the device so leaving and coming back does not give a fresh clock
 const qSec = q => q.v2 ? q.m * 60 : (S.ex.qt || 0) * (((q.c || "p") === "p" || /^prac|^sim/.test(q.ty || "")) ? 4 : 1);
-const qEnd = () => { if (S.qAt && S.qAtCur === S.cur) return S.qAt + qSec(S.paper[S.cur]) * 1000;
+const qEnd = () => qEnd0() + (LS.get(qxKey()) || 0);
+const qEnd0 = () => { if (S.qAt && S.qAtCur === S.cur) return S.qAt + qSec(S.paper[S.cur]) * 1000;
   const k = "exam-qend-" + S.sid + "-" + S.cur; let e = LS.get(k); if (!e) { e = Date.now() + qSec(S.paper[S.cur]) * 1000; LS.set(k, e); } return e; };
 function tick() {
   if (S.done) return;
