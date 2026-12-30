@@ -73,6 +73,33 @@ async def main():
                 await touch(p, f, f'.dj[data-j="{q[0]}"]')
         await touch(p, f, ".pwr"); await p.wait_for_timeout(300); await f.tap("#drec"); await touch(p, f, f'.sw[data-s="{int(a[1:]) - 1}"]'); await p.wait_for_timeout(300); await f.tap("#drec"); await p.wait_for_timeout(300)
         d = await api(f); ok("digital trainer: a NOT gate wired, supplied and recorded by touch alone", d["k"] == [1, 1, 1] and len(d["cords"]) == 4, d); ok("no script error", not p.errs, p.errs)
+        full = await f.evaluate("()=>MHKXM.finish()"); await p.context.close()
+        # 5. the teacher's dashboard marks the tasks itself: a true answer, a forged one, and one from before the circuits were kept
+        def answers(o):
+            bad = json.loads(json.dumps(o)); old = json.loads(json.dumps(o))
+            for x in bad["rows"]:
+                if x.get("s"): x["s"]["w"] = []
+            bad["cords"] = bad["cords"][:1]; [x.pop("s", None) for x in old["rows"]]; return o, bad, old
+        # each student's switches and lamps come from their own seed, so each paper is answered for its own task
+        p = await stu(sim("del003", [4])); bank = {"id": "b", "lab": "digital", "title": {"ar": "التقنيات", "en": "Digital"}, "subject": {"ar": "التقنيات", "en": "Digital"}, "experiments": {"4": ["بوابة NOT", "NOT gate"]}, "questions": [{"id": f"t{i}", "x": 4, "c": "t", "ty": "tf", "t": f"س{i}", "a": True} for i in range(8)]}
+        g = await p.evaluate("""b=>{const X=EXAM,c={...__Sexam()['exams/E1'],review:0};return ['s1','s2','s3'].map(u=>[X.simTasks(c.prac.sim,'E1:'+u)[0].io,X.assessPaper(b,c,'E1:'+u,null,{}).ids])}""", bank); await p.context.close()
+        base = json.loads(full); rows = {}
+        for u, (jo, _), kind in zip(("s1", "s2", "s3"), g, (0, 1, 2)):
+            m = {io["i"][0]: jo["i"][0], io["o"][0]: jo["o"][0]}; o = json.loads(full); fix = lambda w: [[m.get(j, j) for j in c] for c in w]; o["cords"] = fix(o["cords"])
+            for x in o["rows"]:
+                if x.get("s"): x["s"]["w"] = fix(x["s"]["w"])
+            o["done"] = 1; rows[u] = answers(o)[kind]
+        sd = sim("del003", [4], review=0); sd["exam"]["examBanks/b"] = {"ownerEmail": "crd@x.iq", "json": json.dumps(bank)}
+        at = lambda u, n: {"ids": dict(zip(("s1", "s2", "s3"), (x[1] for x in g)))[u], "uid": u, "name": n, "stage": "1", "joined": N, "started": N, "ans": {"sim-1": json.dumps(rows[u])}, "exits": 0, "done": True, "doneAt": N}
+        for u, n in (("s1", "زينب علي حسن"), ("s2", "حسن كريم عبد"), ("s3", "مريم سعد جاسم")): sd["exam"][f"exams/E1/att/{u}"] = at(u, n)
+        p = await page(br, TCH, sd, "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_selector("#s-rows tr[data-u=s1]")
+        await p.wait_for_timeout(9000); t = {u: await p.inner_text(f"#s-rows tr[data-u={u}]") for u in rows}; a = {u: await p.evaluate("u=>__Sexam()['exams/E1/att/'+u]", u) for u in rows}
+        ok("dashboard: a true answer keeps its points, without a warning", a["s1"].get("score") == 3 and "إعادة التنفيذ" not in t["s1"] and "لم يُتحقق" not in t["s1"], (t["s1"], a["s1"].get("score")))
+        ok("dashboard: a forged answer is corrected and marked", a["s2"].get("score") == 0 and "لا تطابق إعادة التنفيذ" in t["s2"], (t["s2"], a["s2"].get("score")))
+        ok("dashboard: an answer without its circuits stands, and the teacher is told", a["s3"].get("score") == 3 and "لم يُتحقق" in t["s3"], (t["s3"], a["s3"].get("score")))
+        await p.click("[data-see=s2]"); t = await p.inner_text("dialog[open]"); ok("dashboard: the paper says what was claimed and what is counted", "أرسل 3 من 3" in t, t[:300])
+        if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"])
+        ok("no script error, nothing left behind", not p.errs and not await p.query_selector("body > iframe"), p.errs)
         await p.context.close(); await br.close()
     print(f"{fails} problems"); sys.exit(1 if fails else 0)
 asyncio.run(main())

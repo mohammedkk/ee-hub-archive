@@ -499,7 +499,7 @@ function table() {
 function announce(r) { const f = nets(), j = E.cols.map((c, k) => judge(r, k)); window.dispatchEvent(new CustomEvent('lab-rec', {detail: {e: E.id, need: 1, zero: r.v.every(v => v === null || Math.abs(v) <= 1e-9) && !j.some(x => x[0] === '❌'),
   wired: E.w.every(([a, b]) => f(a) === f(b)) && setItems().filter((x, k) => k < ['M1', 'M2'].filter(n => (E.set || {})[n]).length).every(x => x[1]),
   ok: r.v.some(v => v !== null && Math.abs(v) > 1e-9) && !j.some(x => x[0] === '❌') && (!E.th || j.some(x => x[0] === '✅'))}})); }
-function record() { const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); rows.push(r0); save(); table(); snd('rec'); return XM.push(); } rows.push(r0); announce(r0); save(); table(); snd('rec'); if (window.XLABR) window.XLABR.onRecord(rows.filter(r => r.e === E.id).length); }
+function record() { const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); const sn = xmSnap(), l = rows.slice().reverse().find(r => r.s); if (!l || JSON.stringify(l.s) !== JSON.stringify(sn)) r0.s = sn; rows.push(r0); save(); table(); snd('rec'); return XM.push(); } rows.push(r0); announce(r0); save(); table(); snd('rec'); if (window.XLABR) window.XLABR.onRecord(rows.filter(r => r.e === E.id).length); }
 
 
 /* ---------------- inside an exam (exam/sim.js): the task's own values, and three points for the teacher ----------------
@@ -508,11 +508,28 @@ function record() { const r0 = rowFrom(); if (XM) { r0.k = xmRow(r0); rows.push(
 let XTH = null;
 const partVals = w => w.flat().map(id => id.split('.')[0]).filter((id, k, a) => a.indexOf(id) === k && BMAP[id]).map(id => BMAP[id].val).sort((a, b) => a - b).join();
 const meterCols = () => E.cols.map((c, k) => k).filter(k => E.cols[k].src === 'meter');
+// what a reading was taken on, kept with it (once for all the readings that share it), so that the teacher's page can take it again
+const xmSnap = () => { const s = {}; Object.keys(S).forEach(k => { if (k !== 'sw') s[k] = S[k]; }); s.v0 = S.sw.v0; return {w: cords.map(c => c.slice()), S: s}; };
+// an answer comes from a student's phone: only known instruments with values of the right kind are taken from it
+function xmClean(o) { const d = init(), out = {}; Object.keys(d).forEach(k => { const v = (o || {})[k]; if (k === 'sw') return; if (typeof d[k] === 'number' ? typeof v === 'number' && isFinite(v) : typeof v === 'string' && Object.prototype.hasOwnProperty.call(VL.DIALS, v)) out[k] = v; }); return out; }
+const xmCords = w => (Array.isArray(w) ? w : []).filter(c => Array.isArray(c) && JX[c[0]] && JX[c[1]]).slice(0, 200).map(c => [c[0], c[1]]);
+// the teacher's page takes every reading again on the student's own circuit and marks the task itself
+function xmJudge(a) {
+  let sn = null, un = 0, bad = 0; const num = x => typeof x === 'number' && isFinite(x), out = [];
+  const set = (w, s, t) => { cords = xmCords(w); S = Object.assign(init(), xmClean(s), {sw: {run: 0, t: t || 0, v0: num((s || {}).v0) ? s.v0 : 0}}); RES = null; TS = {}; dirty = true; for (let i = 0; i < 3; i++) { dirty = true; solveNow(0.01); } };
+  (Array.isArray(a.rows) ? a.rows : []).slice(0, 400).forEach(r => { if (!r || !Array.isArray(r.v)) { bad++; return; } if (r.s) sn = r.s; if (!sn) { un++; return; }
+    set(sn.w, sn.S, E.cap && num(r.v[0]) ? r.v[0] : 0); const n = rowFrom(), near = (x, y) => !num(x) || !num(y) ? !num(x) && !num(y) : Math.abs(x - y) <= Math.max(Math.abs(y) * 0.02, 1e-6);
+    // a capacitor's voltage depends on the moment: its reading is held against the curve of the circuit instead
+    if (E.cap) { if (!r.v.every(num) || r.v[0] < 0) { bad++; return; } n.v = r.v.slice(); } else if (!n.v.every((y, k) => near(r.v[k], y))) { bad++; return; }
+    n.k = xmRow(n); out.push(n); });
+  rows = out; set(a.cords, a.S, 0);
+  return {k: xmAnswer().k, un, bad};
+}
 function xmStart(d) {
   E = Object.assign({}, E, {set: Object.assign({}, E.set, XM.q.set)});
   if (E.rmeas) { const keep = cords; cords = E.w; XTH = rowFrom().th; cords = keep; }   // the right resistance does not follow what the student connects
-  if (XM.view && d.S) Object.assign(S, d.S);
-  XM.api = {rows: () => rows.length, circuit: () => fCircuit(E), answer: xmAnswer};
+  if (XM.view && d.S) Object.assign(S, xmClean(d.S));
+  XM.api = {rows: () => rows.length, circuit: () => fCircuit(E), answer: xmAnswer, judge: xmJudge};
 }
 function xmRow(r) {
   const f = nets(), st = E.set || {}, wired = E.w.every(([a, b]) => f(a) === f(b)), th = XTH || r.th || [], M = meterCols().filter(k => th[k] !== null && th[k] !== undefined);
@@ -523,7 +540,7 @@ function xmRow(r) {
   return [wired || same ? 1 : 0, set && cords.length ? 1 : 0, wired || same ? ok : 0];
 }
 function xmAnswer() {
-  if (XM.view) return {k: xmRow(rowFrom())};
+  if (XM.view && !XM.judging) return {k: xmRow(rowFrom())};
   let k = [0, 0, 0]; const R = rows.filter(r => r.k);
   if (E.cap) { if (R.length) k = [Math.max(...R.map(r => r.k[0])), Math.max(...R.map(r => r.k[1])), Math.min(1, new Set(R.filter(r => r.k[2] === 1).map(r => r.v[0].toFixed(1))).size / 3)]; }
   else R.forEach(r => { if (r.k[0] + r.k[1] + r.k[2] > k[0] + k[1] + k[2]) k = r.k; });
@@ -707,7 +724,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (/[?&]exam=1/.test(location.search) && window.parent === window) { $('fl').innerHTML = `<p class="note" style="font-size:18px">${tx('هذه مهمة امتحان: تُؤدّى من شاشة الامتحان فقط.', 'This is an exam task: it is done from the exam screen only.')}</p>`; return; }
   // exam mode (الامتحان الأونلاين المدمج بالمحاكي): opened inside the exam page with ?exam=1&task=…
   const XQ = new URLSearchParams(location.search), XT = (() => { try { return XQ.get('exam') && window.parent !== window ? JSON.parse(decodeURIComponent(escape(atob(XQ.get('task') || '')))) : null; } catch (e) { return null; } })();
-  const d = XM ? XM.state : store.get('mhk-flab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.S) Object.assign(S, d.S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, f1: 0, f2: 0, sw: {run: 0, t: 0, v0: 0}});
+  const d = XM ? XM.state : store.get('mhk-flab2', {}); E = EXPS.find(x => x.id === (XM ? XM.q.e : d.e)) || EXPS[0]; rows = d.rows || []; if (d.S) Object.assign(S, XM ? xmClean(d.S) : d.S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, f1: 0, f2: 0, sw: {run: 0, t: 0, v0: 0}});
   cords = (d.cords || []).filter(([a, b]) => JX[a] && JX[b]);
   const qe = !XM && new URLSearchParams(location.search).get('e'); if (qe) { const m = EXPS.find(x => x.id === qe) || EXPS.find(x => x.id.startsWith(qe)); if (m) E = m; }
   if (XT) examMode(XT);
