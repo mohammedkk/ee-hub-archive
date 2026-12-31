@@ -878,15 +878,17 @@ function bankEditor(em) {
   };
   $("be-save").onclick = async () => {
     if (!ensure()) return; if (!B.questions.length) return say(bi("أضف سؤالاً واحداً على الأقل.", "Add at least one question."));
-    try { const {key, pack} = await X.makePack(B); B.key = key;
+    // a bank whose pack is among the site's files would still be read from there: the changed bank is saved as a copy of its own
+    try { let copy = ""; if (T.banks[B.id] && await X.sitePack(B.id)) { copy = B.title.ar; delete B.key; B.id = "t" + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(3)), v => v.toString(16).padStart(2, "0")).join(""); if (Object.values(T.banks).some(k => k.title.ar === B.title.ar)) B.title = {ar: B.title.ar + " (نسخة معدّلة)", en: B.title.en + " (edited)"}; }
+      const {key, pack} = await X.makePack(B); B.key = key;
       await T.db.collection("examPacks").doc(B.id).set({...pack, ownerEmail: em, at: firebase.firestore.FieldValue.serverTimestamp()});
       await T.db.collection("examBanks").doc(B.id).set({json: JSON.stringify(B), title: B.title, count: B.questions.length, ownerEmail: em, subject: B.subject || "", updated: firebase.firestore.FieldValue.serverTimestamp()});
       T.banks[B.id] = JSON.parse(JSON.stringify(B)); if (T.allowed && !T.allowed.includes(B.id)) T.allowed.push(B.id); /* bank content is not persisted on the browser */
       drawBanks(); pick(); $("be-pick").value = B.id;
-      say(bi(`✅ حُفظ البنك (${B.questions.length} سؤالاً) وصار متاحاً في «امتحان جديد».`, `✅ Saved (${B.questions.length} questions); available in New exam.`), true);
+      say(bi(`✅ حُفظ البنك (${B.questions.length} سؤالاً) وصار متاحاً في «امتحان جديد».${copy ? ` حُفظ نسخةً مستقلة باسم «${esc(B.title.ar)}»، وبقي البنك الأصلي كما هو.` : ""}`, `✅ Saved (${B.questions.length} questions); available in New exam.`), true);
     } catch (e) { say(esc(e.code || e.message || String(e))); }
   };
-  pick(); load("");
+  pick(); load(""); T.bankPick = () => { const v = $("be-pick").value; pick(); $("be-pick").value = T.banks[v] ? v : ""; };   // a bank imported or deleted shows here at once
 }
 
 // ---------- banks ----------
@@ -961,10 +963,10 @@ $("b-file").onchange = async e => {
     if (!T.db || !T.user || !navigator.onLine) throw new Error("online-required");
     b.ownerEmail = lowE(T.user.email);
     // a bank whose encrypted pack is not among the site's files gets one in the database, or its students could not open the exam
-    if (!(await fetch(`/exam/banks/${encodeURIComponent(b.id)}.pack.json`, {method: "HEAD"}).then(r => r.ok, () => false))) {
+    if (!(await X.sitePack(b.id))) {
       const {pack} = await X.makePack(b); await T.db.collection("examPacks").doc(b.id).set({...pack, ownerEmail: b.ownerEmail, at: firebase.firestore.FieldValue.serverTimestamp()}); }
     await T.db.collection("examBanks").doc(b.id).set({json: JSON.stringify(b), title: b.title, count: b.questions.length, ownerEmail: b.ownerEmail, updated: firebase.firestore.FieldValue.serverTimestamp()});
-    T.banks[b.id] = b; if (T.allowed && !T.allowed.includes(b.id)) T.allowed.push(b.id); drawBanks();
+    T.banks[b.id] = b; if (T.allowed && !T.allowed.includes(b.id)) T.allowed.push(b.id); drawBanks(); if (T.bankPick) T.bankPick();
     m.className = "msg ok"; m.innerHTML = bi(`تم استيراد ${b.questions.length} سؤالاً.`, `Imported ${b.questions.length} questions.`);
   } catch (err) { m.className = "msg err"; m.innerHTML = bi("الملف ليس بنك أسئلة صالحاً (يجب أن يكون ملف teacher.json فيه الإجابات).", "Not a valid bank file (it must be the teacher.json file with answers)."); }
 };
@@ -1235,6 +1237,23 @@ function repeatExam(c) {
   if (c.subject) $("f-subj").value = c.subject; pExp(); poolInfo(); courseFor();
   const t = document.querySelector('.tnav [data-tab="new"]'); if (t) t.click(); if (window.MHKWizard) MHKWizard(0);
 }
+// a second sitting for some of an exam's students: the teacher ticks them (or a ready group), and the new exam opens with the same
+// settings and those students already chosen. The questions differ, since each sitting deals its own.
+function redoExam(list, weight) {
+  const S = T.sess, P = list.map(r => ({uid: r.uid, name: r.name, em: ((S.inBy || {})[r.uid] || {}).email, mark: r.mark, exits: r.exits || 0, k: !r.ids ? "no" : r.forced === "exits" || r.forced === "teacher" ? "out" : r.mark != null && weight && r.mark < weight / 2 ? "low" : "ok"}))
+    .concat((S.away || []).map(x => ({uid: x.uid, name: x.name, em: x.em, mark: null, exits: 0, k: "no"}))), ST = {no: ["لم يمتحن", "Did not sit it"], out: ["أُنهي امتحانه", "Exam was ended"], low: ["دون نصف الدرجة", "Under half"], ok: ["أكمل الامتحان", "Completed"]}, n = k => P.filter(x => x.k === k).length;
+  const d = document.createElement("dialog"); d.className = "simt"; d.id = "redo"; d.innerHTML = `<button type="button" class="simt-x" data-x aria-label="إغلاق | Close">✕</button><div class="simt-bar"><b>🔁 ${bi("امتحان إعادة", "Second sitting")}</b></div><div class="redo-b"><p class="lead" style="margin:0 0 8px">${bi("حدّد الطلبة، فيُفتح امتحان جديد بالإعدادات نفسها وهم مختارون فيه. تتغير الأسئلة، وتبقى درجة الامتحان الأول محفوظة.", "Tick the students: a new exam opens with the same settings and these students chosen. The questions change, and the first mark stays on record.")}</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin:0 0 10px">${["no", "out", "low"].filter(n).map(k => `<button type="button" class="btn ghost" data-g="${k}">${bi(...ST[k])} (${n(k)})</button>`).join("")}</div>
+    <div class="tblw"><table class="tbl"><thead><tr><th>#</th><th>${bi("إعادة", "Again")}</th><th>${bi("الطالب", "Student")}</th><th>${bi("الحالة", "State")}</th><th>${bi("الدرجة", "Mark")}</th></tr></thead><tbody>${P.map((x, i) => `<tr><td>${i + 1}</td><td><input type="checkbox" data-i="${i}" aria-label="${esc(x.name)}" style="width:24px;height:24px"></td><td>${esc(x.name)}</td><td>${bi(...ST[x.k])}</td><td>${x.mark == null ? "—" : `<bdi dir="ltr">${esc(x.mark)}/${esc(weight)}</bdi>`}</td></tr>`).join("")}</tbody></table></div>
+    <button type="button" class="btn green" data-go disabled style="width:100%;min-height:48px;margin-top:12px"></button></div>`;
+  const B = [...d.querySelectorAll("[data-i]")], go = d.querySelector("[data-go]"), on = () => B.filter(b => b.checked).map(b => P[+b.dataset.i]), draw = () => { const k = on().length; go.disabled = !k; go.innerHTML = k ? bi(`تجهيز امتحان الإعادة (${k})`, `Prepare the second sitting (${k})`) : bi("حدّد طالباً واحداً على الأقل", "Tick at least one student"); };
+  d.addEventListener("change", draw); d.querySelectorAll("[data-g]").forEach(g => g.onclick = () => { const L = B.filter(b => P[+b.dataset.i].k === g.dataset.g), all = L.every(b => b.checked); L.forEach(b => { b.checked = !all; }); draw(); });
+  go.onclick = async () => { const L = on(); go.disabled = true; repeatExam(S.cfg); $("f-class").value = "@pick"; await loadRoster("@pick"); const all = [...R.all.values()], miss = [];
+    R.on.clear(); R.add.clear(); L.forEach(x => { const m = all.find(y => (x.uid && y.uid === x.uid) || (x.em && lowE(y.email) === x.em)) || (all.filter(y => y.name === x.name).length === 1 ? all.find(y => y.name === x.name) : null); if (m && canSit(m)) { R.on.add(m.email); R.add.add(m.email); } else miss.push(x.name); });
+    drawRoster(); courseFor(); if (S.cfg.subject) $("f-subj").value = S.cfg.subject; d.close(); $("f-who").scrollIntoView({block: "center"});
+    rosterSay(miss.length ? bi(`لم يُعثر على: ${esc(miss.join("، "))}. أضفهم باسم المستخدم أو البريد.`, `Not found: ${esc(miss.join(", "))}. Add them by username or email.`) : bi(`حُدّد ${L.length} لامتحان الإعادة. راجع الإعدادات ثم أنشئ الامتحان.`, `${L.length} chosen for the second sitting. Check the settings, then create the exam.`), !miss.length); };
+  d.querySelector("[data-x]").onclick = () => d.close(); d.addEventListener("close", () => d.remove()); draw(); document.body.appendChild(d); d.showModal();
+}
 window.MHKExam = {missing, summary};
 ["change", "click"].forEach(t => $("f-new").addEventListener(t, e => { if (!e.target.closest("[data-go],[type=submit]")) $("f-err").hidden = true; }));
 // who and what, kept with every exam record whatever its mode
@@ -1316,6 +1335,7 @@ $("f-new").onsubmit = async e => {
         await announce(sid, cfg);
       } catch (err) { cfg.hybOff = true; alert(ar() ? "لا يوجد إنترنت عندك الآن، لذلك سيعمل هذا الامتحان بالباركود فقط." : "No internet right now, so this exam will use result codes only."); }
     }
+    if (navigator.onLine && !(await X.sitePack(b.id))) alert(ar() ? "هذا البنك محفوظ في قاعدة البيانات، لا في ملفات التطبيق. لا يفتح دون إنترنت إلا عند من سبق أن دخل بهاتفه امتحاناً من البنك نفسه وهو متصل. لغيرهم اختر «بالإنترنت»." : "This bank is kept in the database, not in the app's files. Without internet it opens only for students whose phone has already opened an exam from it while online. For the others choose Online.");
     const s = {sid, cfg, created: Date.now(), results: {}};
     LS.set("exam-offsess-" + sid, s); const list = localSessions(); list.unshift(sid); LS.set("exam-offlist:" + T.user.uid, list);
     location.hash = "off=" + sid; openOffline(sid);
@@ -1392,7 +1412,7 @@ function drawRows(list, weight) {
   const st = r => r.done ? (r.forced === "exits" ? `<span class="tag bad">${bi("سُلّم بسبب الخروج", "Auto: exits")}</span>` : r.forced === "time" ? `<span class="tag done">${bi("سُلّم بانتهاء الوقت", "Auto: time")}</span>` : r.forced === "teacher" ? `<span class="tag bad">⛔ ${bi("أنهاه المراقب", "Ended by the invigilator")}</span><br><small>${bi(esc(X.endWhy(r)), esc(X.endWhy(r, 1)))}${r.endBy && r.endBy !== lowE(T.user && T.user.email) ? "<br>👁️ " + esc(((T.sess.cfg || {}).invN || {})[r.endBy.replace(/\./g, "·")] || r.endBy) : ""}</small>` : `<span class="tag done">${bi("سلّم", "Submitted")}</span>`)
     : r.over ? `<span class="tag bad">${r.ids ? bi("انتهى الوقت ولم يُسلّم", "Time over, not submitted") : bi("لم يبدأ", "Did not start")}</span>`
     : r.ids ? `<span class="tag run">${bi("يمتحن", "Writing")}</span>` : `<span class="tag wait">${bi("بانتظار البدء", "Waiting")}</span>`;
-  const markCell = r => r.securityHold ? `<span class="tag bad">${bi("موقوف للتدقيق", "Review required")}</span><br><small>${bi("ورقة غير مطابقة للبنك المعتمد؛ لا تُرسل درجة تلقائياً.", "Paper does not match the approved bank; no automatic mark.")}</small>${r.mark != null ? `<br>${bi("درجة محفوظة سابقاً: ", "Previously saved: ")}${esc(r.mark)}` : ""}` : !rev || r.mark == null ? `<b>${r.mark != null ? r.mark : "—"}</b>` : `<span style="display:flex;gap:6px;align-items:center"><input type="number" data-mk="${esc(r.uid)}" value="${ed[r.uid] ?? r.mark}" min="0" max="${weight}" step="0.25" aria-label="${ar() ? "الدرجة" : "Mark"}" style="width:84px;min-height:40px;padding:4px 8px"><button class="btn${r.sentMark != null ? " ghost" : " green"}" type="button" data-app="${esc(r.uid)}" style="min-height:40px;padding:4px 12px;white-space:nowrap">${r.sentMark != null ? bi("إعادة الإرسال", "Send again") : bi("اعتماد وإرسال", "Approve and send")}</button></span>${r.sentMark != null ? `<small>✅ ${bi(`وصلت الطالب: ${r.sentMark}`, `Sent: ${r.sentMark}`)}</small>` : ""}`;
+  const markCell = r => r.securityHold ? `<span class="tag bad">${bi("موقوف للتدقيق", "Review required")}</span><br><small>${bi("ورقة غير مطابقة للبنك المعتمد؛ لا تُرسل درجة تلقائياً.", "Paper does not match the approved bank; no automatic mark.")}</small>${r.mark != null ? `<br>${bi("درجة محفوظة سابقاً: ", "Previously saved: ")}${esc(r.mark)}` : ""}` : r.decide ? `<div class="simd"><b>⚖️ ${bi("بانتظار قرارك", "Waiting for your decision")}</b><small>${r.late ? bi("لم يُفتح المحاكي هنا للتحقق من عمل الطالب. أعد التحقق أولاً.", "The simulator did not open here to check the work. Check again first.") : bi("أرسل الهاتف قراءات بلا الدائرة التي سُجّلت عليها. راجع «الأجوبة» ثم اختر.", "The phone sent readings without the circuit they were taken on. See “Answers”, then choose.")}</small>${r.late ? `<button class="btn green" type="button" data-simrt>🔄 ${bi("إعادة التحقق", "Check again")}</button>` : ""}${r.decide.map(c => `<button class="btn ${c.k === "safe" ? "green" : "ghost"}" type="button" data-dec="${c.k}" data-du="${esc(r.uid)}">${c.k === "safe" ? bi("احتساب ما ثبت هنا فقط", "Count only what was proved here") : bi("اعتماد ما أرسله الهاتف", "Accept what the phone sent")}: <bdi dir="ltr">${c.mark}/${weight}</bdi></button>`).join("")}</div>` : !rev || r.mark == null ? `<b>${r.mark != null ? r.mark : "—"}</b>` : `<span style="display:flex;gap:6px;align-items:center"><input type="number" data-mk="${esc(r.uid)}" value="${ed[r.uid] ?? r.mark}" min="0" max="${weight}" step="0.25" aria-label="${ar() ? "الدرجة" : "Mark"}" style="width:84px;min-height:40px;padding:4px 8px"><button class="btn${r.sentMark != null ? " ghost" : " green"}" type="button" data-app="${esc(r.uid)}" style="min-height:40px;padding:4px 12px;white-space:nowrap">${r.sentMark != null ? bi("إعادة الإرسال", "Send again") : bi("اعتماد وإرسال", "Approve and send")}</button></span>${r.sentMark != null ? `<small>✅ ${bi(`وصلت الطالب: ${r.sentMark}`, `Sent: ${r.sentMark}`)}</small>` : ""}`;
   const seeBtn = r => T.banks[(T.sess.cfg || {}).bank] && r.ids && r.done ? `<br><button class="btn ghost" type="button" data-see="${esc(r.uid || r.rkey)}" style="min-height:34px;padding:3px 10px;margin-top:4px">👁️ ${bi("الأجوبة", "Answers")}</button>` : "";
   const lkv = T.sess.cfg && T.sess.cfg.lk || 0; let nt = $("s-lk"); if (!nt) { nt = document.createElement("p"); nt.id = "s-lk"; nt.className = "msg"; $("s-rows").closest(".tblw").before(nt); } nt.innerHTML = T.sess.mode === "on" ? GUARD.teacher.note(list, lkv) : ""; nt.hidden = !nt.innerHTML;
   const seats = {}; list.forEach(r => { if (r.board) seats[r.board] = (seats[r.board] || 0) + 1; });
@@ -1407,6 +1427,8 @@ function drawRows(list, weight) {
     || `<tr><td colspan="9">${bi("لم يدخل أي طالب بعد.", "No students yet.")}</td></tr>`;
   $("s-rows").querySelectorAll("[data-mk]").forEach(i => { i.oninput = () => { ed[i.dataset.mk] = i.value; }; i.onblur = () => setTimeout(() => { if (T.redraw) T.redraw(); }, 400); });
   $("s-rows").querySelectorAll("[data-app]").forEach(b => b.onclick = async () => { b.disabled = true; await T.sess.approve([b.dataset.app]); });
+  $("s-rows").querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => { b.disabled = true; await T.sess.decide(b.dataset.du, b.dataset.dec); });
+  $("s-rows").querySelectorAll("[data-simrt]").forEach(b => b.onclick = () => X.simRetry());
   $("s-rows").querySelectorAll("[data-more]").forEach(b => b.onclick = () => { b.disabled = true;
     T.db.collection("exams").doc(T.sess.code).collection("att").doc(b.dataset.more).update({extra: firebase.firestore.FieldValue.increment(5)}).catch(e => alert(e.code || e)); });
   $("s-rows").querySelectorAll("[data-endx]").forEach(b => b.onclick = () => endOne(list.find(r => r.uid === b.dataset.endx)));
@@ -1418,7 +1440,7 @@ function drawRows(list, weight) {
   const wait = rev ? list.filter(r => !r.securityHold && r.mark != null && r.sentMark == null) : [];
   if (wait.length) { $("s-csv").insertAdjacentHTML("beforebegin", `<button class="btn green" id="s-appall" type="button">✅ ${bi(`اعتماد الكل وإرسال الدرجات (${wait.length})`, `Approve all and send (${wait.length})`)}</button>`);
     $("s-appall").onclick = async e => { e.currentTarget.disabled = true; await T.sess.approve(wait.map(r => r.uid)); }; }
-  focusRow(); drawStats(list, weight); watchBox(list); const mb = $("s-min"); mb.hidden = !list.length; mb.onclick = () => minutes(list);
+  focusRow(); drawStats(list, weight); watchBox(list); const mb = $("s-min"); mb.hidden = !list.length; mb.onclick = () => minutes(list); const rd = $("s-redo"); rd.hidden = !(T.sess.mode === "on" && c0.status === "ended" && (list.length || (T.sess.away || []).length)); rd.onclick = () => redoExam(list, weight);
   $("s-rows").querySelectorAll("[data-ph]").forEach(b => b.onclick = async () => {
     const d = await T.db.collection("exams").doc(T.sess.code).collection("photo").doc(b.dataset.ph).get().catch(() => null);
     const img = d && d.exists && X.safeRaster(d.data().img); if (!img) return alert(ar() ? "لا توجد صورة." : "No photo.");
@@ -1525,7 +1547,7 @@ function seeAnswers(r) {
   if (!r) return; const c = T.sess.cfg, b = T.banks[c.bank], km = {...keyMap(b), ...X.pracKey(c.prac, r.seed || "", r.photoOk)}, a = r.ans || {};
   const val = (q, v) => v === undefined || v === null || v === "" ? "—" : q.ty === "tf" ? (v === true || v === "true" ? bi("صح", "True") : bi("خطأ", "False")) : q.ty === "mcq" || (!q.ty && q.o) ? X.rtlHTML((q.o || [])[+v] ?? String(v)) : `<bdi dir="ltr">${esc(v)}${q.u ? " " + esc(q.u) : ""}</bdi>`;
   const d = document.createElement("dialog"); d.style.cssText = "width:min(720px,94vw);max-height:88vh;overflow:auto;border:0;border-radius:16px;padding:18px;background:var(--bg,#fff);color:inherit";
-  d.addEventListener("click", e => { const b = e.target.closest("[data-simv]"); if (b) simView(km[b.dataset.simv], a[b.dataset.simv], b); });
+  d.addEventListener("click", e => { const b = e.target.closest("[data-simv]"); if (b) simView(km[b.dataset.simv], a[b.dataset.simv], b); if (e.target.closest("[data-simre]")) { X.simRetry(); d.close(); } });
   d.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;flex:1">${esc(r.name || "")} · ${r.score}/${r.total}</h3><button class="btn ghost" type="button" data-x>✕</button></div>` + (r.ids || []).map((id, i) => { const q = km[id] || {}, ok = km[id] && X.gradeOne(q, a[id]); if (q.v2) return simPaper(q, a[id], i);
     const t = q.t || (id === "prac-R" ? (ar() ? "العملي: قياس المقاومة" : "Practical: resistance") : id === "prac-X" ? (ar() ? "العملي: القياس الثاني" : "Practical: second reading") : id);
     return `<div style="padding:10px 0;border-bottom:1px solid rgba(127,127,127,.25)"><b>${ok ? "✅" : "❌"} ${i + 1}.</b> ${X.rtlHTML(t)}${q.img ? `<p style="margin:6px 0"><img src="${esc(q.img)}" alt="" loading="lazy" style="width:100%;max-width:380px;border-radius:10px"></p>` : ""}<div>${bi("جواب الطالب:", "Answer:")} <b>${val(q, a[id])}</b></div>${ok && q.ty !== "num" ? "" : `<div>${bi("الصحيح:", "Correct:")} <b>${val(q, typeof q.a === "number" ? +(+q.a).toFixed(3) : q.a)}</b>${numNote(q, a[id])}</div>`}${!ok && X.nearOther(q, a[id]) ? `<p class="msg" style="margin:6px 0">🔎 ${bi(`القراءة قريبة من <bdi dir="ltr">${esc(X.nearOther(q, a[id]))}</bdi>، فجهاز القياس على الأرجح في موضع خاطئ.`, `Close to ${esc(X.nearOther(q, a[id]))}: the meter was probably in the wrong place.`)}</p>` : ""}${q.why ? `<details><summary>${bi("خطوات الحل", "Working")}</summary><p dir="ltr" style="text-align:left;margin:4px 0">${esc(String(q.why).replace(/،/g, ","))}</p></details>` : ""}</div>`; }).join("");
@@ -1599,6 +1621,10 @@ function openOnline(sid) {
           if (!historic) { r.score = null; r.total = null; r.mark = null; }
         } else if (!historic && rc.wait) {   // the simulator tasks are being run again: no mark before that
           r.checking = true; r.ids = g.ids; r.ans = g.ans; r.n = g.ids.length; r.score = null; r.total = null; r.mark = null;
+        } else if (!historic && X.simOpen(rc.ans).length) {   // points only the student's phone vouches for: never sent by themselves
+          r.ids = g.ids; r.ans = g.ans; r.n = g.ids.length; r.answered = X.nAnswered(g.ans); r.sentMark = ex.review ? a.mark : null;
+          if (a.mark == null) { const pick = (x, k) => ({k, score: x.ok, total: x.n, mark: markOf(x.ok, x.n, ex.weight), split: {sP: x.sP, nP: x.nP, sT: x.sT, nT: x.nT}}), pv = X.simProved(rc.ans), sg = pv && X.assessPaper(b, ex, sid + ":" + a.uid, a.ids, pv, a.photoOk);
+            r.decide = [...(sg ? [pick(sg, "safe")] : []), pick(g, "claim")]; r.late = !sg; r.score = r.total = r.mark = null; }
         } else if (!historic) {
           const sp = {sP:g.sP,nP:g.nP,sT:g.sT,nT:g.nT};
           Object.assign(r,sp); r.ids=g.ids; r.ans=g.ans; r.n=g.ids.length; r.answered=X.nAnswered(g.ans);
@@ -1622,6 +1648,9 @@ function openOnline(sid) {
     for (const uid of uids) { const r = T.rows.find(x => x.uid === uid); if (!r || r.securityHold || r.mark == null) continue; const typed = (T.sess.edit || {})[uid], mark = Math.min(ex.weight, Math.max(0, typed === undefined || typed === "" || !isFinite(+typed) ? r.mark : +typed));
       try { await sendResult(uid, sid, ex, {...r, mark}); await ref.collection("att").doc(uid).update({score: r.score, total: r.total, mark, ...r.split}); if (T.sess.edit) delete T.sess.edit[uid]; } catch (e) { bad.push(`${r.name}: ${e.code || e.message || e}`); } }
     regrade(); if (bad.length) alert((ar() ? "لم تُرسل: " : "Not sent: ") + bad.join("\n")); };
+  // the teacher's decision on a paper whose simulator points could not be checked: one press, then the mark goes out as any other
+  T.sess.decide = async (uid, k) => { if (held()) return T.sess.approve([]); const r = T.rows.find(x => x.uid === uid), c = r && (r.decide || []).find(x => x.k === k); if (!c) return;
+    try { await sendResult(uid, sid, ex, {...r, score: c.score, total: c.total, mark: c.mark, ...c.split}); await ref.collection("att").doc(uid).update({score: c.score, total: c.total, mark: c.mark, ...c.split}); } catch (e) { alert((ar() ? "لم تُرسل: " : "Not sent: ") + (e.code || e.message || e)); } regrade(); };
   // students who joined the group after the exam was made may sit it too
   const syncGroup = () => { const gp = GRP(); if (!gp || !ex || ex.groupId !== gp.id || ex.only || ex.status === "ended") return; const now = gp.emails(), miss = now.filter(e => !(ex.emails || []).includes(e)); if (miss.length) ref.update({emails: [...new Set((ex.emails || []).concat(miss))]}).catch(() => {}); };
   if (GRP()) { const gt = setInterval(syncGroup, 5000); T.unsub.push(() => clearInterval(gt)); }

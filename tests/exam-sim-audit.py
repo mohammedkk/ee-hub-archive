@@ -126,9 +126,10 @@ async def main():
         await p.wait_for_timeout(9000); t = {u: await p.inner_text(f"#s-rows tr[data-u={u}]") for u in rows}; a = {u: await p.evaluate("u=>__Sexam()['exams/E1/att/'+u]", u) for u in rows}
         ok("dashboard: a true answer keeps its points, without a warning", a["s1"].get("score") == 3 and "إعادة التنفيذ" not in t["s1"] and "لم يُتحقق" not in t["s1"], (t["s1"], a["s1"].get("score")))
         ok("dashboard: a forged answer is corrected and marked", a["s2"].get("score") == 0 and "لا تطابق إعادة التنفيذ" in t["s2"], (t["s2"], a["s2"].get("score")))
-        ok("dashboard: an answer without its circuits stands, and the teacher is told", a["s3"].get("score") == 3 and "لم يُتحقق" in t["s3"], (t["s3"], a["s3"].get("score")))
+        ok("dashboard: an answer without its circuits is not marked by itself; the teacher is asked", a["s3"].get("mark") is None and not await p.evaluate("()=>Object.keys(__Sexam()).some(k=>/results/.test(k)&&k.includes('s3'))") and "بانتظار قرارك" in t["s3"] and "احتساب ما ثبت هنا فقط" in t["s3"], (t["s3"], a["s3"].get("mark")))
+        if os.environ.get("SHOT"): await (await p.query_selector("#s-rows tr[data-u=s3]")).screenshot(path=os.environ["SHOT"] + ".dec.png")
         sk = await p.evaluate("()=>{const d=document.getElementById('s-skills');if(!d)return '';d.open=true;return [...d.querySelectorAll('tbody tr:not(.mk-off) .simt-c')].map(e=>e.textContent)+' | '+d.querySelector('.msg').textContent}")
-        ok("dashboard: the class's work is read by skill", sk.startswith("67%,67%,67%") and "متقاربة" in sk, sk)
+        ok("dashboard: the class's work is read by skill", sk.startswith("50%,50%,50%") and "متقاربة" in sk, sk)
         w = await p.evaluate("""()=>{const X=EXAM,c={prac:{sim:{v:2,lab:'fund',k:1,m:8,x:[1]}}},L=X.simSkills(c,'S',[...Array(10)].map((_,i)=>({uid:'u'+i,ans:i<9?{'sim-1':JSON.stringify({k:[1,i%2,i<2?1:0]})}:{}})));return [L.reduce((s,g)=>s+g.n,0),L.reduce((s,g)=>s+g.none,0),X.simSkillsHTML(L).includes('أضعف مهارة عند الطلاب: القراءات')]}"""); ok("skills: the weakest one is named, and a task not done counts", w == [10, 1, True], w)
         if os.environ.get("SHOT"): await p.evaluate("document.getElementById('s-skills').scrollIntoView()"); await p.screenshot(path=os.environ["SHOT"] + ".skills.png")
         await p.click("[data-see=s2]"); t = await p.inner_text("dialog[open]"); ok("dashboard: the paper says what was claimed and what is counted", "أرسل 3 من 3" in t, t[:300])
@@ -196,6 +197,33 @@ async def main():
         s = sim("fund", [1]); s["exam"]["exams/E1/att/s1"] = {"uid": "s1", "name": "طالب أول تجربة", "stage": "الأولى", "exits": 0, "done": False, "started": {"m": int(time.time() * 1000)}, "ids": ["sim-1", "q0", "q1", "q2", "q3"], "ans": {"simd-1": json.dumps({"k": [0, 0, 0], "cords": [["a", "b"], ["c", "d"]], "rows": [{}]})}}
         p = await page(br, TCH, s, "/exam/teacher.html#s=E1", w=390, h=800); await p.wait_for_selector("#s-rows tr[data-u=s1]"); await p.wait_for_timeout(800); r = await p.inner_text("#s-rows tr[data-u=s1]")
         ok("teacher: sees the open task's cords and readings live", "يعمل على المحاكي الآن" in r and "الأسلاك: 2" in r and "القراءات: 1" in r and "0/5" in r, r); ok("no script error", not p.errs, p.errs); await p.context.close()
+        # 11. a busy computer: an answer whose check does not open in time is tried again and marked; one that never opens is said so, and the button checks it later
+        p = await page(br, TCH, sim("fund", [1]), "/exam/teacher.html", w=1000, h=800); await p.wait_for_timeout(1200); st = {"stall": 0, "n": 0}
+        async def slow(r):
+            st["n"] += 1
+            if st["n"] <= st["stall"]: return   # never answered
+            await r.continue_()
+        await p.route("**/exam/sim.html*", slow)
+        RUN = """v=>new Promise(res=>{const X=EXAM,cfg={prac:{sim:{v:2,lab:'fund',k:1,m:8,x:[1]}}},q=X.simTasks(cfg.prac.sim,'z')[0];X.simWaits=[1500,2500,9000];window.__go=()=>{const r=X.simRecheck(cfg,'z',{'sim-1':JSON.stringify({e:q.e,k:[1,1,1],cords:[],rows:[],v})},window.__cb);if(!r.wait)window.__out(JSON.parse(r.ans['sim-1']))};window.__out=res;window.__cb=()=>window.__go();window.__go()})"""
+        st.update(stall=2, n=0); o = await p.evaluate(RUN, 1); ok("busy computer: a late check is tried again, and the false claim is corrected", o["chk"] == "fix" and sum(o["k"]) == 0 and st["n"] == 3, (o, st))
+        st.update(stall=99, n=0); o = await p.evaluate(RUN, 2); n = st["n"]; h = await p.evaluate("o=>EXAM.simChkTag(o,1)", o); ok("unreachable simulator: stops after three and offers another check", o["chk"] == "err" and n == 3 and "data-simre" in h, (o, n))
+        st.update(stall=0, n=0); o = await p.evaluate("()=>new Promise(r=>{window.__out=r;EXAM.simRetry()})"); ok("check again: the answer is marked", o["chk"] == "fix" and await p.evaluate("()=>EXAM.simRetry()") == 0, o); ok("no script error", not p.errs, p.errs); await p.context.close()
+        # 12. the teacher's one-press decision on points nobody could check, for a marked exam and one with review; then a second sitting
+        for rev in (0, 1):
+            s2 = {**sd, "exam": {**sd["exam"], "exams/E1": {**sd["exam"]["exams/E1"], "review": rev, "status": "ended"}, "approved/hasan@x.iq": {"by": "crd@x.iq", "name": "حسن كريم عبد", "stage": "1"}, "approved/ali@x.iq": {"by": "crd@x.iq", "name": "علي سعد", "stage": "1"}}}
+            for pick, want in (("safe", None), ("claim", 3)):
+                p = await page(br, TCH, s2, "/exam/teacher.html#s=E1", w=1200, h=900); await p.wait_for_selector("[data-dec]", timeout=20000)
+                L = await p.evaluate("()=>[...document.querySelectorAll('[data-dec]')].map(b=>[b.dataset.dec,b.textContent])"); await p.click(f"[data-dec={pick}]"); await p.wait_for_timeout(1500)
+                GET = "()=>{const a=__Sexam()['exams/E1/att/s3'];return [a.score,a.total,a.mark]}"; m = await p.evaluate(GET); tx = await p.inner_text("#s-rows tr[data-u=s3]")
+                ok(f"decision (review {rev}): {pick} is saved as chosen", len(L) == 2 and (m[0] == want if want else m[0] < 3) and m[2] is not None and "بانتظار قرارك" not in tx, (L, m, tx))
+                await p.wait_for_timeout(700); ok("decision: marking again does not undo it", m == await p.evaluate(GET)); ok("no script error", not p.errs, p.errs)
+                if rev and pick == "claim":
+                    await p.click("#s-redo"); await p.wait_for_selector("#redo"); await p.wait_for_timeout(400)
+                    if os.environ.get("SHOT"): await p.screenshot(path=os.environ["SHOT"] + ".redo.png")
+                    await p.check('#redo tr:has-text("حسن كريم") [data-i]'); await p.click("#redo [data-go]"); await p.wait_for_timeout(2500)
+                    v = await p.evaluate("()=>({cls:document.getElementById('f-class').value,n:(document.getElementById('rs-n')||{}).textContent,sim:document.getElementById('sx-on').checked,msg:(document.getElementById('pk-msg')||{}).textContent,open:!!document.getElementById('redo')})")
+                    ok("second sitting: the exam is prepared again for the ticked student", v["cls"] == "@pick" and v["sim"] and not v["open"] and "حُدّد 1" in (v["msg"] or "") and v["n"].startswith("1 "), v)
+                await p.context.close()
         # 6. before the exam: the teacher sees every task that can come and tries one as a student gets it
         p = await page(br, TCH, sd, "/exam/teacher.html", w=1240, h=860); await p.wait_for_timeout(1500)
         await p.evaluate("()=>{const c=document.getElementById('sx-on');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('sx-list').click()}"); await p.wait_for_timeout(700); n = await p.evaluate("()=>document.querySelectorAll('.simt-list [data-try]').length"); ok("teacher: the whole list of tasks", n > 10, n)

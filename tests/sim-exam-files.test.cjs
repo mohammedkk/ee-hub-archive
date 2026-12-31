@@ -2,7 +2,7 @@
 const {test} = require("node:test"), assert = require("node:assert"), fs = require("fs"), path = require("path"), R = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const need = {
   "exam/index.html": ["/exam/simtasks.js", "/exam/sim-warm.js"],
-  "exam/teacher.html": ["/exam/simtasks.js", "/exam/sim-judge.js", "/exam/sim-teacher.js", 'id="sx-list"'],
+  "exam/teacher.html": ["/exam/simtasks.js", "/exam/sim-judge.js", "/exam/sim-teacher.js", 'id="sx-list"', 'id="s-redo"'],
   "exam/sim.html": ["/exam/sim.js", ".xm-app", ".xm-wide", "#xm-bar", ".xm-nav", 'id="fundo"', 'id="fzin"'],
   "scripts/build_pages.py": ["/exam/sim-judge.js", "/exam/sim-teacher.js", "/exam/sim-warm.js"],
   "assets/offline-list.json": ["/exam/sim.html", "/exam/sim-warm.js"]
