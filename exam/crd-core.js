@@ -17,6 +17,7 @@ C.LEVELS = [
     ["جلسة مباشرة لجميع طلبة القسم: صفحاتهم تتبع صفحته، والصوت والشاشة عبر Meet أو Zoom أو Teams", "A live session for the whole department: their pages follow his; voice and screen via Meet, Zoom or Teams"],
     ["إعداد الجدول الأسبوعي وتوزيعه على القاعات وإرساله إلى الأساتذة والطلبة", "Build the weekly timetable, assign halls, send it to teachers and students"],
     ["إلغاء محاضرة أو تأجيلها أو تبديل قاعتها أو أستاذها في تاريخ محدد، والبحث عن القاعات الشاغرة", "Cancel, postpone, or change the hall or teacher of a lecture on one date; find free halls"],
+    ["متابعة إشغال القاعات والمختبرات، والموافقة على طلبات حجزها، والحجز المباشر", "See the halls and labs in use, answer booking requests, and book directly"],
     ["متابعة طلبات الطلبة ومشكلاتهم والرد عليها، والتبليغات والإنذارات", "Answer students' requests and problems, announcements and warnings"],
     ["تكليف ممثل واحد لكل شعبة، والموافقة على طلباته الإدارية أو رفضها", "Name one representative for each section, and approve or refuse their requests"],
     ["لوحة مشاكل المستخدمين: سبب كل مشكلة وخطوات حلها، وتحويل ما يحتاج موافقة إلى المطور", "Users' problems: the cause and steps of each, and passing on what needs the developer's approval"],
@@ -68,6 +69,19 @@ C.EXTYPE = {m1: ["امتحانات الشهر الأول", "First monthly exams"
 // may a coordinator of this level grant a leave of this kind and length (days)?
 C.mayLeave = (lv, kind, from, to) => { const d = (to - from) / 864e5; if (!(d >= 0)) return false; return kind === "hour" ? d <= 1 : d <= C.LEAVE_DAYS[lv]; };
 
+// The department's labs as places: {n name, fl floor, mt: 1 under maintenance (a hall may be too), c: the practical courses held there}. The coordinator changes them in «القاعات والأوقات»
+// (depts/{did}.labs); until then, those of the department this portal began with.
+const LABS0 = {"واسط~الهندسه-الكهربائيه": [["مختبر الإلكترونيك", "مختبر الالكترونيك"], ["مختبر الاتصالات والتقنيات", "مختبر الاتصالات", "مختبر التقنيات"], ["مختبر المكائن", "مختبر المكائن"], ["مختبر الشبكات", "مختبر الشبكات"], ["مختبر الحاسبات المركزي"], ["مختبر الحاسبات الثانوي", "مختبر الحاسبات", "مختبر المعمارية", "مختبر السيطرة"], ["مختبر القياسات", "مختبر القياسات", "مختبر الأسس"], ["مختبر الذكاء الاصطناعي والسيرفر"]].map(([n, ...c]) => ({n, fl: "", c, ...(n === "مختبر الحاسبات المركزي" ? {mt: 1} : {})}))};
+C.labs = d => { const L = (d && Array.isArray(d.labs) ? d.labs : (d && LABS0[C.did(d.univ, d.dept)]) || []), k = n => C.labKey(n); return L.concat(((d && d.halls) || []).filter(h => lb(h) && !L.some(l => k(l.n) === k(h.n) || (l.c || []).some(c => k(c) === k(h.n)))).map(h => ({...h, c: h.c || []}))); };   // one entered among the halls counts too
+const lb = h => !!h.lab || /مختبر|ورشة/.test(h.n || "");
+C.halls = d => ((d && d.halls) || []).filter(h => !lb(h));
+C.exHalls = d => C.halls(d).concat(C.labs(d).filter(l => +l.cap > 0).map(l => ({...l, lab: 1})));   // where an exam can be held: a lab only when its seats are set
+C.FLOORS = ["الأرضي", "الأول", "الثاني", "الثالث", "الرابع"];
+// «مختبر الكترونيك» and «مختبر الإلكترونيك» are one
+C.labKey = s => norm(s).split(" ").map(w => w.replace(/^(ال)+(?=\S{2})/, "")).join(" ");
+// where a lecture is held: the hall written in it, or the lab of its course; "" when nobody has said
+C.placeOf = (v, d) => { const h = String(v.h || "").trim(), k = C.labKey(h || v.c), l = C.labs(d).find(x => C.labKey(x.n) === k || (x.c || []).some(c => C.labKey(c) === k)); return l ? l.n : h; };
+
 // "2:30–4:30" → ["14:30", "16:30"]: an hour before 7 is in the afternoon
 C.times = t => { const m = String(t || "").match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/); if (!m) return null; const f = (h, i) => String(+h < 7 ? +h + 12 : +h).padStart(2, "0") + ":" + i, a = f(m[1], m[2]); let b = f(m[3], m[4]); if (b <= a) b = String(+m[3] + 12).padStart(2, "0") + ":" + m[4]; return [a, b]; };
 // the times of a day's lectures in their order: an evening's «7:30–8:30» after «6:30–7:30» is 19:30, not the morning
@@ -89,10 +103,12 @@ C.invOf = (r, em, name) => (r.inv || []).filter(v => (v.e && v.e === em) || (!v.
 // every place a lecture can be held in: the department's halls and its laboratories. A laboratory saved in the list has lab: 1; until one is saved,
 // they are the ones the practical lectures of the timetable are named after («مختبر المكائن»…)
 C.isLab = c => /مختبر|ورشة/.test(String((c && c.c) || ""));
-C.places = (dept, tts) => { const H = ((dept || {}).halls || []).map(h => (!h.lab && C.isLab({c: h.n}) ? {...h, lab: 1} : h)); if (((dept || {}).halls || []).some(h => h.lab)) return H; const M = new Map(); (Array.isArray(tts) ? tts : Object.values(tts || {})).forEach(t => (t.cells || []).forEach(c => { const n = String(c.c || "").trim().slice(0, 40), k = C.norm(n); if (c.k === "عملي" && C.isLab(c) && !M.has(k) && !H.some(h => C.norm(h.n) === k)) M.set(k, {n, cap: 0, lab: 1}); }));
+C.places = (dept, tts) => { const H = C.halls(dept), S = C.labs(dept); if (S.length) return H.concat(S.map(l => ({...l, lab: 1, cap: l.cap || 0}))); const M = new Map(); (Array.isArray(tts) ? tts : Object.values(tts || {})).forEach(t => (t.cells || []).forEach(c => { const n = String(c.c || "").trim().slice(0, 40), k = C.norm(n); if (c.k === "عملي" && C.isLab(c) && !M.has(k) && !H.some(h => C.norm(h.n) === k)) M.set(k, {n, cap: 0, lab: 1}); }));
   return H.concat([...M.values()].sort((a, b) => a.n.localeCompare(b.n, "ar"))); };
+// is this the lecture's own laboratory: by its name, or by the courses set for it
+C.ownLab = (h, v) => !!h.lab && [h.n, ...(h.c || [])].some(n => C.labKey(n) === C.labKey(v.c));
 // the ones that suit a lecture: laboratories for a practical one, its own first; halls for the others; everything when the kind is not known
-C.fit = (P, v) => { if (!v || !v.k) return P; const lab = v.k === "عملي", L = P.filter(h => !!h.lab === lab), own = h => C.norm(h.n) === C.norm(v.c); return !L.length ? P : lab ? [...L.filter(own), ...L.filter(h => !own(h))] : L; };
+C.fit = (P, v) => { if (!v || !v.k) return P; const lab = v.k === "عملي", L = P.filter(h => !!h.lab === lab), own = h => C.ownLab(h, v); return !L.length ? P : lab ? [...L.filter(own), ...L.filter(h => !own(h))] : L; };
 C.blocks = (cells, slots) => { const out = [], ST = C.slotTimes(slots); [...cells].sort((a, b) => a.d - b.d || a.s - b.s).forEach(c => { const p = out[out.length - 1], t = ST[c.s] || null; if (p && p.d === c.d && p.s + p.n === c.s && p.c === c.c && p.t === c.t && p.h === c.h) { p.n++; if (t && p.tm) p.tm = [p.tm[0], t[1]]; } else out.push({...c, n: 1, tm: t}); }); return out; };
 // the 15-lecture rows (assets/schedule.js) with the changes made on one date: a changed row keeps its own time in o, and st says what happened
 C.changes = (rows, L, c, hallOf, today) => { const n = s => String(s || "").trim().replace(/\s+/g, " "), room = h => { const q = h && hallOf(h); return h ? {hid: q ? q.id : "", room: q ? q.name : h} : {}; }, bare = r => { const {o, st, nt, ...x} = r; return o ? {...x, ...o} : x; }, old = new Date(Date.parse(today + "T12:00:00Z") - 120 * 864e5).toISOString().slice(0, 10);

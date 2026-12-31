@@ -23,7 +23,7 @@ window.EXCHECK = (() => {
     const on = (t, d) => ["c1", "c2"].map(k => (terms[k] || {})[t.stage]).some(q => q && q[0] && d >= q[0] && (!q[1] || d <= q[1]));
     const busy = (w, b) => b.d === day(w.date) && b.tm[0] < w.to && w.from < b.tm[1] && on(b.T, w.date);
     // the department's halls with no lecture and no other exam then
-    const free = w => (dept.halls || []).map(h => h.n).filter(h => !L.some(b => b.h && hn(b.h) === hn(h) && busy(w, b)) && ![x, ...others.filter(o => o.id !== x.id && o.pub)].some(o => o.rows.some(b => b !== w && over(w, b) && (b.halls || []).some(q => hn(q) === hn(h)))));
+    const free = w => C.exHalls(dept).map(h => h.n).filter(h => !L.some(b => b.h && hn(b.h) === hn(h) && busy(w, b)) && ![x, ...others.filter(o => o.id !== x.id && o.pub)].some(o => o.rows.some(b => b !== w && over(w, b) && (b.halls || []).some(q => hn(q) === hn(h)))));
     rows.forEach(w => { const near = days(w) <= 7 ? 2 : 1;
       if (!(w.halls || []).length) { const F = free(w); add("nohall", w, near, `بلا قاعة: ${nm(w)}${F.length ? ` · القاعات الخالية في هذا الوقت: ${F.join("، ")}` : ""}`, `No hall: ${nm(w)}${F.length ? ` · halls free then: ${F.join(", ")}` : ""}`); }
       if (!(w.inv || []).length) add("noinv", w, near, `بلا مراقبين: ${nm(w)}`, `No invigilators: ${nm(w)}`);
@@ -31,7 +31,7 @@ window.EXCHECK = (() => {
     // one sitting = the exams of the same time that share a hall: do their students fit?
     const seen = new Set(); rows.forEach((w, i) => { if (seen.has(i) || !(w.halls || []).length) return; const G = [w]; seen.add(i); let more = true;
       while (more) { more = false; rows.forEach((o, j) => { if (!seen.has(j) && G.some(g => over(g, o) && (g.halls || []).some(h => (o.halls || []).some(q => hn(q) === hn(h))))) { seen.add(j); G.push(o); more = true; } }); }
-      const caps = [...new Set(G.flatMap(g => g.halls.map(hn)))].map(h => (dept.halls || []).find(q => hn(q.n) === h)), R = g => Object.values(rolls).filter(r => r.stage === g.stage && (!g.shift || g.shift === r.shift));
+      const caps = [...new Set(G.flatMap(g => g.halls.map(hn)))].map(h => C.exHalls(dept).find(q => hn(q.n) === h)), R = g => Object.values(rolls).filter(r => r.stage === g.stage && (!g.shift || g.shift === r.shift));
       if (caps.some(c => !c || !+c.cap) || G.some(g => !R(g).length)) return;   // a hall or a list not known: nothing is claimed
       const n = [...new Set(G.flatMap(R))].reduce((a, r) => a + list(r), 0), c = caps.reduce((a, h) => a + +h.cap, 0);
       if (n > c) add("cap", w, 2, `القاعات تسع ${c} والطلبة ${n}، ينقص ${n - c} مقعداً: ${G.map(nm).join("، ")}`, `Halls seat ${c}, students ${n}: ${n - c} short. ${G.map(nm).join(", ")}`); });

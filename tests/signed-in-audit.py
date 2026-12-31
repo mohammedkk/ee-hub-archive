@@ -64,6 +64,9 @@ def full():
     e[D+'/tt/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','ay':'2026-2027','pub':True,'by':'crd@x.iq','at':T(-3),'cells':[{'d':d,'s':0,'c':'x','t':'x','te':'crd@x.iq','h':'x','k':'x'} for d in range(6)]}   # a timetable, and changes to it on one date
     e[D+'/ttx/الأولى_أ_صباحي']={'stage':'الأولى','section':'أ','shift':'صباحي','by':'crd@x.iq','at':T(-1),'L':[{'i':'x%d'%n,'k':k,'d':(datetime.date.today()+datetime.timedelta(days=n)).isoformat(),'f':'08:30','e':'10:30','c':'x','t':'x','te':'crd@x.iq','h':'x','kd':'x','w':'x','nt':'x','ne':'','to':{'d':(datetime.date.today()+datetime.timedelta(days=n+1)).isoformat(),'f':'10:30','e':'12:30','h':'x'}} for n,k in enumerate(('off','move','hall','sub'))]}
     for n,(k,st) in enumerate((('move','new'),('off','new'),('move','no'))): e[D+'/ttReqs/q%d'%n]={'em':'crd@x.iq','n':'x','rid':'الأولى_أ_صباحي','st':st,'reply':'x' if st!='new' else '','at':T(-1),'x':{'i':'x','k':k,'d':(datetime.date.today()+datetime.timedelta(days=5+n)).isoformat(),'f':'08:30','e':'10:30','c':'x','t':'x','te':'crd@x.iq','h':'x','kd':'x','w':'x','to':{'d':(datetime.date.today()+datetime.timedelta(days=9)).isoformat(),'f':'10:30','e':'12:30','h':'x'}}}   # a teacher's requests to change a lecture
+    d2=(datetime.date.today()+datetime.timedelta(days=2)).isoformat(); bk={'n':'x','p':'x','d':d2,'f':'08:30','e':'10:30','w':'x','rid':'الأولى_أ_صباحي'}   # booking a hall or a lab: requests in every state, and the approved ones
+    for n,(st,kd) in enumerate((('new','free'),('new','coord'),('drop','free'),('ok','free'),('no','coord'))): e[D+'/bookReqs/b%d'%n]={**bk,'em':'crd@x.iq','kind':kd,'note':'x','st':st,'reply':'x' if st!='new' else '','at':T(-1)}
+    for ym in {d2[:7],datetime.date.today().isoformat()[:7]}: e[D+'/booked/'+ym]={'L':[{**bk,'i':'b3','q':1,'em':'crd@x.iq'},{**bk,'i':'z','d':datetime.date.today().isoformat(),'p':'مختبر المكائن'}],'by':'crd@x.iq','at':T(-1)}
     # teachers' evaluations: one waiting for the head, one returned, of a registered teacher and of a name in the timetable only
     e['depts/'+DID+'/evals/a']={'ay':ay,'te':'t2@x.iq','n':'x','m':MK,'ev':[{'a':'x','n':1,'d':'x','note':'x'}],'note':'x','st':'sent','by':'crd@x.iq','byName':'x','at':T(-1),'lg':'x'}
     e['profiles/lockedperson1']={'email':'lk@x.iq','name':'x','handle':'lkd','bio':'x','role':'tch','univ':P,'college':P,'dept':P,'title':'x','sc':{'github':'x','telegram':'x'},'lock':['name','title'],'joined':T(-5),'lastSeen':T(-1)}   # details the developer locked, and a request to change them
@@ -89,6 +92,9 @@ def full():
      'halls/h1':{'name':'x','place':'x','by':'u1','byName':'x','r':10,'at':T(-1)}}
     s=bad(s); x=s['exam']
     # fields that pick who sees what: kept real so the live-session pages draw their tables
+    for k,v in x.items():
+        if '/bookReqs/' in k and not k.endswith('b1'): v.update({'d':d2,'f':'08:30','e':'10:30'})   # b1 keeps an unreadable date
+        if '/booked/' in k: v['L'][0].update({'d':d2,'f':'08:30','e':'10:30'})
     # the teachers belong to the department and its lectures have times, so the teachers' list and their files are drawn
     for q in ('crd','t2'): x['teacherDir/%s@x.iq'%q]['inst']=U['univ']
     x['depts/'+DID].pop('slots',None); x['depts/'+DID+'/evals/a']['m']=MK
