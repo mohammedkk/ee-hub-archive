@@ -18,7 +18,7 @@ const I = {home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1
 const NEWS_T = ["news", "الإعلانات والرسائل", "News, messages", [":news", ":mail", "me-chat"]], LABS_T = ["labs", "المختبرات والمكتبة", "Labs and library", ["prog", "mylib", "my-labtime", "me-sub"]], ACC_T = ["acc", "الملف والحساب", "Profile and account", ["me-prof", "sc-id", "ahead", "a-phone", "a-quick", "dep-notes"]], LVL_T = ["lvl", "المستوى والصلاحيات", "Level and permissions", ["pf-str", "my-level"]];
 const TABS = {
   stu: [["home", "الرئيسية", "Overview", ["me-qrjoin", "mhk-wait", "sc-ex", ":now", ":serv"]], NEWS_T, ["cls", "المقررات والشُّعب", "Courses and sections", ["sc-cls", "me-team"]], ["marks", "الدرجات والسجلات", "Marks and records", ["mk-state", ":trend", "sc-sheet", "sc-msgs", ":rec"]], LABS_T, LVL_T, ACC_T],
-  tch: [["home", "الرئيسية", "Overview", ["me-qrjoin", "mhk-wait", "mk-state", "me-body", ":now", ":serv"]], NEWS_T, ["cls", "الشُّعب ومجاميع العمل", "Sections and groups", [":classes", "me-team"]], ["sci", "الملف العلمي", "Academic profile", ["pf-sch"]], LABS_T, LVL_T, ACC_T],
+  tch: [["home", "الرئيسية", "Overview", ["me-qrjoin", "mhk-wait", "tt-me", "mk-state", "me-body", ":now", ":serv"]], NEWS_T, ["cls", "الشُّعب ومجاميع العمل", "Sections and groups", [":classes", "me-team"]], ["sci", "الملف العلمي", "Academic profile", ["pf-sch"]], LABS_T, LVL_T, ACC_T],
   own: [["home", "الرئيسية", "Overview", ["mhk-wait", "own-desk", ":now"]], ["view", "معاينة الصفحات", "Preview pages", ["own-view"]], NEWS_T, ["cls", "مجاميع العمل", "Work groups", ["me-team"]], ["sci", "الملف العلمي", "Academic profile", ["pf-sch"]], LABS_T, ACC_T],
   sub: [["home", "الرئيسية", "Overview", ["me-qrjoin", "mhk-wait", "mk-state", "me-body", ":serv"]], NEWS_T, ["cls", "مجاميع العمل", "Work groups", ["me-team"]], LABS_T, ["acc", "الملف والحساب", "Profile and account", ["me-prof", "pf-str", "ahead", "a-phone", "a-quick", "dep-notes"]]]};
 let K = "stu", T = TABS.stu;
@@ -163,7 +163,10 @@ function off(keep) {
 /* ---------- announcements: the department's, and the notes sent to me; read again after half an hour at the soonest (the daily free quota) ---------- */
 // my university and department: from the profile kept here, else read once
 const whole = async () => { const p = nameOf(); if (p.univ && p.dept) return p; const x = await EXA.firestore().collection("profiles").doc(U.uid).get().then(d => d.data() || {}).catch(() => ({})); return {...p, ...Object.fromEntries(Object.entries(x).filter(e => e[1]))}; };
-const loadCRD = () => new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/crd-core.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+const code = f => new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/exam/" + f; s.onload = ok; s.onerror = no; document.head.append(s); }), loadCRD = () => code("crd-core.js");
+// a teacher named in the weekly timetable is asked «هل أنت الأستاذ …؟», and a yes registers their courses (exam/ttme.js); T: the timetables when just read
+async function ttme(T, slots) { const u = U; try { if (window.MHKV) return; if (!window.CRD) await loadCRD(); if (!window.AUTOLISTS) await code("autolists.js"); if (!window.TTME) await code("ttme.js"); const p = await whole(), e = sh && U === u && sh.querySelector('[data-s="tt-me"]'); if (!e) return; e.classList.add("ex");
+  await TTME.card(e, {db: EXA.firestore(), em: low(u.email), name: p.name, dept: p.dept, did: CRD.did(p.univ || p.inst, p.dept), tts: T, slots}); } catch (x) { console.warn("ttme", x.code || x); } }
 async function news() {
   const u = U, KN = "mhk-news:" + u.uid, c = ls.get(KN, null); if (c) { NEWS = c.L; draw(); if (Date.now() - c.t < 30 * 60e3) return; }
   const db = EXA.firestore(), em = low(u.email), ms = t => t && t.toMillis ? t.toMillis() : 0, L = []; let p; if (c && c.rep) D.rep = 1;
@@ -184,7 +187,7 @@ async function news() {
 
 /* ---------- a teacher's sections and weekly lectures; kept an hour on the device, so opening the page costs nothing ---------- */
 async function work() {
-  const u = U, KW = "mhk-work:" + u.uid, c = ls.get(KW, null), use = o => { D.classes = o.C; D.week = o.W; D.chg = o.V; D.lec = o.X; draw(); }; if (c) { use(c); if (c.V && Date.now() - c.t < 60 * 60e3) return; }
+  const u = U, KW = "mhk-work:" + u.uid, c = ls.get(KW, null), use = o => { D.classes = o.C; D.week = o.W; D.chg = o.V; D.lec = o.X; draw(); }; if (c) { use(c); if (c.V && Date.now() - c.t < 60 * 60e3) return ttme(); }
   const db = EXA.firestore(), em = low(u.email);
   try {
     if (!window.CRD) await loadCRD(); const CR = window.CRD, p = await whole(), did = CR.did(p.univ || p.inst, p.dept), R = did && db.collection("depts").doc(did);
@@ -193,7 +196,7 @@ async function work() {
     for (const x of q.docs) { const v = x.data(), sc = await CR.follow(db, v.sched).catch(() => v.sched || {}); Z[x.id] = ["c1", "c2"].flatMap(k => ((sc || {})[k] || {}).rows || []).filter(r => r.d >= today() && r.st !== "off").slice(0, 4).map(r => ({d: r.d, s: r.s || "", e: r.e || "", t: r.t || "", room: r.room || "", sub: v.subjectName || v.name || ""})); }
     const W = t.docs.flatMap(x => { const v = x.data(); return CR.blocks((v.cells || []).filter(c => CR.isTch(c, em, p.name)), slots[v.shift]).filter(b => b.tm).map(b => ({d: b.d, s: b.tm[0], e: b.tm[1], c: String(b.c || ""), h: String(b.h || ""), rid: x.id, who: CR.rname(v, !ar())})); });
     const V = h.docs.flatMap(x => { const v = x.data(); return (v.L || []).filter(y => (y.to && y.to.d ? y.to.d : y.d) >= today()).map(y => ({me: CR.isTch({t: y.t, te: y.te}, em, p.name), sub: y.k === "sub" && CR.isTch({t: y.nt, te: y.ne}, em, p.name), k: y.k, rid: x.id, d: y.d, f: y.f, e: y.e, c: String(y.c || ""), h: String(y.h || ""), to: y.to || null, who: CR.rname(v, !ar())})).filter(y => y.me || y.sub); });
-    const o = {t: Date.now(), C, W, V, X: Z}; ls.set(KW, o); if (U === u) use(o);
+    const o = {t: Date.now(), C, W, V, X: Z}; ls.set(KW, o); if (U === u) { use(o); ttme(t.docs.map(x => ({id: x.id, ...x.data()})), slots); }
   } catch (e) { console.warn("work", e.code || e); if (U === u && !D.classes) { D.classes = []; draw(); } }
 }
 
