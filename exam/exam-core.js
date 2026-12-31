@@ -433,8 +433,9 @@ X.down = () => { const w = window.MHKDown, main = document.querySelector("main")
   d.querySelector("button").onclick = () => { const U = window.MHKAppUpdate; if (!U || U.manualAllowed()) location.reload(); };
   if (!old) { const s = document.createElement("style"); s.textContent = `#mhk-dn{border:1.5px solid #c98a2b;border-inline-start-width:6px;border-radius:14px;background:#fff8ea;color:#3d2a05;padding:14px 16px;margin:0 0 14px;font-size:16px;line-height:1.7}#mhk-dn b{font-size:17.5px}#mhk-dn p{margin:2px 0 10px}[data-theme=dark] #mhk-dn{background:#2b2210;color:#ffe9bd}body.mhk-nr.desk main>*:not(.dk-top,#mhk-dn),body.mhk-nr.pg-acct #a-in>*:not(.ahead){display:none!important}`; document.head.append(s);
     const top = main.querySelector(":scope>.dk-top"); top ? top.after(d) : main.prepend(d); if (!top && document.body.classList.contains("desk")) new MutationObserver((_, o) => { const t = main.querySelector(":scope>.dk-top"); if (t) { o.disconnect(); t.after(d); } }).observe(main, {childList: true}); } };
-addEventListener("mhk-down", () => X.down()); if (window.MHKDown) setTimeout(X.down);   // the failure may come before this file
- addEventListener("online", () => { const w = window.MHKDown; if (w && w.role && !/exhausted/.test(w.code)) location.reload(); });
+if (typeof addEventListener === "function") {   // not in the tests that load this file without a browser
+  addEventListener("mhk-down", () => X.down()); if (window.MHKDown) setTimeout(X.down);   // the failure may come before this file
+ addEventListener("online", () => { const w = window.MHKDown; if (w && w.role && !/exhausted/.test(w.code)) location.reload(); }); }
 X.quickLoad = () => { if (window.MHKQuick || document.getElementById("qk-js")) return; const s = document.createElement("script"); s.id = "qk-js"; s.src = "/exam/quick.js"; document.head.append(s); };
 X.isAdmin = u => !!u && X.ADMINS.includes((u.email || "").toLowerCase()) && (u.emailVerified || (u.providerData || []).some(p => p.providerId === "google.com"));
 X.BASE = location.origin;
