@@ -331,9 +331,9 @@ EXPS.forEach(e => {
 let S, E, cords = [], pick = null, selCord = -1, rows = [], R = null, last = 0, clkAcc = 0, viewK = 1, J = [];
 const init = () => ({power: 0, sw: Array(12).fill(0), ck: CLKS.map(() => 0), t: 0, p1: 0, p2: 0, tb: {tb14: '7410', tb16: '74153'}, out: {}});
 const save0 = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-dlab2', {cords, e: E.id, rows, tb: S.tb});
-/* undo for wiring: each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+/* undo for wiring (in an exam exam/sim.js has the button: two undos on one press cancel each other): each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
 const UNDO = (() => { let h = [], last = null, skip = false;
-  const btn = () => document.getElementById('dundo');
+  const btn = () => XM ? null : document.getElementById('dundo');
   return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
     reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
     undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); draw(); } }; })();

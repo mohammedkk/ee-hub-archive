@@ -653,9 +653,9 @@ const LIM = {V1: [0, 30, 0.5], V2: [0, 30, 0.5], I1: [0, 3, 0.1], I2: [0, 3, 0.1
 const baseK = k => k.replace(/f$/, '');
 function setVal(k, v) { const [a, b] = LIM[k]; k = baseK(k); const nv = Math.min(b, Math.max(a, Math.round(v * 1000) / 1000)); if (nv !== S[k]) { S[k] = nv; dirty = true; snd('tick'); save(); } }
 const save0 = () => XM ? XM.save() : window.__mhkExam ? 0 : store.set('mhk-flab2', {cords, e: E.id, rows, S: Object.assign({}, S, {pwr1: 0, out1: 0, pwr2: 0, out2: 0, sw: {run: 0, t: 0, v0: 0}})});
-/* undo for wiring: each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
+/* undo for wiring (in an exam exam/sim.js has the button: two undos on one press cancel each other): each change to the cords is kept (up to 60 steps); ↶ or Ctrl+Z brings back a wrong or deleted cord */
 const UNDO = (() => { let h = [], last = null, skip = false;
-  const btn = () => document.getElementById('fundo');
+  const btn = () => XM ? null : document.getElementById('fundo');
   return { track() { const c = JSON.stringify(cords); if (last !== null && c !== last && !skip) { h.push(last); if (h.length > 60) h.shift(); } last = c; skip = false; const b = btn(); if (b) b.disabled = !h.length; },
     reset() { h = []; last = JSON.stringify(cords); const b = btn(); if (b) b.disabled = true; },
     undo() { if (!h.length) return; cords = JSON.parse(h.pop()); skip = true; pick = null; selCord = -1; save(); dirty = true; } }; })();

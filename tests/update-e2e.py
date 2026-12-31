@@ -24,7 +24,7 @@ async def fresh(br, path="/privacy/", w=390, h=844, ls=None, standalone=False):
     V.update(n=10, sw=10, log=[{"n": 10, "t": int(time.time() * 1000) - 86400000}]); c = await br.new_context(viewport={"width": w, "height": h}, locale="ar")
     await c.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), lambda r: r.abort())
     if ls: await c.add_init_script("for(const [k,v] of Object.entries(%s))if(localStorage.getItem(k)===null)localStorage.setItem(k,v)" % json.dumps(ls))
-    p = await c.new_page(); p.errs = []; p.on("pageerror", lambda e: p.errs.append(str(e))); await p.goto(U + path); await p.evaluate("navigator.serviceWorker.ready.then(()=>1)"); await p.wait_for_timeout(1500); await p.reload(); await p.wait_for_timeout(2500); await p.evaluate("window.__mk=1"); return c, p
+    p = await c.new_page(); p.errs = []; await p.add_init_script("setInterval(()=>document.querySelectorAll('.mhk-ov').forEach(e=>e.remove()),50)"); p.on("pageerror", lambda e: p.errs.append(str(e))); await p.goto(U + path); await p.evaluate("navigator.serviceWorker.ready.then(()=>1)"); await p.wait_for_timeout(1500); await p.reload(); await p.wait_for_timeout(2500); await p.evaluate("window.__mk=1"); return c, p
 # the clock of the page moves on, so the page is no longer «just opened»
 LATER = "ms=>{const D=Date.now,n=performance.now;window.__sh=(window.__sh||0)+ms;if(!window.__d){window.__d=D;Date.now=()=>window.__d.call(Date)+window.__sh}}"
 CHECK = "document.dispatchEvent(new Event('visibilitychange'))"
@@ -36,7 +36,7 @@ async def main():
         br = await pw.chromium.launch(args=["--no-sandbox"])
         c, p = await fresh(br, ls=no); s = await p.evaluate(STATE); ok("up to date: nothing shown", not s["mark"] and not s["bar"] and not s["lock"], s)
         publish([5], 11); await p.evaluate(CHECK); await p.wait_for_timeout(1500); s = await p.evaluate(STATE); ok("a new version: the red mark and the notice", s["mark"] and "تحديث جديد" in s["bar"] and s["mk"] == 1, s); await shot(p, "up-1")
-        await p.click("#mhk-update-bar .n"); await p.evaluate(CHECK); await p.wait_for_timeout(1200); s = await p.evaluate(STATE); ok("«remind me»: the notice goes, the mark stays", s["mark"] and not s["bar"], s)
+        await p.evaluate("document.documentElement.classList.add('mhk-locked')"); await p.click("#mhk-update-bar .n", timeout=5000); await p.evaluate(CHECK); await p.wait_for_timeout(1200); s = await p.evaluate(STATE); ok("«remind me», also while the page behind is locked by the sign-in window: the notice goes, the mark stays", s["mark"] and not s["bar"], s)
         publish([95], 11); await p.evaluate(CHECK); await p.wait_for_timeout(1200); s = await p.evaluate(STATE); ok("the notice is back in a later half hour, with the time left", "ساعة" in s["bar"], s); await shot(p, "up-2")
         await p.evaluate(LATER, 95 * 60000); await p.wait_for_timeout(200)
         publish([200], 11); await p.evaluate(CHECK); await p.wait_for_timeout(2500); s = await p.evaluate(STATE); ok("after three hours: the closing screen with a countdown", "يجب تحديث" in s["lock"] and s["mk"] == 1, s); await shot(p, "up-3")
