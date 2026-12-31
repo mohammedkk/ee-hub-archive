@@ -67,7 +67,7 @@ function text() {
 }
 function bar(force) {
   if (!P || exam() || $("mhk-up-lock")) return; css(); let d = $("mhk-update-bar"); const ask = get("mhk-autoupd"), final = P.must && !failed;
-  if (!d) { if (!force && !final && shown >= P.slot) return; d = document.createElement("section"); d.id = "mhk-update-bar"; d.className = "mhk-up"; d.setAttribute("role", "status"); d.innerHTML = `<h2><i aria-hidden="true">!</i><span></span></h2><p></p><div class="r"><button type="button" class="y"></button><button type="button" class="n"></button></div>`; document.body.append(d);
+  if (!d) { if (!force && !final && shown >= P.slot) return; d = document.createElement("section"); d.id = "mhk-update-bar"; d.className = "mhk-up"; d.setAttribute("role", "status"); d.innerHTML = `<h2><i aria-hidden="true">!</i><span></span></h2><p></p><div class="r"><button type="button" class="y"></button><button type="button" class="n"></button></div>`; document.documentElement.append(d);
     d.querySelector(".y").onclick = () => { if (manualAllowed()) { failed = 0; set("mhk-upd-try", null); go(); } }; d.querySelector(".n").onclick = () => { shown = P ? P.slot : 0; set("mhk-upd-seen", {n: base, s: shown}); d.remove(); }; }
   const k = failed ? 1 : final ? 3 : P.level, [h, p] = text(); d.style.setProperty("--u", ["", "#8a5a00", "#b3441a", "#c62828"][k]); d.style.setProperty("--ud", ["", "#ffd166", "#ffab7a", "#ff9d94"][k]);
   const w = (e, t) => { if (e.textContent !== t) e.textContent = t; }; w(d.querySelector("h2 span"), h); w(d.querySelector("p"), p); w(d.querySelector(".y"), tx("تحديث الآن", "Update now")); w(d.querySelector(".n"), tx("ذكّرني بعد نصف ساعة", "Remind me in half an hour")); d.querySelector(".n").hidden = final;
@@ -113,7 +113,7 @@ async function check() {
     tick(); if (!going) r.update().catch(() => {});
   } catch (e) {} finally { checking = false; }
 }
-function done() { css(); const d = document.createElement("section"); d.id = "mhk-update-bar"; d.className = "mhk-up"; d.setAttribute("role", "status"); d.style.cssText = "--u:#166534;--ud:#7ddc9f"; d.innerHTML = `<h2 style="margin:0"><i aria-hidden="true">✓</i><span></span></h2>`; d.querySelector("span").textContent = tx(`تم التحديث إلى الإصدار ${base}`, `Updated to version ${base}`); document.body.append(d); setTimeout(() => d.remove(), 6000); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
+function done() { css(); const d = document.createElement("section"); d.id = "mhk-update-bar"; d.className = "mhk-up"; d.setAttribute("role", "status"); d.style.cssText = "--u:#166534;--ud:#7ddc9f"; d.innerHTML = `<h2 style="margin:0"><i aria-hidden="true">✓</i><span></span></h2>`; d.querySelector("span").textContent = tx(`تم التحديث إلى الإصدار ${base}`, `Updated to version ${base}`); document.documentElement.append(d); setTimeout(() => d.remove(), 6000); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
 
 /* ---------- the permission: asked once in the installed app, or when the first update appears; «ليس الآن» is asked again after a week ---------- */
 async function background(on) { try { const r = await sw.ready; if (!r.periodicSync) return; if (!on) return void await r.periodicSync.unregister("mhk-update"); const s = await navigator.permissions.query({name: "periodic-background-sync"}); if (s.state === "granted") await r.periodicSync.register("mhk-update", {minInterval: 60 * MIN}); } catch (e) {} }
@@ -123,7 +123,7 @@ function ask() {
   if (document.querySelector(".mhk-ov,dialog[open]")) return void setTimeout(ask, 15e3);   // another window is open over the page: the question waits for it
   css(); const d = document.createElement("section"); d.id = "mhk-update-bar"; d.className = "mhk-up"; d.dataset.ask = "1"; d.setAttribute("role", "dialog"); d.style.cssText = "--u:#0b4f6c;--ud:#8fd0e8";
   d.innerHTML = `<h2><span></span></h2><p></p><div class="r"><button type="button" class="y"></button><button type="button" class="n"></button></div>`; d.querySelector("span").textContent = tx("السماح بالتحديث التلقائي عبر Wi-Fi؟", "Allow automatic updates on Wi-Fi?"); d.querySelector("p").textContent = tx("تُحدَّث البوابة وحدها عند صدور نسخة جديدة وأنت متصل بشبكة Wi-Fi، من دون مقاطعة عملك.", "The portal updates itself when a new version is out and you are on Wi-Fi, without interrupting your work.");
-  const [y, n] = d.querySelectorAll("button"); y.textContent = tx("السماح", "Allow"); n.textContent = tx("ليس الآن", "Not now"); y.onclick = () => { d.remove(); allow(1); }; n.onclick = () => { d.remove(); allow(0); }; document.body.append(d);
+  const [y, n] = d.querySelectorAll("button"); y.textContent = tx("السماح", "Allow"); n.textContent = tx("ليس الآن", "Not now"); y.onclick = () => { d.remove(); allow(1); }; n.onclick = () => { d.remove(); allow(0); }; document.documentElement.append(d);
 }
 
 window.MHKAppUpdate = {protectedWork: busy, manualAllowed, now: go, allow, auto: () => (get("mhk-autoupd") || {}).v === 1};

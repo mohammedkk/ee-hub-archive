@@ -36,7 +36,7 @@ async def main():
         br = await pw.chromium.launch(args=["--no-sandbox"])
         c, p = await fresh(br, ls=no); s = await p.evaluate(STATE); ok("up to date: nothing shown", not s["mark"] and not s["bar"] and not s["lock"], s)
         publish([5], 11); await p.evaluate(CHECK); await p.wait_for_timeout(1500); s = await p.evaluate(STATE); ok("a new version: the red mark and the notice", s["mark"] and "تحديث جديد" in s["bar"] and s["mk"] == 1, s); await shot(p, "up-1")
-        await p.click("#mhk-update-bar .n"); await p.evaluate(CHECK); await p.wait_for_timeout(1200); s = await p.evaluate(STATE); ok("«remind me»: the notice goes, the mark stays", s["mark"] and not s["bar"], s)
+        await p.evaluate("document.documentElement.classList.add('mhk-locked')"); await p.click("#mhk-update-bar .n", timeout=5000); await p.evaluate(CHECK); await p.wait_for_timeout(1200); s = await p.evaluate(STATE); ok("«remind me», also while the page behind is locked by the sign-in window: the notice goes, the mark stays", s["mark"] and not s["bar"], s)
         publish([95], 11); await p.evaluate(CHECK); await p.wait_for_timeout(1200); s = await p.evaluate(STATE); ok("the notice is back in a later half hour, with the time left", "ساعة" in s["bar"], s); await shot(p, "up-2")
         await p.evaluate(LATER, 95 * 60000); await p.wait_for_timeout(200)
         publish([200], 11); await p.evaluate(CHECK); await p.wait_for_timeout(2500); s = await p.evaluate(STATE); ok("after three hours: the closing screen with a countdown", "يجب تحديث" in s["lock"] and s["mk"] == 1, s); await shot(p, "up-3")
