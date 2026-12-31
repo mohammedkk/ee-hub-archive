@@ -70,7 +70,19 @@
     if (B) { const g = B[n]; B[n] = function (r) { (this.__r = this.__r || []).push(r); return g.apply(this, arguments); }; } });
   if (B) { const f = B.commit; B.commit = function () { const L = this.__r || []; L.forEach(drop); return f.apply(this, arguments).then(x => { L.forEach(drop); return x; }); }; }
   { const f = S.runTransaction; S.runTransaction = function () { return f.apply(this, arguments).then(x => { tab.del(k => k.startsWith("d:")); return x; }); }; }
-  const qget = Q.get; Q.get = function (o) { return qget.apply(this, arguments).then(s => { if (!(s.metadata || {}).fromCache) tick(Math.max(1, s.size)); return s; }); };
+  // ---------- 4. a read that fails is told as a failure (exam/exam-core.js draws it), never as «you have no permission» ----------
+  // MHKDown = {code, role}: role is true when the person's own role could not be read, so no page may conclude he has none
+  const FAIL = /resource-exhausted|unavailable|deadline-exceeded|internal|aborted/, ROLE = /^(teachers|approved|coordinators|heads|deputies|examCom|profiles)\/([^/]+)$/;
+  const mine = r => { const m = ROLE.exec(r.path || ""); if (!m) return false; try { const u = r.firestore.app.auth().currentUser; return !!u && (m[2] === u.uid || m[2].toLowerCase() === String(u.email || "").toLowerCase()); } catch (e) { return false; } };
+  const tell = (code, role) => { const w = root.MHKDown; if (w && w.code !== "slow" && (w.role || !role)) return; root.MHKDown = {code, role: !!role || !!(w && w.role)}; try { root.dispatchEvent(new CustomEvent("mhk-down")); } catch (e) {} };
+  let waiting = 0;
+  const watch = (p, role) => { let late = false; const t = setTimeout(() => { late = true; waiting++; tell("slow", false); }, 9000), end = () => { clearTimeout(t); if (late && !--waiting && root.MHKDown && root.MHKDown.code === "slow") { root.MHKDown = null; root.dispatchEvent(new CustomEvent("mhk-down")); } };
+    p.then(end, e => { end(); const c = String((e && e.code) || ""); if (FAIL.test(c)) tell(c, role); }); return p; };
+  { const g = D.get; D.get = function (o) { const p = g.apply(this, arguments); if (o && o.source === "cache") return p; const me = mine(this); if (!me || o) return watch(p, me);
+    // his own role: when the read fails, what this tab knew of it a little earlier (the rules on the server still decide what he may read)
+    return watch(p.catch(e => { const h = FAIL.test(String((e && e.code) || "")) && tab.get("d:" + base(this) + this.path); if (h && h.x) { tell(String(e.code), false); return docOf(this, h.x); } throw e; }), true); }; }
+  const qget0 = Q.get, qget = function (o) { const p = qget0.apply(this, arguments); if (o && o.source === "cache") return p; return watch(p, false).then(s => { if ((s.metadata || {}).fromCache && s.empty && !kept.has(this.firestore)) tell("unavailable", false); return s; }); };   // with no connection an unread list comes back empty, not as an error
+  Q.get = function (o) { return qget.apply(this, arguments).then(s => { if (!(s.metadata || {}).fromCache) tick(Math.max(1, s.size)); return s; }); };
 
   // ---------- 2. listeners that start from what the last page knew ----------
   const HOLD = 60e3, open = new Set();
@@ -81,7 +93,7 @@
     const k = "l:" + base(me) + id, h = tab.get(k); let off = null, dead = false, timer = 0, val;
     const it = {start() { clearTimeout(timer); if (dead || off) return; let seen = false;
       off = me.onSnapshot(s => { const m = s.metadata || {}; if (!m.fromCache) { tick(doc ? 1 : seen || kept.has(me.firestore) ? Math.max(seen ? 0 : 1, s.docChanges().length) : Math.max(1, s.size)); seen = true; if (!m.hasPendingWrites) val = doc ? (s.exists ? enc(s.data()) : null) : s.docs.map(d => [d.id, enc(d.data())]); }
-        next(s); }, e => { val = undefined; tab.del(x => x === k); if (fail) fail(e); }); },
+        next(s); }, e => { val = undefined; tab.del(x => x === k); if (FAIL.test(String((e && e.code) || ""))) tell(e.code, false); if (fail) fail(e); }); },
       save() { if (val !== undefined && !dead) tab.set(k, {t: now(), v: val}); }};
     if (h && now() - h.t < HOLD) { setTimeout(() => { if (!dead && !off) next(doc ? docOf(me, h.v) : listOf(col, h.v)); }); timer = setTimeout(() => it.start(), HOLD - (now() - h.t)); } else it.start();
     open.add(it); return () => { dead = true; clearTimeout(timer); open.delete(it); if (off) off(); };

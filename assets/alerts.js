@@ -46,6 +46,7 @@
   async function send(kind, detail, opt) {
     opt = opt || {};
     const k = KINDS[kind]; if (!k) return;
+    if (kind === "intrude" && window.MHKDown && window.MHKDown.role) return;   // his role could not be read just now (assets/db.js): not an attempt
     const u = who();
     if (u && kind !== "test" && await isOwner(u.email)) return;
     if (!u && !/^(req|treq|test)$/.test(kind)) return;   // anonymous visitors on public pages do not page the owner

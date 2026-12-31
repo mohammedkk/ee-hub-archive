@@ -179,8 +179,8 @@
     const MAP = {univ: ["univ", "inst", "institution"], college: ["college"], dept: ["dept"], spec: ["spec"], stage: ["stage"], section: ["section"], shift: ["shift"], title: ["title"]};
     const LK = (old && old.lock) || []; Object.keys(MAP).forEach(k => { const v = (old && old[k]) || (!LK.includes(k) && src && MAP[k].map(x => src[x]).find(Boolean)) || ""; if (v) p[k] = String(v).slice(0, 100); });
     let score = null;
-    try { const sd = su && await firebase.firestore().collection("users").doc(su.uid).get(); const sc = window.MHKLab ? await window.MHKLab.score(su.uid, su.email).catch(() => null) : null, m = sc ? sc.points : (sd && sd.data() || {}).usageMin || 0, SN = window.SiteNav;
-      p.hrs = Math.floor(m / 60); p.lv = SN && (role === "stu" || role === "tch") ? SN.level(role, m).n : 0; p._min = m; score = sc; } catch (e) {}
+    try { const sd = su && await firebase.firestore().collection("users").doc(su.uid).get(); const sc = window.MHKLab ? await window.MHKLab.score(su.uid, su.email) : null, m = sc ? sc.points : (sd && sd.data() || {}).usageMin || 0, SN = window.SiteNav;
+      p.hrs = Math.floor(m / 60); p.lv = SN && (role === "stu" || role === "tch") ? SN.level(role, m).n : 0; p._min = m; score = sc; } catch (e) { if (old) { ["hrs", "lv"].forEach(k => { if (old[k] != null) p[k] = old[k]; }); p._min = (old.hrs || 0) * 60; } }   // not read just now: the level saved before stays
     const min = p._min || 0; delete p._min;
     if (old && okPhoto(old.photo)) p.photo = old.photo;
     const g = gUrl(su) || gUrl(u);
@@ -389,7 +389,7 @@
       ${acad(p) ? `<div class="pf-meta" style="margin-top:4px">🎓 ${esc(acad(p))}</div>` : ""}${mine && p.role === "tch" ? `<div class="pf-meta" style="margin-top:4px" id="pf-subj">${window.MHKSubj ? `${bi("المادة:", "Subject:")} <b>${esc(window.MHKSubj)}</b>` : ""}</div>` : ""}</div>
       <div class="row" style="gap:8px">${mine ? `${p.role === "tch" ? `<a class="btn" href="/exam/teacher.html">👨‍🏫 ${bi("لوحة الأستاذ", "Teacher dashboard")}</a><a class="btn ghost" href="/exam/teacher.html#requests">📥 ${bi("طلبات الطلاب", "Student requests")}</a>` : ""}${p.crd || window.MHKV === "crd" || window.MHKV === "head" || deptPost(p) ? `<a class="btn" href="/exam/coordinator.html">🗂️ ${deptPost(p) === "head" || window.MHKV === "head" ? bi("لوحة رئيس القسم", "Head of department's dashboard") : bi("لوحة المقرر", "Coordinator dashboard")}</a>` : ""}${(() => { try { return JSON.parse(localStorage.getItem("mhk-exc:" + low(p.email)) || "{}").at; } catch (e) { return 0; } })() ? `<a class="btn" href="/exam/committee.html">🧾 ${bi("اللجنة الامتحانية", "Exam committee")}</a>` : ""}${p.role === "tch" || p.role === "stu" ? `<a class="btn ghost" href="/exam/dept.html">🏛️ ${bi("خدمات القسم: الجداول والامتحانات والطلبات", "Department services")}</a>` : ""}<button class="btn ghost" type="button" id="pf-edit">✏️ ${bi("تعديل الملف", "Edit profile")}</button>`
         : `<button class="btn" type="button" id="pf-msg">💬 ${bi("مراسلة", "Message")}</button><button class="btn ghost" type="button" id="pf-grp">➕ ${bi("إضافة إلى مجموعة", "Add to a group")}</button>`}</div></div>
-      ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : mine ? `<p class="pf-bio" style="opacity:.6">${bi("أضف نبذة عنك من «تعديل الملف».", "Add a short bio from “Edit profile”.")}</p>` : ""}
+      ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : mine ? `<p class="pf-bio" style="opacity:.8">${bi("أضف نبذة عنك من «تعديل الملف».", "Add a short bio from “Edit profile”.")}</p>` : ""}
       ${socRow(p)}${strength(p, mine)}${shareBox(p, mine)}
       <div id="pf-dlg"></div></div>${p.role === "tch" ? `<div id="pf-sch"></div>` : ""}`;
     showVisits(p, mine); wireShare(el, p);

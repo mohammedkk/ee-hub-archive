@@ -3,9 +3,9 @@
    Data lives in Cloud Firestore (project ee-hub-59690); see firestore.rules. */
 (() => {
 // owner alerts (assets/alerts.js): loaded on every page that has accounts; the build stamps its version
-(() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=a114a750"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKA || document.querySelector('script[src^="/assets/alerts.js"]')) return; const s = document.createElement("script"); s.src = "/assets/alerts.js?v=03e3ea3e"; s.async = true; document.head.appendChild(s); })();
 // header photo, @username and the notifications bell (assets/bell.js); the build stamps its version
-(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=4cb058f5"; s.async = true; document.head.appendChild(s); })();
+(() => { if (window.MHKBell || document.querySelector('script[src^="/assets/bell.js"]')) return; const s = document.createElement("script"); s.src = "/assets/bell.js?v=5ea2b8f6"; s.async = true; document.head.appendChild(s); })();
 // live sessions (assets/live.js): invitations, the host's bar and following the host's page; the build stamps its version
 (() => { if (window.MHKLive || document.querySelector('script[src^="/assets/live.js"]')) return; const s = document.createElement("script"); s.src = "/assets/live.js?v=c64ffe4c"; s.async = true; document.head.appendChild(s); })();
 // the engineering assistant that steps in after repeated tries (assets/helper.js); HELP reports an obstacle met on this page
@@ -541,7 +541,7 @@ const ERR = {
   "permission-denied": ["لا تملك صلاحية لهذا الإجراء. تأكد من تأكيد بريدك.", "You don't have permission. Make sure your email is verified."],
   "unavailable": ["الخدمة غير متاحة الآن. حاول بعد قليل.", "The service is unavailable right now. Try again shortly."],
 };
-const errMsg = x => { if (x && x.code) HELP("err:" + x.code); const m = ERR[x && x.code]; return m ? bi(m[0], m[1]) : bi("حدث خطأ: ", "Error: ") + esc(x && (x.code || x.message)); };
+const errMsg = x => { if (x && x.code) HELP("err:" + x.code); const m = ERR[x && x.code] || (/resource-exhausted/.test(x && x.code) ? ["بلغت البوابة حدّها اليومي من القراءة. أعد المحاولة لاحقاً.", "The portal reached its daily reading limit. Try again later."] : /^(unavailable|deadline-exceeded|internal|aborted)$/.test(x && x.code) && ["تعذّر الاتصال بقاعدة البيانات. تحقق من الإنترنت ثم أعد المحاولة.", "Could not reach the database. Check your connection and try again."]); return m ? bi(m[0], m[1]) : bi("حدث خطأ: ", "Error: ") + esc(x && (x.code || x.message)); };
 // the page to return to after signing in: only a page of this portal. "/\\x.com" passes a "/"-but-not-"//" test yet the browser
 // reads it as "//x.com", so the address is resolved first and its origin compared
 const nextUrl = () => { const n = new URLSearchParams(location.search).get("next") || ""; try { const u = new URL(n, location.origin); if (n.startsWith("/") && !/[\\\s]/.test(n) && u.origin === location.origin) return u.pathname + u.search + u.hash; } catch (e) {} return "/account.html"; };
@@ -1359,12 +1359,15 @@ if (LAB_KEY && firebase.auth) firebase.auth().onAuthStateChanged(u => { if (u) l
 // records are now kept for 15 minutes (in this browser) and read again at once when an experiment is marked or a question is written.
 // now = what a listener already holds: {app: minutes in the app, mt: the merits record}.
 const LAB_PER_EXP = 10;
+// a record the server refuses counts as nothing, as before; one it could not send just now (daily limit, no connection) stops the count: a
+// score made without it would be too low, and would be written on the card that the teacher sees
+const NOT_NOW = e => { if (/resource-exhausted|unavailable|deadline-exceeded|internal|aborted/.test(String((e && e.code) || ""))) throw e; };
 const PARTS_MIN = 15, PARTS = {}, partsKey = uid => "mhk-parts:" + uid;
 const partsDrop = uid => { delete PARTS[uid]; try { localStorage.removeItem(partsKey(uid)); } catch (e) {} };
 function labParts(uid, em, own) {
   if (own) { if (PARTS[uid]) { if (Date.now() - PARTS[uid].t < PARTS_MIN * 6e4) return PARTS[uid].p; delete PARTS[uid]; }
     try { const k = JSON.parse(localStorage.getItem(partsKey(uid)) || "null"); if (k && k.em === em && Date.now() - k.t < PARTS_MIN * 6e4 && k.t <= Date.now()) return Promise.resolve(k.v); } catch (e) {} }
-  const d = firebase.firestore(), t = Date.now(); let whole = true; const miss = () => { whole = false; return null; }, rows = q => q ? q.docs.map(x => x.data() || {}) : [];
+  const d = firebase.firestore(), t = Date.now(); let whole = true; const miss = e => { whole = false; NOT_NOW(e); return null; }, rows = q => q ? q.docs.map(x => x.data() || {}) : [];
   const p = Promise.all([d.collection("labtime").doc(em).collection("labs").get().catch(miss), d.collection("users").doc(uid).collection("progress").get().catch(miss),
     d.collection("labtime").doc(em).collection("read").get().catch(miss),
     d.collection("merits").doc(em).get().then(x => x.data() || {}).catch(miss),   // evaluation points and promotion (assets/merit.js)
@@ -1374,11 +1377,11 @@ function labParts(uid, em, own) {
         plus: (mt || {}).plus || 0, boost: (mt || {}).boost || 0, n: (tk || {}).n || 0, h: (tk || {}).h || 0};
       if (own && PARTS[uid] && PARTS[uid].p === p) { if (whole) try { localStorage.setItem(partsKey(uid), JSON.stringify({t, em, v})); } catch (e) {} else delete PARTS[uid]; }
       return v; });
-  if (own) PARTS[uid] = {t, p}; return p;
+  if (own) { PARTS[uid] = {t, p}; p.catch(() => { if (PARTS[uid] && PARTS[uid].p === p) delete PARTS[uid]; }); } return p;
 }
 async function labScore(uid, email, now) {
   const d = firebase.firestore(), em = (email || "").toLowerCase(), self = firebase.auth().currentUser, own = !!self && self.uid === uid && (self.email || "").toLowerCase() === em; now = now || {};
-  const [app, k] = await Promise.all([now.app !== undefined ? now.app : d.collection("users").doc(uid).get().then(x => (x.data() || {}).usageMin || 0).catch(() => 0), labParts(uid, em, own)]);
+  const [app, k] = await Promise.all([now.app !== undefined ? now.app : d.collection("users").doc(uid).get().then(x => (x.data() || {}).usageMin || 0).catch(e => { NOT_NOW(e); return 0; }), labParts(uid, em, own)]);
   if (own && now.mt && (k.plus !== (now.mt.plus || 0) || k.boost !== (now.mt.boost || 0))) { k.plus = now.mt.plus || 0; k.boost = now.mt.boost || 0;   // a new evaluation point stays in the kept copy
     try { const o = JSON.parse(localStorage.getItem(partsKey(uid)) || "null"); if (o) { o.v = k; localStorage.setItem(partsKey(uid), JSON.stringify(o)); } } catch (e) {} }
   const lab = k.lab / 60;
@@ -1415,7 +1418,7 @@ window.MHKLab = {score: labScore, fresh: partsDrop, html: labTimeHTML, hms};
 if (PATH === "/account.html" && firebase.auth) firebase.auth().onAuthStateChanged(async u => { if (!u || document.getElementById("my-labtime")) return;
   const host = document.querySelector("main") || document.body, box = document.createElement("section"); box.id = "my-labtime"; box.className = "card"; box.style.marginTop = "14px";
   box.innerHTML = `<h2 style="margin-top:0">⏱️ ${bi("وقتي في المختبرات", "My time in the labs")}</h2><div>…</div>`; host.appendChild(box);
-  try { box.querySelector("div").innerHTML = await labTimeHTML(u.email); } catch (e) { box.querySelector("div").textContent = e.code || String(e); }
+  try { box.querySelector("div").innerHTML = await labTimeHTML(u.email); } catch (e) { box.querySelector("div").innerHTML = errMsg(e); }
   levelCard(u, host).catch(e => console.warn("level", e)); });
 
 /* ---------- My page: the student's level, what it opens, and what the next ones add; level 5 prints a certificate
@@ -1425,11 +1428,12 @@ function lvTell(SN, n, pct, left) { if (!window.MHKHM) return; const d = documen
 async function levelCard(u, host) {
   const SN = window.SiteNav; if (!SN || !SN.PERKS) return;
   const role = await roleOf(u).catch(() => "sub");
-  if (role === "tch") { const sc = await labScore(u.uid, (u.email || "").toLowerCase()).catch(() => null), pts = sc ? sc.points : 0; { const v = SN.level("tch", pts), E = [0].concat(SN.levelMins("tch").slice(1)), n0 = E[v.n - 1] || 0; lvTell(SN, v.n, v.next ? Math.round((pts - n0) / (v.next - n0) * 100) : 100, v.next ? v.next - pts : 0); }
+  if (role === "tch") { const sc = await labScore(u.uid, (u.email || "").toLowerCase()).catch(() => undefined), pts = sc ? sc.points : 0; if (sc === undefined) return;   /* a score that could not be read is not a zero */ { const v = SN.level("tch", pts), E = [0].concat(SN.levelMins("tch").slice(1)), n0 = E[v.n - 1] || 0; lvTell(SN, v.n, v.next ? Math.round((pts - n0) / (v.next - n0) * 100) : 100, v.next ? v.next - pts : 0); }
     if (SN.level("tch", pts).n < SN.topLevel("tch")) return;   // the distinguished teacher's certificate
     const b = document.createElement("section"); b.id = "my-level"; b.className = "card"; b.style.marginTop = "14px"; b.innerHTML = `<h2 style="margin-top:0">🎖️ ${bi("مستواك", "Your level")}</h2><p>${SN.levelBadge("tch", pts)}</p><button class="btn" type="button">🏆 ${bi("شهادة التميّز (PDF)", "Certificate of distinction (PDF)")}</button>`; b.querySelector("button").onclick = () => certificate(u.displayName || u.email, pts, true); host.appendChild(b); return; }
   if (role !== "stu") return;
-  const em = (u.email || "").toLowerCase(), sc = await labScore(u.uid, em).catch(() => null), min = sc ? sc.points : 0, lv = SN.level("stu", min), L = SN.LEVELS.stu;
+  const em = (u.email || "").toLowerCase(), sc = await labScore(u.uid, em).catch(() => undefined); if (sc === undefined) return;   // a score that could not be read is not a zero: the level stays as it was
+  const min = sc ? sc.points : 0, lv = SN.level("stu", min), L = SN.LEVELS.stu;
   try { localStorage.setItem("mhk-lvl", JSON.stringify({role: "stu", n: lv.n})); } catch (e) {}
   dispatchEvent(new CustomEvent("mhk-level"));
   const box = document.createElement("section"); box.id = "my-level"; box.className = "card"; box.style.marginTop = "14px";

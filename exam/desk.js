@@ -62,6 +62,12 @@ if (CARDS) { const st = document.createElement("style"); st.textContent = ".dk-h
   addEventListener("hashchange", () => { const e = $(location.hash.slice(1)); if (e && e.closest(".dk-hide")) e.scrollIntoView(); }); }
 
 function dress() { if (CARDS) { const r = document.querySelector(CARDS); if (r) cards(r); } else main.querySelectorAll("nav.tnav,.tabs").forEach(n => { if (n.querySelector("[data-tab]") && !n.closest(".dk-nav .dk-nav")) nav(n); });
-  main.querySelectorAll("h1,h2").forEach(bare); }
+  main.querySelectorAll("h1,h2").forEach(bare); main.querySelectorAll(".msg.err").forEach(plain);
+  main.querySelectorAll(".tw:not([tabindex])").forEach(e => { if (e.scrollWidth > e.clientWidth + 1) { e.tabIndex = 0; if (!e.hasAttribute("role")) { e.setAttribute("role", "group"); e.setAttribute("aria-label", document.documentElement.lang === "en" ? "Table, scroll sideways" : "جدول يُمرَّر أفقياً"); } } }); }
+// a bare code of the database never reaches the reader; and «could not reach the server» comes with a way to try again
+function plain(e) { const t = e.textContent.trim(); if (/^(resource-exhausted|quota exceeded\.?.*)$/i.test(t)) { e.innerHTML = bi("بلغت البوابة حدّها اليومي من القراءة. أعد المحاولة لاحقاً.", "The portal reached its daily reading limit. Try again later."); }
+  else if (/^(unavailable|deadline-exceeded|internal|aborted|.*client is offline\.?)$/i.test(t)) { e.innerHTML = bi("تعذّر الاتصال بقاعدة البيانات. تحقق من الإنترنت ثم أعد المحاولة.", "Could not reach the database. Check your connection and try again."); }
+  else if (t === "permission-denied") { e.innerHTML = bi("ليست لحسابك صلاحية قراءة هذه البيانات.", "Your account may not read this data."); }
+  else if (typeof EXA === "undefined" && !e._pl && /تعذّر الاتصال بالخادم/.test(t)) { e._pl = 1; const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.style.marginTop = "12px"; b.innerHTML = bi("إعادة المحاولة", "Try again"); b.onclick = () => location.reload(); e.after(b); } }
 let q = 0; new MutationObserver(() => { if (q) return; q = 1; queueMicrotask(() => { q = 0; dress(); }); }).observe(main, {childList: true, subtree: true}); dress();
 })();

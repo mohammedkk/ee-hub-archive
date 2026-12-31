@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [ui-audit, signed-in-audit, two-editors, compare-decisions, one-body, exam-exit-audit, exam-sim-audit, exam-sim-tasks, update-e2e]
+        check: [ui-audit, signed-in-audit, two-editors, compare-decisions, one-body, exam-exit-audit, exam-sim-audit, exam-sim-tasks, update-e2e, db-down]
     name: ${{ matrix.check }}
     steps:
       - uses: actions/checkout@v4

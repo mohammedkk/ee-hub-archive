@@ -308,7 +308,7 @@ const aiCap = n => (n >= 4 ? 120 : n >= 3 ? 80 : 40);
 const groupCap = n => (n >= 3 ? 3 : n >= 2 ? 1 : 0);
 // a name in its level's colour with the level's sign (level 1 stays plain); level 5 shines gold
 const nameHTML = (name, role, n, escd) => { const L = LEVELS[role]; if (L) n = Math.min(n, L.length); const x = L && n >= 2 && L[n - 1]; if (!x) return escd;
-  return `<span class="lvl-name lvl-${n}" title="${x[1]}" style="color:${({"#15803d": "light-dark(#15803d,#3fc373)", "#2563eb": "light-dark(#2563eb,#7ea8ff)", "#7c3aed": "light-dark(#7c3aed,#b794ff)", "#c58a00": "light-dark(#8a6100,#e6b13a)"})[x[3]] || x[3]};font-weight:800${n >= L.length ? ";text-shadow:0 0 8px rgba(197,138,0,.45)" : ""}">${escd}</span> <span aria-hidden="true">${x[0]}</span>`; };
+  return `<span class="lvl-name lvl-${n}" title="${x[1]}" style="color:${({"#15803d": "light-dark(#116b33,#3fc373)", "#2563eb": "light-dark(#2563eb,#7ea8ff)", "#7c3aed": "light-dark(#7c3aed,#b794ff)", "#c58a00": "light-dark(#8a6100,#e6b13a)"})[x[3]] || x[3]};font-weight:800${n >= L.length ? ";text-shadow:0 0 8px rgba(197,138,0,.45)" : ""}">${escd}</span> <span aria-hidden="true">${x[0]}</span>`; };
 const levelOf = (min, role) => levelMins(role).reduce((l, m, i) => (min || 0) >= m ? i : l, 0);
 const level = (role, min) => { const L = LEVELS[role]; if (!L) return null; const i = levelOf(min, role), x = L[i];
   return {n: i + 1, icon: x[0], ar: x[1], en: x[2], color: x[3], next: levelMins(role)[i + 1] || null, min: min || 0}; };

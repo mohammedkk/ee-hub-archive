@@ -771,7 +771,7 @@ html[data-theme=dark] #mhk-dt form{background:#16232d;color:#e8eef2}#mhk-dt h2{m
     watch(db.collection("blocked").doc(em), "ban", d => d.exists);
     // the level score (app time + lab time + done experiments), refreshed whenever the app time moves
     try { un.push(firebase.firestore().collection("users").doc(SU.uid).live(async d => { const base = (d.data() || {}).usageMin || 0;
-      try { R.use = window.MHKLab ? (await window.MHKLab.score(SU.uid, SU.email, {app: base})).points : base; } catch (e) { R.use = base; } rankNow(); }, () => { R.use = R.use || 0; rankNow(); })); } catch (e) { R.use = 0; }
+      try { R.use = window.MHKLab ? (await window.MHKLab.score(SU.uid, SU.email, {app: base})).points : base; } catch (e) { return; } rankNow(); }, () => { R.use = R.use || 0; rankNow(); })); } catch (e) { R.use = 0; }
     // an evaluation point (Plus) from a teacher, or a promotion: the level follows at once, and each new point is told with its reason
     try { const d0 = firebase.firestore(), KP = "mhk-plus:" + low(SU.email); un.push(d0.collection("merits").doc(low(SU.email)).live(async x => { if (!x.exists) return; const n = x.data().plus || 0, old = ls.get(KP, 0);
       if (R.use !== null && window.MHKLab) { try { R.use = (await window.MHKLab.score(SU.uid, SU.email, {mt: x.data()})).points; rankNow(); } catch (e) {} }
